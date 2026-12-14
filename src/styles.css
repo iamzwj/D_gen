@@ -1052,3 +1052,9 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .answer-table-scroll th { font-weight: 700; }
 .answer-rule { border: 0; border-top: 1px solid var(--dp-border, rgba(128, 128, 128, .35)); margin: 1em 0; }
 .answer-code { max-width: 100%; overflow-x: auto; }
+
+.auth-consent { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.auth-disclaimer-toggle { border: 0; background: transparent; padding: 4px 0; color: var(--blue, #0088ff); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.auth-disclaimer { max-height: min(35dvh, 260px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--mid); font-size: .875rem; line-height: 1.6; }
+.auth-disclaimer h3, .auth-disclaimer p { margin: 0; }
+.auth-disclaimer section + section, .auth-disclaimer > p { margin-top: 10px; }

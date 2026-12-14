@@ -1,3 +1,4 @@
+import LoginDisclaimer from './LoginDisclaimer'
 import { isSuperAdmin } from '../shared/adminAccount.js'
 import { DEFAULT_DAILY_CREDITS } from '../shared/modelCredits.js'
 import { answerBlocks } from './answerFormatting.js'
@@ -737,6 +738,8 @@ function AuthScreen({ onAuthenticated, onClose }) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [remember, setRemember] = useState(true)
+  const [acceptedDisclaimer, setAcceptedDisclaimer] = useState(false)
+  const [showDisclaimer, setShowDisclaimer] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -763,9 +766,10 @@ function AuthScreen({ onAuthenticated, onClose }) {
 
   async function submit(event) {
     event.preventDefault()
+    if (!acceptedDisclaimer) return
     await run(async normalizedEmail => {
       if (!/^\d{6}$/.test(code)) throw new Error('请输入 6 位验证码')
-      const result = await loginAccount({ email: normalizedEmail, code, remember })
+      const result = await loginAccount({ email: normalizedEmail, code, remember, acceptedDisclaimer })
       saveAuthToken(result.token, remember)
       onAuthenticated(result.user)
     })
@@ -777,14 +781,19 @@ function AuthScreen({ onAuthenticated, onClose }) {
     <form className="auth-form" onSubmit={submit}>
       <label><span>企业邮箱</span><div className="email-local-field"><Icon name="mail" size={17}/><input type="text" inputMode="email" autoComplete="username" value={email} onChange={(e) => updateEmailLocal(e.target.value)} placeholder="邮箱账号" disabled={loading}/>{!email.includes('@') && <b>@onewo.com</b>}</div></label>
       <div className="auth-code-field"><label htmlFor="auth-login-code">{testIdentity ? '测试验证码' : '邮箱验证码'}</label><div><Icon name="shield" size={17}/><input id="auth-login-code" inputMode={testIdentity ? 'text' : 'numeric'} autoComplete="one-time-code" maxLength={testIdentity ? 64 : 6} value={code} onChange={event => setCode(testIdentity ? event.target.value : event.target.value.replace(/\D/g, ''))} placeholder="6 位验证码" disabled={loading}/>
-      {!testIdentity && <button type="button" className="auth-send-code" disabled={loading} onClick={() => run(async normalizedEmail => {
-        await requestLoginCode(normalizedEmail)
+      {!testIdentity && <button type="button" className="auth-send-code" disabled={loading || !acceptedDisclaimer} onClick={() => run(async normalizedEmail => {
+        await requestLoginCode(normalizedEmail, acceptedDisclaimer)
         setNotice('验证码已发送，请查收邮件')
       })}>发送验证码</button>}</div></div>
       <label className="remember-check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)}/><span>记住登录状态，30 天内免登录</span></label>
+      <div className="auth-consent">
+        <label className="remember-check"><input type="checkbox" checked={acceptedDisclaimer} onChange={event => setAcceptedDisclaimer(event.target.checked)}/><span>我已阅读并同意</span></label>
+        <button type="button" className="auth-disclaimer-toggle" aria-expanded={showDisclaimer} aria-controls="login-disclaimer" onClick={() => setShowDisclaimer(open => !open)}>《免责声明》</button>
+      </div>
+      {showDisclaimer && <LoginDisclaimer/>}
       {notice && <div className="auth-notice" role="status">{notice}</div>}
       {error && <div className="auth-error" role="alert">{error}</div>}
-      <button className="auth-submit" disabled={loading}>{loading ? '请稍候…' : '登录'}</button>
+      <button className="auth-submit" disabled={loading || !acceptedDisclaimer}>{loading ? '请稍候…' : '登录'}</button>
     </form>
   </section></div>
 }
