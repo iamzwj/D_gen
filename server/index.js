@@ -1,3 +1,4 @@
+import { withinGenerationHistory } from '../shared/generationHistory.js'
 import { FESTIVAL_POSTER_COUNT, UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
@@ -354,7 +355,10 @@ function loadDirectImageRecords() {
 let directImageRecords = loadDirectImageRecords()
 
 function saveDirectImageRecords() {
-  fs.writeFileSync(directImageStoreFile, JSON.stringify(directImageRecords.slice(0, 1_000), null, 2), { mode: 0o600 })
+  directImageRecords = directImageRecords.filter(record => withinGenerationHistory(record))
+  const temporary = directImageStoreFile + '.tmp'
+  fs.writeFileSync(temporary, JSON.stringify(directImageRecords, null, 2), { mode: 0o600 })
+  fs.renameSync(temporary, directImageStoreFile)
 }
 
 function loadVideoTaskRecords() {
@@ -376,7 +380,7 @@ function loadFestivalPosterTasks() {
 let festivalPosterTasks = loadFestivalPosterTasks()
 
 function saveFestivalPosterTasks() {
-  festivalPosterTasks = festivalPosterTasks.slice(-100)
+  festivalPosterTasks = festivalPosterTasks.filter(task => task.status === 'running' || withinGenerationHistory(task))
   fs.writeFileSync(festivalPosterStoreFile, JSON.stringify(festivalPosterTasks, null, 2), { mode: 0o600 })
 }
 
@@ -396,12 +400,14 @@ function refundFailedVideo(task) {
 }
 
 function saveVideoTasks() {
-  const cutoff = Date.now() - 24 * 60 * 60 * 1000
-  const records = [...videoTasks.values()].filter((record) => record.createdAt >= cutoff).slice(-300)
-  fs.writeFileSync(videoTaskStoreFile, JSON.stringify(records, null, 2), { mode: 0o600 })
+  const records = [...videoTasks.values()].filter(record => ['PENDING', 'RUNNING'].includes(record.status) || withinGenerationHistory(record))
+  const temporary = videoTaskStoreFile + '.tmp'
+  fs.writeFileSync(temporary, JSON.stringify(records, null, 2), { mode: 0o600 })
+  fs.renameSync(temporary, videoTaskStoreFile)
 }
 
 function saveWaterfallTasks() {
+  waterfallTasks = waterfallTasks.filter(task => task.status !== 'succeeded' || withinGenerationHistory(task))
   const temporary = waterfallStoreFile + '.tmp'
   fs.writeFileSync(temporary, JSON.stringify(waterfallTasks), { mode: 0o600 })
   fs.renameSync(temporary, waterfallStoreFile)
@@ -2132,12 +2138,15 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
 })
 
 app.get('/api/video/tasks', requireAuth, (req, res) => {
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit) || 20)))
   const tasks = [...videoTasks.values()]
-    .filter((task) => task.userId === req.user.id)
-    .sort((left, right) => right.createdAt - left.createdAt)
-    .slice(0, 30)
+    .filter(task => task.userId === req.user.id && task.status !== 'FAILED' && withinGenerationHistory(task))
+    .sort((left, right) => right.createdAt - left.createdAt || right.id.localeCompare(left.id))
     .map(({ userId: _userId, ...task }) => task)
-  res.json({ tasks })
+  const cursor = typeof req.query.before === 'string' ? req.query.before : ''
+  const offset = cursor ? tasks.findIndex(task => task.id === cursor) + 1 : 0
+  const page = tasks.slice(offset, offset + limit)
+  res.json({ tasks: page, nextCursor: offset + limit < tasks.length ? page.at(-1)?.id : null })
 })
 
 app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
@@ -2193,7 +2202,7 @@ app.get('/api/waterfall/tasks', requireAuth, (req, res) => {
   cleanupExpiredFailedTasks()
   const offset = Math.max(0, Number(req.query.offset) || 0)
   const limit = Math.min(300, Math.max(6, Number(req.query.limit) || 8))
-  const ordered = waterfallTasks.filter((task) => task.userId === req.user.id && task.surface !== 'conversation').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  const ordered = waterfallTasks.filter((task) => task.userId === req.user.id && task.surface !== 'conversation' && (task.status !== 'succeeded' || withinGenerationHistory(task))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   res.json({ tasks: ordered.slice(offset, offset + limit), total: ordered.length, hasMore: offset + limit < ordered.length, user: req.user })
 })
 

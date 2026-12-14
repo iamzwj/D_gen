@@ -66,6 +66,8 @@ export default function VideoStudio({ onUserUpdate }) {
   const skillState = useGenerationSkill('video')
   const [tasks, setTasks] = useState([])
   const [loadingTasks, setLoadingTasks] = useState(true)
+  const [historyCursor, setHistoryCursor] = useState(null)
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [references, setReferences] = useState([])
   const [model, setModel] = useState(MODELS[0].value)
@@ -103,6 +105,7 @@ export default function VideoStudio({ onUserUpdate }) {
 
   useEffect(() => {
     void listVideoTasks().then((result) => {
+      setHistoryCursor(result.nextCursor || null)
       setTasks((current) => {
         const loaded = new Map((result.tasks || []).map((task) => [task.id, task]))
         for (const task of current) loaded.set(task.id, task)
@@ -110,6 +113,25 @@ export default function VideoStudio({ onUserUpdate }) {
       })
     }).catch((requestError) => setError(userError(requestError.message))).finally(() => setLoadingTasks(false))
   }, [])
+
+  async function loadOlderTasks() {
+    if (!historyCursor || loadingOlder) return
+    setLoadingOlder(true)
+    try {
+      const result = await listVideoTasks(historyCursor)
+      followingLatest.current = false
+      setHistoryCursor(result.nextCursor || null)
+      setTasks(current => {
+        const loaded = new Map(result.tasks.map(task => [task.id, task]))
+        for (const task of current) loaded.set(task.id, task)
+        return [...loaded.values()]
+      })
+    } catch (requestError) {
+      setError(userError(requestError.message))
+    } finally {
+      setLoadingOlder(false)
+    }
+  }
 
   useLayoutEffect(() => {
     const results = resultsRef.current
@@ -270,6 +292,7 @@ export default function VideoStudio({ onUserUpdate }) {
     {imagePicker && <VideoCharacterPicker onClose={() => setImagePicker(false)} onLocal={() => imageRef.current?.click()} onSelect={async (item) => { setReferences((current) => [...current, item]); setError('') }}/>}
     <div className="video-waterfall-results" ref={resultsRef} onScroll={handleResultsScroll}>
       {loadingTasks ? <div className="waterfall-initial-loading" aria-label="加载视频任务"><i/><i/><i/></div> : tasks.length === 0 ? <GenerationWelcome video/> : <div className="video-waterfall-list" ref={listRef}>
+        {historyCursor && <button type="button" className="tool-button" onClick={loadOlderTasks} disabled={loadingOlder}>{loadingOlder ? '正在加载…' : '加载更早的视频'}</button>}
         {orderedTasks.map((task) => (
           <article className="video-waterfall-task" key={task.id}>
             <header>
