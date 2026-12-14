@@ -1,0 +1,48 @@
+name: Read one HTML task's model metadata
+on:
+  push:
+    branches: [ops/html-model-audit-1797231368]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Match the request and read model metadata
+        env:
+          DEPLOY_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 python3 - <<'PYREMOTE'
+          import pathlib,json,sqlite3,datetime,re
+          root=pathlib.Path('/home/ubuntu/17_design/data')
+          user=next(u['id'] for u in json.loads((root/'auth.json').read_text())['users'] if u['email'].lower()=='zhangwj159@onewo.com')
+          tasks=[t for t in json.loads((root/'text-tasks.json').read_text()) if t.get('owner')==user]
+          db=sqlite3.connect((root/'conversation-history.sqlite').as_uri()+'?mode=ro',uri=True)
+          marker='请直接生成一个完整、独立的 HTML 单页网页'
+          topic='虚构的松果社区周末旧书交换'
+          task_ids=set()
+          for (record,) in db.execute('SELECT record FROM conversation_history WHERE owner=? AND record IS NOT NULL AND instr(record,?)>0',(user,topic)):
+              r=json.loads(record)
+              for idx,m in enumerate(r.get('messages',[])):
+                  if m.get('role')!='user' or marker not in str(m.get('content','')) or topic not in str(m.get('content','')):continue
+                  for reply in r['messages'][idx+1:]:
+                      if reply.get('role')=='user':break
+                      if reply.get('taskId'):task_ids.add(reply['taskId'])
+                  for run in r.get('textTasks',[]): task_ids.add(run['id'])
+          def start(t):
+              return datetime.datetime.fromtimestamp(t.get('createdAt',0)/1000,datetime.timezone(datetime.timedelta(hours=8)))
+          matches=[]
+          for t in tasks:
+              dt=start(t)
+              if dt.date().isoformat()!='2026-12-14' or not (datetime.time(14,51)<=dt.time()<=datetime.time(14,56)):continue
+              inp=t.get('input') or {}
+              raw=json.dumps(inp.get('messages',[]),ensure_ascii=False)
+              result=t.get('result') or {}
+              exact=t['id'] in task_ids or (marker in raw and topic in raw)
+              matches.append({'time':dt.isoformat(),'exact':exact,'status':t.get('status'),'requested':inp.get('textModel') or t.get('requestedModel'),'returned':result.get('model'),'matchesResultTopic':('松果社区' in str(result.get('content','')) and '旧书交换' in str(result.get('content',''))),'hasUsage':bool(result.get('usage'))})
+          print('MODEL_AUDIT '+json.dumps(matches,ensure_ascii=False))
+          PYREMOTE
