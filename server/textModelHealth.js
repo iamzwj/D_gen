@@ -20,16 +20,11 @@ export function readTextModelHealth({ dataDir, readMarket }) {
   return () => {
     const report = readMarket().reports[0]
     const results = report?.results.filter(result => result.category === 'text')
-    const available = new Set(results?.length
-      ? results.filter(result => result.status === 'available').map(result => result.model)
-      : saved?.available?.length ? saved.available : [TEXT_MODEL_OPTIONS[0].value])
+    // The scheduled report is a point-in-time observation, not a routing allowlist.
+    // Live requests still validate configured model IDs and use upstream fallback.
     return {
-      models: TEXT_MODEL_OPTIONS.filter(model => available.has(model.value)),
-      allModels: TEXT_MODEL_OPTIONS.map(model => ({
-        ...model,
-        disabled: !available.has(model.value),
-        status: available.has(model.value) ? '' : '维护中',
-      })),
+      models: TEXT_MODEL_OPTIONS,
+      allModels: TEXT_MODEL_OPTIONS,
       checkedAt: results?.length ? report.checkedAt : saved?.checkedAt || null,
     }
   }
