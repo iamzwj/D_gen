@@ -1,0 +1,77 @@
+name: Compare five models on the same HTML request
+on:
+  push:
+    branches: [ops/html-model-benchmark-1797231617]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Query five upstream models concurrently
+        env:
+          MAIZI_API_KEY: ${{ secrets.MAIZI_API_KEY }}
+          GRSAI_API_KEY: ${{ secrets.GRSAI_API_KEY }}
+          GRSAI_BASE_URL: ${{ secrets.GRSAI_BASE_URL }}
+        run: |
+          python3 -u - <<'PYREMOTE'
+          import json,os,urllib.request,urllib.error,time,re,threading,concurrent.futures,subprocess
+          prompt='请直接生成一个完整、独立的 HTML 单页网页。主题：虚构的松果社区周末旧书交换。内容仅需标题、活动时间、三步参与办法。米白底和深绿色标题，不需要外链图片。'
+          names=['gemini-3.7-flash','gemini-4-hydrogen','gemini-3.5-flash','gemini-4-carbon','gpt-6.1-sol']
+          start_gate=threading.Barrier(len(names))
+          def probe(name):
+              maizi=name.startswith('gemini-')
+              base='https://api.maizitech.ai' if maizi else (os.environ.get('GRSAI_BASE_URL') or 'https://grsaiapi.com')
+              key=os.environ.get('MAIZI_API_KEY' if maizi else 'GRSAI_API_KEY')
+              payload={'model':name,'messages':[{'role':'user','content':prompt}],'max_tokens':32000,'stream':maizi}
+              start_gate.wait()
+              started=time.monotonic()
+              out={'requested':name,'provider':'Maizi' if maizi else 'GRSAI','returned':None,'firstContentSeconds':None}
+              parts=[]
+              if not key:
+                  out['error']='missing credential'
+                  return out
+              try:
+                  cmd=['curl','--silent','--show-error','--no-buffer','--max-time','180','--write-out','\nBENCH_HTTP:%{http_code}\n','-H','Authorization: Bearer '+key,'-H','Content-Type: application/json','--data-binary',json.dumps(payload),base.rstrip('/')+'/v1/chat/completions']
+                  with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,encoding='utf-8',errors='replace') as p:
+                      body=[]
+                      streamed=False
+                      def add(row):
+                          if row.get('model'):out['returned']=row['model']
+                          for choice in row.get('choices') or []:
+                              msg=choice.get('delta') or choice.get('message') or {}
+                              content=msg.get('content')
+                              if isinstance(content,str) and content:
+                                  if out['firstContentSeconds'] is None:out['firstContentSeconds']=round(time.monotonic()-started,2)
+                                  parts.append(content)
+                              if choice.get('finish_reason'):out['finishReason']=choice['finish_reason']
+                      for line in p.stdout:
+                          if line.startswith('BENCH_HTTP:'):
+                              out['http']=int(line.split(':',1)[1].strip())
+                          elif line.startswith('data:'):
+                              streamed=True
+                              event=line[5:].strip()
+                              if event and event!='[DONE]':
+                                  try:add(json.loads(event))
+                                  except (ValueError,AttributeError):pass
+                          else:body.append(line)
+                      rc=p.wait()
+                      if rc:out['error']='timeout' if rc==28 else 'transport error'
+                      if not streamed and not rc:
+                          try:
+                              row=json.loads(''.join(body))
+                              if isinstance(row,dict):add(row)
+                          except ValueError:pass
+                      if not streamed:out['firstContentSeconds']=None
+                      out['streamed']=streamed
+              except Exception as err:
+                  out['error']=type(err).__name__
+              text=''.join(parts)
+              out.update(totalSeconds=round(time.monotonic()-started,2),characters=len(text),completeHtml=bool(re.search(r'<html(?:\\s|>)',text,re.I) and re.search(r'</html\\s*>',text,re.I)))
+              return out
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+              jobs={pool.submit(probe,name):name for name in names}
+              for job in concurrent.futures.as_completed(jobs):
+                  print('BENCH_RESULT '+json.dumps(job.result(),ensure_ascii=False),flush=True)
+          PYREMOTE
