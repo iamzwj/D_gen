@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D-GEN 蝶发 AI 工作台｜平台介绍</title>
+<style>
+:root{color-scheme:light;--paper:#f2f5f8;--ink:#0f172a;--muted:#42536b;--line:#c8d2df;--blue:#155eef;--green:#006f60}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.8 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}main{max-width:1220px;margin:auto;padding:42px clamp(20px,5vw,76px) 64px}header{border-top:5px solid var(--blue);padding:26px 0 40px}h1,h2,h3,h4,p{margin:0}h1{font-size:clamp(2.45rem,7.3vw,6.4rem);line-height:1.04;letter-spacing:-.055em;margin:.21em 0 .3em}h1 span{display:block;font-size:.48em;letter-spacing:-.035em;margin-top:.32em}h2{font-size:clamp(1.6rem,3.4vw,2.6rem);letter-spacing:-.035em;line-height:1.25}h3{font-size:1.22rem;line-height:1.4}h4{font-size:1rem}p+ p,p+ul,h4+p{margin-top:.6em}.brand,.side{color:var(--blue);font-weight:760}.lead{font-size:clamp(1.04rem,2vw,1.35rem);max-width:52em;color:var(--muted);text-wrap:balance} .chapter p,.chapter li{text-wrap:pretty}.meta{font-size:.86rem;color:var(--muted);margin-top:22px}nav{display:flex;flex-wrap:wrap;gap:6px 22px;border-block:1px solid var(--line);padding:14px 0}a{color:var(--blue);text-underline-offset:.24em}a:focus-visible{outline:2px solid var(--blue);outline-offset:3px}section{scroll-margin-top:16px}.chapter{display:grid;grid-template-columns:minmax(135px,1fr) minmax(0,3.4fr);gap:clamp(18px,4vw,58px);padding:36px 0;border-bottom:1px solid var(--line)}.chapter h2{margin-top:3px}.side{font-size:.86rem}.stack{display:grid;gap:25px}.entry+ .entry{border-top:1px solid var(--line);padding-top:22px}.entry h3{margin-bottom:.45em}.entry h4{margin-top:.9em;color:var(--green)}ul,ol{padding-inline-start:1.3em;margin:.4em 0}li+li{margin-top:.35em}.table-scroll{overflow:auto;max-width:100%;margin:.8em 0}table{width:100%;border-collapse:collapse;text-align:left;font-size:.93rem}caption{text-align:left;color:var(--green);font-weight:720;padding-bottom:.35em}th,td{padding:.6em .65em;border-bottom:1px solid var(--line);vertical-align:top}thead th{color:var(--ink);border-bottom:2px solid var(--blue)}tbody th{font-weight:680} .model-name{white-space:nowrap}.notice{border-left:3px solid var(--green);padding-left:14px;margin:.95em 0 0}.notice strong{color:var(--green)}footer{font-size:.86rem;color:var(--muted);padding-top:22px}
+@media(max-width:700px){.chapter{grid-template-columns:1fr;gap:15px;padding:26px 0}main{padding-top:22px}header{padding-bottom:27px}nav{gap:6px 15px}table{min-width:31em}}@media print{body{background:white}main{padding:0}nav{display:none}.chapter{display:block;padding:18px 0}.chapter header,.side,h2,h3{break-after:avoid}.chapter>div:first-child{margin-bottom:12px}tr{break-inside:avoid}a{color:inherit}.table-scroll{overflow:visible}}
+#tools h3,#tools h4,#tools li strong{color:var(--blue)}
+#tools .outcome{margin-top:.65em;color:var(--muted)}
+#tools .outcome b{color:var(--ink);margin-inline-end:.45em}
+
+
+#beta .stack{min-width:0;gap:14px}
+.advantage-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;list-style:none;margin:16px 0;padding:0}
+.advantage-flow li,.advantage-support section{min-width:0;margin:0;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.advantage-flow li{position:relative}
+
+.advantage-flow h4{color:var(--blue)}
+.advantage-flow p,.advantage-support p,.advantage-summary{color:var(--muted)}
+.advantage-support{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.advantage-support h3{margin-bottom:.35em}
+@media(max-width:640px){.advantage-flow,.advantage-support{grid-template-columns:1fr}}
+#beta .advantage-support > section{background:rgba(20,90,240,.07);border-inline-start:3px solid var(--blue)}
+#beta .advantage-support h3{color:var(--blue);text-wrap:balance}
+</style>
+</head>
+<body><main>
+<header>
+<h1>D-GEN 蝶发 AI 工作台<span>平台介绍</span></h1>
+<p class="lead">D-GEN 源于蝶城发展中心（D）与智能生成（Generation）的融合。</p>
+<p class="lead">本工作台是面向团队的品牌 AI 工作台，集对话写作、活动策划、演示稿制作、图像与视频创作、合规预审于一体。团队可引用品牌知识库和 Skill，选用品牌 IP 快速制作海报，并为符合条件的图片自动叠加品牌 Logo。</p>
+</header>
+<nav aria-label="文档目录">
+<a href="#overview">产品定位</a><a href="#beta">平台优势</a><a href="#beta-invitation">公测邀请</a><a href="#login">登录方式</a><a href="#tools">功能与入口</a><a href="#credits">积分与扣费</a><a href="#management">历史与管理</a>
+<a href="#disclaimer">免责声明</a>
+<a href="#architecture">技术架构</a>
+</nav>
+
+<section class="chapter" id="overview">
+<div><h2>产品定位</h2></div>
+<div>
+<p>D-GEN 蝶发 AI 工作台面向营销、品牌运营及各业务团队，支持日常问答、活动策划、图像与视频创作、演示稿制作和发布前合规预审。</p>
+<p><strong>品牌知识库贯穿策划与创作。</strong> 团队可以按权限选用对应业务的品牌规范、官方素材和过往活动案例，先整理符合品牌场景的策划方案，再沿用同一活动主题制作海报或演示稿。</p>
+<p><strong>品牌 IP 和官方 Logo 可直接用于出图。</strong> 制作海报时可选用对应品牌的 IP 素材。符合条件的批量生图任务会在出图后自动合成相应品牌的官方 Logo，减少反复查找素材和手动加标识的步骤。</p>
+</div>
+</section>
+
+<section class="chapter" id="beta">
+<div><h2>平台优势</h2></div>
+<div class="stack">
+<p><strong>D-GEN 蝶发 AI 工作台</strong> 是围绕业务真实流程搭建的一体化 AI 生产力平台。</p>
+<div class="advantage-support">
+<section><h3>深度贴合多业务线，开箱即用</h3>
+<p>针对万物云旗下多业务线（万科物业、朴邻、研选家等）内置了专属视觉规范、品牌主题色与账号权限隔离（<code>brandScope</code>）。切换业务时，界面风格、知识检索范围和生成规则自动适配，避免跨品牌混用素材或口径跑偏。</p>
+<p><strong>多模型灵活选用。</strong> 按文案、图片和视频任务选用适合的国内外先进模型，在工作台内即可使用，无需翻墙。</p></section>
+<section><h3>全链路创作能力集成，减少工具切换</h3>
+<p>把高频工作流整合在同一个工作台内：从<strong>活动策划</strong>（含 HTML 演示稿、图文脚本）、<strong>图片与节日海报创作</strong>（多模型调度）、<strong>视频与故事成片</strong>（<code>FilmStudio</code> / <code>VideoStudio</code>），到<strong>朴邻战报、周报与工装照</strong>等一线实用工具，覆盖“策划—视觉—视频—汇报”完整闭环。</p></section>
+<section><h3>强约束与自动化精修，落地率高</h3>
+<p>不同于纯靠提示词抽卡的通用 AI，平台把业务规则固化进了代码流程：</p>
+<ul><li><strong>合规前置审核</strong>：内置 <code>complianceRules</code> 广告法与品牌红线预检，降低物料发布风险；</li>
+<li><strong>品牌元素自动合成</strong>：工装照与海报等模块支持徽章、胸牌、Logo 的自适应定位与合成，严格对齐着装规范（如款式、配色、下摆/领花规则），输出即可用。</li></ul></section>
+<section><h3>知识库 + Skill 沉淀团队经验</h3>
+<p>内置知识库（<code>knowledge</code>）、品牌素材库（<code>material-library</code>）与团队可复用的 Skill 库（<code>builtinSkills</code> / <code>communityProposalSkill</code>），将往期活动复盘、提案方法论与品牌资产变成 AI 可调用的底座，让新人也能稳定产出符合团队标准的方案与物料。</p></section>
+</div>
+</div>
+</section>
+
+<section class="chapter" id="beta-invitation">
+<div><h2>公测邀请</h2></div>
+<div class="stack">
+<section class="entry"><h3>欢迎体验 D-GEN 公测</h3>
+<p class="notice"><strong>公测期间，每日默认提供 30 免费积分。</strong> 提交生成前可查看预计消耗。有视频生成需求，可申请提高每日积分额度。</p>
+<p>欢迎把 D-GEN 用在手头的工作里。无论是起草活动方案、制作品牌海报、整理汇报材料，还是生成短片，都可以从最耗时的一步试起。</p>
+<p>欢迎分享哪一步帮你省下了时间，以及哪些结果还需要修改。遇到操作问题时，可将使用场景和相关截图发至 <a href="mailto:zhangwj159@onewo.com">zhangwj159@onewo.com</a>。</p>
+</section>
+<section class="entry"><h3>接下来会优化什么</h3>
+<p>公测期间会重点关注品牌资料引用的准确性、生成结果与品牌规范的一致性，以及生成速度和失败反馈。模型与品牌知识库也会持续更新，敬请期待。</p>
+</section>
+<section class="entry"><h3>后续部署计划</h3>
+<p>后续计划将 D-GEN 部署到公司服务器。部署进度和可使用的数据范围以公司正式通知为准。</p>
+</section>
+</div>
+</section>
+
+<section class="chapter" id="login">
+<div><h2>登录方式</h2></div>
+<div>
+<p>普通用户通过受邀的 <code>@onewo.com</code> 企业邮箱和验证码登录。验证码有效期 10 分钟，普通登录会话有效期 12 小时，选择记住登录可延长至 30 天。</p>
+<p>账号关联营销、幸福社、研选家或朴邻等业务身份，影响默认视角和资料范围。入口可见性和资料访问权限分别校验。</p>
+</div>
+</section>
+
+<section class="chapter" id="tools">
+<div><h2>功能与入口</h2></div>
+<div class="stack">
+<section class="entry"><h3>新聊天</h3>
+<p>支持多轮问答、材料整理和内容创作。可附加图片或常见办公文档，引用知识库资料，选择对话 Skill，也可直接发起配图、制作 HTML 演示稿，或通过对应 Skill 将单张图片转为可编辑 PPT。</p>
+<p>每次最多上传 6 个附件。图片和非 HTML 文件单个限 10 MB，HTML 内容上限为 20 万字符。普通文档每份最多提取 6 万字符，PDF 和 PPTX 最多提取前 30 页，Excel 最多读取前 12 个工作表。</p>
+<p>新聊天默认使用 Gemini 3.5 Flash。可按任务选择团队 Skill，例如「品牌社区营销方案生成器」和图片转可编辑 PPT。可以在新聊天直接生成 HTML，生成后在页面预览和下载。</p>
+<p class="outcome"><b>解决的问题</b>把分散在附件和知识库里的材料汇成可继续追问、可直接修改的初稿。</p></section>
+
+<section class="entry"><h3>活动策划</h3>
+<p>可按业务身份、适用范围和活动主题组织需求，生成活动方案、图文内容、营销配图或 HTML 演示稿。策划可结合联网搜索、营销知识库和适用的团队 Skill。图文内容可联动生成逐页配图，演示稿可预览和下载。</p>
+<p>策划输入包括适用范围、营销节点或主题，可补充活动日期，并按方案、图文或配图选择交付形式。活动策划默认发起联网检索，检索结果可与营销知识库内容一同用于策划。</p>
+<p class="outcome"><b>解决的问题</b>把零散的活动需求整理成可讨论的方案，减少方案、配图与汇报稿之间的重复整理。</p></section>
+
+<section class="entry"><h3>图片创作</h3>
+<p>将活动方案里的主题、传播文案和视觉需求带入图片创作。选用对应业务的品牌 IP 制作海报，符合条件的批量任务可自动叠加该品牌的官方 Logo。</p>
+<ul>
+<li><strong>对话生图</strong>适合对同一张图连续调整。通常最多 4 张参考图，改图模式最多 3 张。Skill 自带参考图会占用名额。<p class="outcome"><b>解决的问题</b>小幅修改时可以沿用前一轮结果，减少重新描述画面。</p></li>
+<li><strong>批量生图</strong>支持一次生成 1–4 张、拖拽调整参考图顺序、从历史记录预览和下载。符合条件的品牌任务可自动合成 Logo，并支持重新处理 Logo。<p class="outcome"><b>解决的问题</b>一次拿到多个版本供比选，减少逐张提交和整理。</p></li>
+</ul>
+<p>批量生图可选 Image 2 VIP、Image 2.5、Image 2.5 Sunburst、Image 2.6 和 Nano Banana 3。对话生图在此基础上还可选 Image 2.6 Sunburst 和 Image 2.6 Sunburst SR。画幅、分辨率与自定义尺寸以所选模型的参数面板为准。模型会持续更新，实际可选项以工作台为准。</p>
+<p>当前批量生图可选模型最多可添加 9 张参考图。所选 Skill 自带参考图时会占用名额。通过历史记录可以继续查看已生成的图片。</p>
+<p class="outcome"><b>解决的问题</b>减少从创意试稿到方案选图之间的重复操作。</p></section>
+
+<section class="entry"><h3>视频创作</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="生成视频模型表"><table>
+<caption>生成视频</caption><thead><tr><th scope="col">模型</th><th scope="col">清晰度和时长</th><th scope="col">新建任务能力</th></tr></thead>
+<tbody><tr><th scope="row" class="model-name">Seedance 2.5</th><td>480p、720p、1080p，最长 30 秒</td><td>首尾帧、默认混合参考、视频编辑、视频延长。混合参考最多 30 张图和 10 段视频</td></tr>
+<tr><th scope="row" class="model-name">MiniMax H3</th><td>480p、768p 最长 15 秒。1080p 最长 10 秒</td><td>默认模式，可输入文本提示并添加最多 9 张参考图，支持横屏、竖屏和方屏</td></tr></tbody></table></div>
+<p>单个参考视频限 200 MB。编辑和延长需要源视频，部分模式的画幅和时长随源素材确定。</p>
+<p class="outcome"><b>解决的问题</b>让团队在缺少可用镜头时，能从参考画面生成片段，也能接续已有素材。</p>
+<p>生成视频可用文字或参考素材发起。Seedance 2.5 可基于源视频编辑画面或音频，也可延续已有片段。模式和素材数量以所选模型为准。</p>
+<h4>故事成片</h4>
+<p><strong>故事成片基于 LangGraph 多智能体架构。</strong> 独立制作 Worker 运行流程图，组织导演、编剧、角色与场景、分镜和审校等工作，再衔接图片、视频、音频与渲染任务。</p>
+<p>将故事或脚本拆成角色、场景和分镜，生成镜头后可在时间轴调整台词、字幕、音频与片段，导出 MP4。支持角色库与品牌 IP 参考。</p>
+<p>图片模型可选 Image 2.5 或 Nano Banana 3，视频模型为 MiniMax H3，支持 16:9 和 9:16。手动设定的目标时长为 15–60 秒，也可由系统规划。成片上限 60 秒，每账号最多同时有 2 个项目处于排队或制作中。</p>
+<p><strong>十个编排阶段</strong></p>
+<ol>
+<li><strong>导演策划</strong> 梳理故事目标与整体方向。</li>
+<li><strong>编剧脚本</strong> 把创意展开成可用于制作的剧本。</li>
+<li><strong>角色与场景设定</strong> 分别整理人物和场景，供后续镜头统一引用。</li>
+<li><strong>参考资产匹配</strong> 在启用参考资产工作流时准备参考素材。</li>
+<li><strong>分镜拆解</strong> 规划镜头并检查前后连续性。</li>
+<li><strong>视觉素材准备</strong> 为镜头准备所需图像，具体流程按项目模式确定。</li>
+<li><strong>视频片段生成</strong> 按分镜制作视频镜头。</li>
+<li><strong>视觉审校</strong> 检查结果，并在适用流程中由导演复核。</li>
+<li><strong>音频制作</strong> 根据项目和时间轴准备配音及音效。</li>
+<li><strong>最终渲染</strong> 合并镜头与时间轴内容，输出 MP4。</li>
+</ol>
+<p>可选择视觉和叙事风格，使用角色库和品牌 IP 参考，制作后可重新生成镜头，在时间轴调整字幕、台词和音频。启动前查看积分预估，实际扣费规则见「积分与扣费」。</p>
+<p class="outcome"><b>解决的问题</b>把脚本、镜头和字幕集中在同一个项目里，减少来回整理和拼接素材。</p></section>
+
+<section class="entry"><h3>合规审核</h3>
+<p>支持万科物业、朴邻、研选家及幸福社直播脚本相关审核。每次最多上传 4 个图片或文档，单个限 12 MB。可在同一对话中追问和补充材料。</p>
+<p>审核覆盖基础文字、广告规范和所选品牌的专项要求。店招工艺规则用于可识别的门头、侧招、灯箱等相关物料。报告提供结论、明确问题、修改建议和待核验事项。对外发布前，由业务负责人结合实际材料确认。</p>
+<p>文档可使用 TXT、Markdown、CSV、JSON、HTML、XML、PDF、Word、Excel、PowerPoint 等受支持格式。审核先核对基础文字与通用广告规范，再结合所选业务的品牌要求。</p>
+<ul>
+<li>通用审核检查错漏字、绝对化表述、保证性承诺、引证依据及房地产广告相关问题。</li>
+<li>朴邻店招按《朴邻门店店招标准2025（工艺更新版）》核对适用的组合、比例和工艺。材料无法证明尺寸或安装条件时，列为待核验。</li>
+<li>研选家核对误用 TM 的 Logo，以及「万科物业自营房屋改造焕新品牌」的固定口径。</li>
+<li>幸福社直播审核覆盖口播、贴片、购物车标题、站外导流及 AI 或剧情演绎标注。</li>
+</ul>
+<p>报告结论包括通过、修改后复审、禁止发布、部分项目待核验和无法完成审核。明确问题会附位置和可采用的修改建议。</p>
+<p class="outcome"><b>解决的问题</b>在发布前定位需要修改的文案或物料，减少反复退改。</p></section>
+
+<section class="entry"><h3>Skill 库</h3>
+<p>团队 Skill 可按对话、生图、视频等用途选择。用户可以创建和编辑私有草稿、导入工作流，并发布给团队复用。「发现 Skill」用于查找外部工作流。不同创作入口提供适用于该入口的 Skill。</p>
+<p class="outcome"><b>解决的问题</b>让团队复用验证过的提示和制作步骤，减少从头整理要求的时间。</p></section>
+
+<section class="entry"><h3>知识库</h3>
+<p class="outcome"><b>解决的问题</b>集中查找工作所需的品牌规范、素材和营销经验。</p>
+<ul><li><strong>品牌规范</strong>汇集各业务的品牌标准和规范资料，按账号权限使用。<p class="outcome"><b>解决的问题</b>便于核对现行品牌标准，减少沿用过期资料。</p></li><li><strong>品牌素材</strong>提供可访问品牌的 Logo、IP 形象和相关素材。目录包括朴邻、研选家、万科物业、万科物业 × 朴里节、万物云、住这儿和万芊荟，提供彩色及反白 Logo。3D IP 包括一修、管家小知之、可可、安哥、小杰和研选家刷墙师傅。具体可见范围按账号权限确定。<p class="outcome"><b>解决的问题</b>从同一来源查找可用的品牌素材，减少使用错版标识。</p></li><li><strong>营销知识库</strong>汇集活动方案和复盘资料，可供活动策划与对话引用。朴邻身份的侧边栏隐藏该入口，资料访问按服务端权限判断。<p class="outcome"><b>解决的问题</b>让新活动能参考以往方案和复盘，减少重复搜集资料。</p></li></ul></section>
+
+<section class="entry"><h3>实用工具</h3>
+<p class="outcome"><b>解决的问题</b>把高频、规格固定的制作任务做成专用入口，减少每次从空白版式开始。</p>
+<h4>工装照制作</h4><p>支持通用职业装（黑、灰）、朴邻职业装、研选家 POLO 衫、万物云 POLO 衫、万科物业小黄衫。各业务显示对应的配色、男女款或袖长选项。朴邻职业装提供短袖衬衫、长袖衬衫、西装外套三款。</p>
+<p>工具按款生成全身照，再从全身结果裁出胸像和齐腰半身，可预览、下载及回看历史。部分工装出图后会叠加胸标或胸牌，朴邻领带与领花按着装规则随人物生成。</p>
+<p><strong>品牌标识后期合成。</strong> 对于研选家和万物云 POLO 衫、万科物业小黄衫，先生成预留胸前布面的工装底图。底图完成后，系统用 Canvas 把项目内的独立品牌素材按比例叠加到成片上。研选家与万物云使用各自的胸标，万科物业小黄衫分别叠加盾形胸标和金属胸牌。全身构图会尝试检测衣身与胸部区域，计算标识位置和尺寸，必要时使用预设位置。叠加前检查对应区域是否露出，遮挡时提示重试。这样可以保留资产里的字形、比例和颜色，并把标识放在规定的胸前位置。</p>
+<p class="outcome"><b>解决的问题</b>用已有形象照制作不同业务需要的工装形象，减少补拍和手工换装。</p>
+<h4>头像框制作</h4><p>可使用内置的朴里节或研选家相框，也可上传自定义透明 PNG 相框，拖拽和缩放头像后导出 850 × 850 图片。</p>
+<p class="outcome"><b>解决的问题</b>让不同来源的头像统一尺寸和边框，减少逐张调整。</p></section>
+</div>
+</section>
+
+<section class="chapter" id="credits">
+<div><h2>积分与扣费</h2></div>
+<div class="stack">
+<section class="entry">
+<p>每日默认额度为 <strong>30 分</strong>，按北京时间跨日（00:00）更新。提交生成前可查看预计消耗，扣费时优先使用每日积分。</p>
+<p class="notice"><strong>如有视频生成需求，可以申请提高每日积分额度。</strong><br>云朵积分兑换永久积分将于后续推出。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="积分费率表"><table>
+<caption>当前用户入口计费</caption><thead><tr><th scope="col">功能</th><th scope="col">扣费规则</th></tr></thead><tbody>
+<tr><th scope="row">图片创作</th><td>Image 2 VIP 每张 5 分，Nano Banana 3 每张 3 分。Image 2.5、Image 2.5 Sunburst、Image 2.6，以及对话生图可选的 Image 2.6 Sunburst 和 Image 2.6 Sunburst SR，均为每张 1 分。</td></tr>
+<tr><th scope="row">工装照</th><td>每生成一款 1 分。胸像和齐腰半身从该款全身照裁切。</td></tr>
+<tr><th scope="row" class="model-name">Seedance 2.5</th><td>每计费秒 30 分。编辑按源视频时长向上取整。</td></tr>
+<tr><th scope="row" class="model-name">MiniMax H3</th><td>480p 每秒 2 分，768p 每秒 3 分，1080p 每秒 5 分。</td></tr>
+<tr><th scope="row">故事成片</th><td>启动前显示估算并检查最低预算，制作中按步骤检查余额。对首次成功生成的图片与成功生成的视频片段扣费，视频实际时长四舍五入至整秒。图片重新生成暂不另计，视频重新生成仍按时长计费。</td></tr>
+</tbody></table></div>
+</section></div>
+</section>
+
+<section class="chapter" id="management"><div><h2>历史与管理</h2></div>
+<div><p>部分功能的历史记录会自动保存在左侧的对话列表，方便查看和编辑。</p>
+<p>对话支持查阅、重命名、置顶和归档。已归档对话可查看和恢复。支持云同步的会话和各工具单独保存的任务，可在相应入口查看。</p>
+<p>工作台支持浅色和深色主题，也可切换强调色。</p>
+<p>已发布的每周更新和历史报告可通过公开入口免登录查看。<a href="https://17design.fun/weekly-reports">查看版本迭代</a></p>
+</div></section>
+
+<section class="chapter" id="disclaimer">
+<div><h2>免责声明</h2></div>
+<div class="stack">
+<section class="entry"><h3>数据安全与使用范围</h3>
+<p>公测期间，请优先使用公开资料、虚构样例或经公司批准的脱敏素材。请勿上传公司机密、未公开的经营数据、客户或员工个人信息、账号凭据，以及其他未经授权的资料。涉及内部业务数据的场景，请遵循公司的信息安全和数据管理要求。任何内容产出都属个人行为，与本平台无关。</p>
+</section>
+<section class="entry"><h3>生成内容的使用</h3>
+<p>AI 生成结果可能存在事实错误、遗漏或不符合品牌规范的情况。对外发布或用于业务决策前，请核实内容、确认素材授权，并按公司流程完成必要审核。</p>
+</section>
+<p><strong>使用本工具时默认同意本声明。</strong></p>
+</div>
+</section>
+
+<section class="chapter" id="architecture"><div><p class="side">附录</p><h2>技术架构</h2></div>
+<div><ul>
+<li><strong>前端</strong>使用 React 和 Vite。交互、部分办公文档文本提取、头像框合成和工装照裁切在浏览器完成。</li>
+<li><strong>后端</strong>使用 Express。账号、会话、积分、卡密和部分生成任务状态写入 JSON 文件。云端对话和知识库使用 SQLite。</li>
+<li><strong>故事成片</strong>使用 LangGraph 编排策划、剧本、角色和场景、分镜、镜头生成、检查、音频与渲染。媒体处理使用 FFmpeg 和 FFprobe。</li>
+<li><strong>共享配置</strong> 前后端复用模型及业务配置。独立制作 Worker 执行 LangGraph，流程图定义阶段，项目状态与生成任务另行持久化。</li>
+<li><strong>媒体与办公文档处理</strong> 图像处理使用 sharp 和 Canvas。办公文档解析使用 Mammoth、PDF.js、SheetJS 和 JSZip 等依赖，供 Word、PDF、Excel 和 PowerPoint 内容提取使用。</li>
+<li><strong>依赖版本</strong>以锁文件为准。本基线为 React 19.2.8、Vite 7.3.6、Express 5.2.1 和 LangGraph 1.6.0。</li>
+</ul></div></section>
+<footer>面向万物云内部团队 · 功能、模型和权限以当前工作台显示为准。</footer>
+</main></body></html>
