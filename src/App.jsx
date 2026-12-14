@@ -699,7 +699,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
       {user && redeemCard && <CloudCardRedemption key={user.id} onClose={() => setRedeemCard(false)} onUserUpdate={onUserUpdate}/>}
       <div className="sidebar-bottom" onMouseEnter={keepAccountMenuOpen} onMouseLeave={scheduleAccountMenuClose}>
         {user && accountExpanded && <div className="account-dropdown" onMouseEnter={keepAccountMenuOpen}>
-          <div className="account-menu-email"><Icon name="mail" size={15}/><span>{user.email}{user.identity && <small> · {ACCOUNT_IDENTITY_LABELS[user.identity]}</small>}</span></div>
+          <div className="account-menu-email"><Icon name="mail" size={15}/><span>{user.email}{user.identity && !user.hideIdentityLabel && <small> · {ACCOUNT_IDENTITY_LABELS[user.identity]}</small>}</span></div>
           <div className="account-credit-summary"><Icon name="spark" size={16}/><span>当前积分</span><b>{user.credits ?? DEFAULT_DAILY_CREDITS}</b></div>
           <button type="button" onClick={openRedemption}><Icon name="spark" size={16}/><span>云朵兑换积分</span></button>
           <button onClick={() => { onOpenArchive(); setAccountExpanded(false); onClose() }}><Icon name="database" size={16}/><span>已归档对话</span><Icon name="chevron" size={14}/></button>
@@ -757,9 +757,9 @@ function AuthScreen({ onAuthenticated, onClose }) {
     if (loading) return
     setError('')
     setNotice('')
-    if (!testIdentity && !EMAIL_LOCAL_PATTERN.test(email.replace(/@onewo\.com$/i, ''))) { setError('请输入企业邮箱账号'); return }
+    if (!testIdentity && !EMAIL_LOCAL_PATTERN.test(email.replace(/@(onewo|vanke)\.com$/i, ''))) { setError('请输入企业邮箱账号'); return }
     setLoading(true)
-    try { await action(testIdentity || email.endsWith('@onewo.com') ? email : email + '@onewo.com') }
+    try { await action(testIdentity || email.includes('@') ? email : email + '@onewo.com') }
     catch (requestError) { setError(userError(requestError.message)) }
     finally { setLoading(false) }
   }

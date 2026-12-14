@@ -1,3 +1,4 @@
+import { UNASSIGNED_MARKETING_ACCOUNTS } from './unassignedMarketingAccounts.js'
 import { isSuperAdmin, SUPER_ADMIN_EMAIL } from '../shared/adminAccount.js'
 import { DEFAULT_DAILY_CREDITS } from '../shared/modelCredits.js'
 import fs from 'node:fs'
@@ -29,7 +30,12 @@ export const REGISTRATION_WHITELIST = new Set([
   'zhoumt10@onewo.com', 'chenjl76@onewo.com', 'cheny453@onewo.com',
   'helg03@onewo.com', 'huangjq59@onewo.com', 'ligy70@onewo.com',
   'lind01@onewo.com', 'changyy06@onewo.com', 'yem15@onewo.com', SUPER_ADMIN_EMAIL, 'zhouz76@onewo.com', 'wangnf@onewo.com',
+  ...UNASSIGNED_MARKETING_ACCOUNTS,
 ])
+
+function isLoginEmail(email) {
+  return EMAIL_PATTERN.test(email) || UNASSIGNED_MARKETING_ACCOUNTS.has(email)
+}
 
 function normalizeEmail(value) { return String(value || '').trim().toLowerCase() }
 function dailyCreditLimit(email) { return DAILY_CREDIT_OVERRIDES.get(normalizeEmail(email)) || DEFAULT_DAILY_CREDITS }
@@ -48,7 +54,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   }
   function listAccountIdentities() {
     return [
-      ...[...REGISTRATION_WHITELIST].map(email => ({ email, identity: identityFor(email), test: false })),
+      ...[...REGISTRATION_WHITELIST].map(email => ({ email, identity: UNASSIGNED_MARKETING_ACCOUNTS.has(email) ? null : identityFor(email), test: false })),
       ...Object.entries(TEST_ACCOUNT_IDENTITIES).map(([email, identity]) => ({ email, identity, test: true, enabled: allowTestAccounts })),
     ]
   }
@@ -113,7 +119,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     if (user && refreshDailyCredits(user)) save()
     return user ? { session, user } : null
   }
-  function publicUser(user) { return { id: user.id, email: user.email, identity: identityFor(user.email), credits: user.credits + (user.permanentCredits || 0), permanentCredits: user.permanentCredits || 0, createdAt: user.createdAt } }
+  function publicUser(user) { return { id: user.id, email: user.email, identity: identityFor(user.email), hideIdentityLabel: UNASSIGNED_MARKETING_ACCOUNTS.has(user.email), credits: user.credits + (user.permanentCredits || 0), permanentCredits: user.permanentCredits || 0, createdAt: user.createdAt } }
   function listUsers() {
     let changed = false
     for (const user of store.users) if (refreshDailyCredits(user)) changed = true
@@ -262,7 +268,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
       if (testAccountIdentity(email)) {
         return allowTestAccounts ? res.json({ ok: true, test: true }) : res.status(400).json({ error: '测试账号仅在本地测试环境可用' })
       }
-      if (!EMAIL_PATTERN.test(email)) return res.status(400).json({ error: '仅支持 @onewo.com 企业邮箱' })
+      if (!isLoginEmail(email)) return res.status(400).json({ error: '请输入受邀的企业邮箱' })
       try { if (!store.users.some(user => user.email === email)) ensureWhitelisted(email) } catch (error) { return res.status(error.status || 403).json({ error: error.message }) }
       const recent = store.codes.find((item) => item.email === email && item.sentAt > Date.now() - 60_000)
       if (recent) return res.status(429).json({ error: `验证码已发送，请 ${Math.max(1, Math.ceil((recent.sentAt + 60_000 - Date.now()) / 1000))} 秒后重试` })
@@ -298,7 +304,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     const code = String(req.body.code || '').trim()
     const isTestLogin = Boolean(testAccountIdentity(email))
     if (isTestLogin && !allowTestAccounts) return res.status(400).json({ error: '测试账号仅在本地测试环境可用' })
-    if (!isTestLogin && !EMAIL_PATTERN.test(email)) return res.status(400).json({ error: '仅支持 @onewo.com 企业邮箱' })
+    if (!isTestLogin && !isLoginEmail(email)) return res.status(400).json({ error: '请输入受邀的企业邮箱' })
     let user = store.users.find(item => item.email === email)
     if (isTestLogin && code !== '666666') return res.status(400).json({ error: '验证码不正确' })
     if (!isTestLogin) {
