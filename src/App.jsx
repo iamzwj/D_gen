@@ -1609,7 +1609,8 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const refresh = async () => {
       try {
         const result = await fetchTextModels(controller.signal)
-        if (!controller.signal.aborted) setTextModels(result.allModels || result.models)
+        if (!controller.signal.aborted) setTextModels((result.allModels || result.models).filter(({ value }) =>
+          !['gemini-3.1-pro', 'gpt-6.1-terra', 'gpt-5.6-terra'].includes(value)))
       } catch {
         if (!controller.signal.aborted) setTextModels(current => current ?? [])
       }
