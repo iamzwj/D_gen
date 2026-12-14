@@ -1,3 +1,4 @@
+import { isSuperAdmin as isAdmin } from '../../shared/adminAccount.js'
 import { htmlBrandAccent } from '../htmlBrand.js'
 import { seedMarketingDocuments, prepareActivityContext, canReadMarketingDocument, shouldUseHappinessReferences } from './marketing.js'
 import { documentProgress } from './progress.js'
@@ -17,7 +18,6 @@ import { reviewLogo } from './logoReview.js'
 import { composeBrandLogo } from './compose.js'
 import { analyzePage, extractPages, cropRectangle, VISION_MODEL } from './vision.js'
 
-const ADMIN = 'zhangwj159@onewo.com'
 const roles = { view: 1, edit: 2, publish: 3 }
 // Temporarily omit these spaces from all brand pickers; preserve their documents and history.
 const hiddenBrandNames = new Set(['万物云', '住这儿', '营销知识库'])
@@ -69,7 +69,6 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   if (!all('groups').length) for (let i = 1; i <= 3; i++) put('groups', { id: `group-${i}`, name: `第${i}组`, members: [] })
   if (!all('brands').length) for (const name of ['万物云', '万科物业', '朴邻', '研选家', '住这儿']) brandPut({ id: id(), name, grants: {}, createdAt: now() })
   if (!all('brands').some((b) => b.name === '营销活动')) brandPut({ id: 'marketing-activities', name: '营销活动', grants: {}, createdAt: now() })
-  const isAdmin = (user) => user?.email?.toLowerCase() === ADMIN
   function level(user, brand) {
     if (!brand || brand.deletedAt || (!canViewBrand(user, brand.name) && !(user?.identity === 'yanxuanjia' && brand.name === '营销活动'))) return 0
     if (isAdmin(user)) return 3

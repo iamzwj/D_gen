@@ -1,3 +1,4 @@
+import { isSuperAdmin } from '../shared/adminAccount.js'
 import path from 'node:path'
 import fs from 'node:fs'
 import Database from 'better-sqlite3'
@@ -22,12 +23,14 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
   app.get(route, requireAuth, (req, res) => res.set('Cache-Control', 'no-store').json({
     records: list.all(req.user.id).map(row => ({
       ...(row.summary ? JSON.parse(row.summary) : { deleted: true }), id: row.id, cloudRevision: row.revision,
-    })),
+    })).filter(record => record.type !== 'pulin-report' || isSuperAdmin(req.user)),
   }))
   app.get(`${route}/:id`, requireAuth, (req, res) => {
     const row = read.get(req.user.id, req.params.id)
     if (!row?.record) return res.status(404).json({ error: '对话不存在' })
-    res.set('Cache-Control', 'no-store').json({ record: JSON.parse(row.record), cloudRevision: row.revision })
+    const record = JSON.parse(row.record)
+    if (record.type === 'pulin-report' && !isSuperAdmin(req.user)) return res.status(403).json({ error: '朴邻战报暂未开放' })
+    res.set('Cache-Control', 'no-store').json({ record, cloudRevision: row.revision })
   })
   app.put(`${route}/:id`, requireAuth, (req, res) => {
     const { record, importOnly, metadataOnly } = req.body || {}
@@ -36,6 +39,9 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
       return res.status(400).json({ error: '对话数据无效' })
     }
     const prior = read.get(req.user.id, id)
+    if (!isSuperAdmin(req.user) && (record.type === 'pulin-report' || (prior?.record && JSON.parse(prior.record).type === 'pulin-report'))) {
+      return res.status(403).json({ error: '朴邻战报暂未开放' })
+    }
     if (prior && !prior.record) return res.status(410).json({ error: '对话已删除' })
     if (importOnly && prior) return res.json({ cloudRevision: prior.revision })
     if (metadataOnly && !prior) return res.status(404).json({ error: '对话不存在' })

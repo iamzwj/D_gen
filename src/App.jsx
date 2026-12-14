@@ -1,3 +1,4 @@
+import { isSuperAdmin } from '../shared/adminAccount.js'
 import { DEFAULT_DAILY_CREDITS } from '../shared/modelCredits.js'
 import { answerBlocks } from './answerFormatting.js'
 import { HTML_BRIEF_PROMPT, HTML_PRESENTATION_SHORTCUT, needsHtmlBrief } from '../shared/htmlBrief.js'
@@ -70,7 +71,7 @@ const MODULES = [
   { id: 'more', label: '实用工具', caption: '头像与批量套图', icon: 'blocks' },
 ]
 
-const canViewBrandStandards = user => user?.email?.toLowerCase() === 'zhangwj159@onewo.com'
+const canViewBrandStandards = isSuperAdmin
 
 const KNOWLEDGE_SECTIONS = [
   { id: 'brand-knowledge', label: '品牌规范' },
@@ -679,7 +680,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
         </div> : item.id === 'more' ? <div className="more-tool-nav" key={item.id}>
           <button disabled={item.disabled} className={active === item.id ? 'active' : ''} aria-expanded={expandedMenu === 'more'} onClick={() => { if (item.disabled) return; toggleMenu('more'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
           {expandedMenu === 'more' && <div className="module-submenu" role="menu" aria-label="实用工具列表">
-            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
+            {isSuperAdmin(user) && <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>}
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'uniform-photo' ? 'true' : undefined} className={active === 'more' && moreTool === 'uniform-photo' ? 'active' : ''} onClick={() => { onSelectMoreTool('uniform-photo'); onClose() }}>工装照制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'please-day' ? 'true' : undefined} className={active === 'more' && moreTool === 'please-day' ? 'active' : ''} onClick={() => { onSelectMoreTool('please-day'); onClose() }}>头像框制作</button>
           </div>}
@@ -700,8 +701,8 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
           <div className="account-credit-summary"><Icon name="spark" size={16}/><span>当前积分</span><b>{user.credits ?? DEFAULT_DAILY_CREDITS}</b></div>
           <button type="button" onClick={openRedemption}><Icon name="spark" size={16}/><span>云朵兑换积分</span></button>
           <button onClick={() => { onOpenArchive(); setAccountExpanded(false); onClose() }}><Icon name="database" size={16}/><span>已归档对话</span><Icon name="chevron" size={14}/></button>
-          {user.email.toLowerCase() === 'zhangwj159@onewo.com' && <button onClick={() => { onOpenAdmin(); setAccountExpanded(false); onClose() }}><Icon name="gear" size={16}/><span>后台管理</span><Icon name="chevron" size={14}/></button>}
-          {user.email.toLowerCase() === 'zhangwj159@onewo.com' && <button onClick={() => { onOpenWeeklyReports(); setAccountExpanded(false); onClose() }}><Icon name="book" size={16}/><span>版本迭代</span><Icon name="chevron" size={14}/></button>}
+          {isSuperAdmin(user) && <button onClick={() => { onOpenAdmin(); setAccountExpanded(false); onClose() }}><Icon name="gear" size={16}/><span>后台管理</span><Icon name="chevron" size={14}/></button>}
+          {isSuperAdmin(user) && <button onClick={() => { onOpenWeeklyReports(); setAccountExpanded(false); onClose() }}><Icon name="book" size={16}/><span>版本迭代</span><Icon name="chevron" size={14}/></button>}
           <AccentTheme user={user}/>
           {THEME_SELECTION_ENABLED && <div className="theme-menu-row">
             <span className="theme-menu-label"><Icon name="sun" size={16}/><span>显示模式</span></span>
@@ -2237,8 +2238,9 @@ export default function App() {
   accountScope.current = user?.id
   const conversationStorageKey = user ? `${STORAGE_KEY}:${user.email}` : STORAGE_KEY
   const activeConversation = conversations.find((conversation) => conversation.id === activeConversationId) || null
-  const activeConversations = conversations.filter((conversation) => !conversation.archived && !conversation.deleted && pendingArchives.current.get(conversation.id) !== conversationStorageKey)
-  const archivedConversations = conversations.filter((conversation) => conversation.archived && !conversation.deleted)
+  const visibleConversations = isSuperAdmin(user) ? conversations : conversations.filter(conversation => conversation.type !== 'pulin-report')
+  const activeConversations = visibleConversations.filter((conversation) => !conversation.archived && !conversation.deleted && pendingArchives.current.get(conversation.id) !== conversationStorageKey)
+  const archivedConversations = visibleConversations.filter((conversation) => conversation.archived && !conversation.deleted)
   const latestConversations = useRef(conversations)
   latestConversations.current = conversations
 
@@ -2420,7 +2422,7 @@ export default function App() {
     }
     window.addEventListener('pulin-report-status', statusChanged)
     let active = true
-    const ids = conversations.filter(item => ['pulin-report', 'uniform-photo'].includes(item.type) && item.status === 'running').map(item => item.id)
+    const ids = conversations.filter(item => (item.type === 'uniform-photo' || (item.type === 'pulin-report' && isSuperAdmin(user))) && item.status === 'running').map(item => item.id)
     if (ids.length) void import('./PulinReport.jsx').then(({ resumePulinReportTasks }) => { if (active) ids.forEach(id => void resumePulinReportTasks(id)) })
     return () => { active = false; window.removeEventListener('pulin-report-status', statusChanged) }
   }, [user, historyReady, conversationStorageKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2484,6 +2486,7 @@ export default function App() {
   }
 
   function selectMoreTool(tool) {
+    if (tool === 'pulin-report' && !isSuperAdmin(user)) return
     if (!user && !['please-day', 'qr', 'uniform-photo'].includes(tool)) { setLoginPromptModule('more-qr'); return }
     const url = new URL(window.location.href)
     if (tool === 'please-day') url.searchParams.set('tool', 'avatar')
@@ -2508,7 +2511,7 @@ export default function App() {
   }
 
   function openAdmin(module = 'admin') {
-    if (user?.email?.toLowerCase() !== 'zhangwj159@onewo.com') return
+    if (!isSuperAdmin(user)) return
     setArchiveViewOpen(false)
     setActive(module)
     setActiveConversationId(null)
@@ -2534,6 +2537,7 @@ export default function App() {
   }
 
   async function selectConversation(conversation) {
+    if (conversation.type === 'pulin-report' && !isSuperAdmin(user)) return
     const request = ++openingConversation.current
     if (conversation.cloudSummary) {
       try {
@@ -2663,10 +2667,12 @@ export default function App() {
 
   const content = archiveViewOpen
     ? <ArchiveWorkspace key={workspaceToken} archived={archivedConversations} onRestore={restoreConversation} onDelete={deleteConversation} onDeleteAll={deleteAllArchived}/>
-    : active === 'weekly-reports' && user?.email?.toLowerCase() === 'zhangwj159@onewo.com'
+    : active === 'weekly-reports' && isSuperAdmin(user)
       ? <WeeklyReports key={workspaceToken} copyLink={copyToClipboard}/>
-    : active === 'admin'
+    : active === 'admin' && isSuperAdmin(user)
       ? <AdminStudio key={workspaceToken}/>
+    : active === 'more' && moreTool === 'pulin-report' && !isSuperAdmin(user)
+      ? <section className="workspace"><p>朴邻战报暂未开放。</p></section>
     : active === 'more' && moreTool === 'pulin-report' && user && historyReady !== conversationStorageKey
       ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading>
     : active === 'more'

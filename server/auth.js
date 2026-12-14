@@ -1,3 +1,4 @@
+import { isSuperAdmin, SUPER_ADMIN_EMAIL } from '../shared/adminAccount.js'
 import { DEFAULT_DAILY_CREDITS } from '../shared/modelCredits.js'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,7 +10,6 @@ const EMAIL_PATTERN = /^[^\s@]+@onewo\.com$/i
 const CODE_TTL = 10 * 60 * 1000
 const SHORT_SESSION_TTL = 12 * 60 * 60 * 1000
 const REMEMBER_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
-const ADMIN_EMAIL = 'zhangwj159@onewo.com'
 // This account is seeded once so it can log in without the registration flow.
 // Store only a slow password hash here; a user-selected password is never reset on restart.
 const BUILTIN_USERS = [
@@ -21,14 +21,14 @@ const BUILTIN_USERS = [
 ]
 const DAILY_CREDIT_OVERRIDES = new Map([
   ['cheny453@onewo.com', 999],
-  ['zhangwj159@onewo.com', 999],
+  [SUPER_ADMIN_EMAIL, 999],
   ['yem15@onewo.com', 500],
 ])
 export const REGISTRATION_WHITELIST = new Set([
   'caoyh21@onewo.com', 'chenj529@onewo.com', 'chent05@onewo.com', 'huangpd01@onewo.com', 'shenxx09@onewo.com', 'tangf16@onewo.com', 'wangyc48@onewo.com',
   'zhoumt10@onewo.com', 'chenjl76@onewo.com', 'cheny453@onewo.com',
   'helg03@onewo.com', 'huangjq59@onewo.com', 'ligy70@onewo.com',
-  'lind01@onewo.com', 'changyy06@onewo.com', 'yem15@onewo.com', 'zhangwj159@onewo.com', 'zhouz76@onewo.com', 'wangnf@onewo.com',
+  'lind01@onewo.com', 'changyy06@onewo.com', 'yem15@onewo.com', SUPER_ADMIN_EMAIL, 'zhouz76@onewo.com', 'wangnf@onewo.com',
 ])
 
 function normalizeEmail(value) { return String(value || '').trim().toLowerCase() }
@@ -337,7 +337,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   function requireAdmin(req, res, next) {
     const auth = sessionFor(req)
     if (!auth) return res.status(401).json({ error: '请先登录' })
-    if (normalizeEmail(auth.user.email) !== ADMIN_EMAIL) return res.status(403).json({ error: '无权访问后台管理' })
+    if (!isSuperAdmin(auth.user)) return res.status(403).json({ error: '无权访问后台管理' })
     req.user = publicUser(auth.user)
     next()
   }
