@@ -20,13 +20,14 @@ jobs:
           import json,re,subprocess
           cmd=['sudo','journalctl','-u','17design','--since','2026-12-14 06:53:34 UTC','--until','2026-12-14 06:56:33 UTC','--no-pager','-o','json']
           found=[]
-          for line in subprocess.check_output(cmd,text=True).splitlines():
-              row=json.loads(line)
+          rows=[json.loads(line) for line in subprocess.check_output(cmd,text=True).splitlines()]
+          for idx,row in enumerate(rows):
               msg=row.get('MESSAGE','')
               if not isinstance(msg,str) or not re.search(r'selected-text-model-fallback|language-model.*fallback',msg):continue
+              msg+=' '.join(str(x.get('MESSAGE','')) for x in rows[idx+1:idx+8] if x.get('_PID')==row.get('_PID') and 0 <= int(x.get('__REALTIME_TIMESTAMP',0))-int(row['__REALTIME_TIMESTAMP']) <= 15000)
               model=re.search(r"(?:gemini|gpt)-[a-z0-9.-]+",msg,re.I)
               status=re.search(r"status:\s*([0-9]+)",msg)
               reason='timeout' if re.search('timeout|timed out|aborted|超时',msg,re.I) else 'empty response' if re.search('未返回|无有效|empty',msg,re.I) else 'other'
-              found.append({'model':model.group() if model else None,'status':status.group(1) if status else None,'reason':reason,'epoch':row.get('__REALTIME_TIMESTAMP')})
+              found.append({'model':model.group() if model else None,'status':status.group(1) if status else None,'reason':reason,'timeoutFlag':bool(re.search('signal is aborted|operation was aborted|超时|timeout',msg,re.I)),'epoch':row.get('__REALTIME_TIMESTAMP')})
           print('FALLBACK_AUDIT '+json.dumps(found))
           PYREMOTE
