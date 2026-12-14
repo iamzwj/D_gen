@@ -1,10 +1,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { DEFAULT_TEXT_MODEL } from '../shared/defaultTextModel.js'
 
 export const TEXT_MODEL_OPTIONS = [
+  DEFAULT_TEXT_MODEL,
   { value: 'gemini-3.7-flash', label: 'Gemini 3.7 Flash' },
   { value: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen' },
-  { value: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash' },
   { value: 'gemini-4-carbon', label: 'Gemini 4 Carbon' },
   { value: 'gemini-3.1-pro', label: 'Gemini 3.1 Pro' },
   { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },

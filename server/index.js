@@ -672,7 +672,7 @@ async function requestUpstream(endpoint, body, signal, timeoutMs = 180_000) {
 
 const requestTextUpstream = (endpoint, body, timeout) => requestUpstream(endpoint, body, undefined, timeout)
 installWeeklyReports(app, { dataDir: waterfallDataDir, requireAdmin, complete: async (messages) => {
-  const reply = await requestTextUpstream('/v1/chat/completions', { model: 'gemini-3.7-flash', messages, max_tokens: 16_000 }, 180_000)
+  const reply = await requestTextUpstream('/v1/chat/completions', { model: LANGUAGE_MODELS[0], messages, max_tokens: 16_000 }, 180_000)
   const content = completionText(reply)?.trim()
   if (!content) throw new Error('模型未返回报告内容')
   return content
@@ -1505,7 +1505,7 @@ async function handleTextCompletion(req, res, next) {
         if ([400, 413].includes(error.status)) throw error
         console.error('selected-text-model-fallback', { model: selectedModel, status: error.status, message: error.message })
         {
-          for (const model of ['gemini-3.7-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash'].filter(model => model !== selectedModel)) {
+          for (const model of LANGUAGE_MODELS.filter(model => model !== selectedModel)) {
             try {
               const result = await requestTextUpstream('/v1/chat/completions', { ...body, model }, 90_000)
               if (result?.error || !completionText(result)?.trim()) throw new Error(result?.error?.message || '语言模型未返回结果')

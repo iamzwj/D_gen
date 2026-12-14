@@ -1,10 +1,11 @@
+import { DEFAULT_TEXT_MODEL } from '../shared/defaultTextModel.js'
 import { languageModelAvailability } from './languageModelAvailability.js'
 export const availableLanguageModels = () => LANGUAGE_MODELS.filter(languageModelAvailability.available)
 export const requestAvailableLanguageModel = (...args) => languageModelAvailability.request(...args)
 export const LANGUAGE_MODELS = Object.freeze([
+  DEFAULT_TEXT_MODEL.value,
   'gemini-3.7-flash',
   'gemini-4-hydrogen',
-  'gemini-3.5-flash',
 ])
 
 export async function requestLanguageModel(request, body, { signal, timeout = 90_000 } = {}) {
