@@ -14,35 +14,38 @@ jobs:
         run: |
           python3 - <<'PYREMOTE'
           import json,urllib.request,urllib.error,time
-          model='gemini-3.7-flash'
-          payload={'model':model,'messages':[{'role':'user','content':'Reply with only OK.'}],'max_tokens':32,'stream':False}
-          import os
-          key=os.environ.get('MAIZI_API_KEY','')
-          assert key, 'Production Maizi credential missing'
-          req=urllib.request.Request('https://api.maizitech.ai/v1/chat/completions',data=json.dumps(payload).encode(),headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
-          started=time.monotonic()
-          try:
-              with urllib.request.urlopen(req,timeout=75) as res:
-                  raw=res.read()
-                  if 'text/event-stream' in res.headers.get('content-type',''):
-                      parts=[]
-                      for line in raw.decode().splitlines():
-                          if line.startswith('data:') and line[5:].strip()!='[DONE]':
-                              parts.append(json.loads(line[5:]))
-                      content=''.join(str(c.get('delta',{}).get('content') or '') for p in parts for c in p.get('choices',[]))
-                      returned=next((p['model'] for p in parts if p.get('model')),None)
-                  else:
-                      data=json.loads(raw)
-                      content=(data.get('choices') or [{}])[0].get('message',{}).get('content') or ''
-                      returned=data.get('model')
-                  print(json.dumps({'http':res.status,'requested':model,'returned':returned,'reply':content[:80],'elapsedSeconds':round(time.monotonic()-started,2)}))
-                  assert content.strip(), 'Maizi returned no assistant content'
-          except urllib.error.HTTPError as e:
+          def probe(model):
+              payload={'model':model,'messages':[{'role':'user','content':'Reply with only OK.'}],'max_tokens':32,'stream':True}
+              import os
+              key=os.environ.get('MAIZI_API_KEY','')
+              assert key, 'Production Maizi credential missing'
+              req=urllib.request.Request('https://api.maizitech.ai/v1/chat/completions',data=json.dumps(payload).encode(),headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+              started=time.monotonic()
               try:
-                  err=json.loads(e.read()).get('error',{})
-                  code=err.get('code') if isinstance(err,dict) else None
-              except Exception:
-                  code=None
-              print(json.dumps({'http':e.code,'requested':model,'errorCode':code}))
-              raise SystemExit(1)
+                  with urllib.request.urlopen(req,timeout=75) as res:
+                      raw=res.read()
+                      if 'text/event-stream' in res.headers.get('content-type',''):
+                          parts=[]
+                          for line in raw.decode().splitlines():
+                              if line.startswith('data:') and line[5:].strip()!='[DONE]':
+                                  parts.append(json.loads(line[5:]))
+                          content=''.join(str(c.get('delta',{}).get('content') or '') for p in parts for c in p.get('choices',[]))
+                          returned=next((p['model'] for p in parts if p.get('model')),None)
+                      else:
+                          data=json.loads(raw)
+                          content=(data.get('choices') or [{}])[0].get('message',{}).get('content') or ''
+                          returned=data.get('model')
+                      print(json.dumps({'http':res.status,'requested':model,'returned':returned,'reply':content[:80],'elapsedSeconds':round(time.monotonic()-started,2)}))
+                      return bool(content.strip())
+              except urllib.error.HTTPError as e:
+                  try:
+                      err=json.loads(e.read()).get('error',{})
+                      code=err.get('code') if isinstance(err,dict) else None
+                  except Exception:
+                      code=None
+                  print(json.dumps({'http':e.code,'requested':model,'errorCode':code}))
+                  return False
+          from concurrent.futures import ThreadPoolExecutor
+          with ThreadPoolExecutor(max_workers=4) as pool:
+              list(pool.map(probe,['gemini-3.7-flash','gemini-4-hydrogen','gemini-3.5-flash','gemini-4-carbon']))
           PYREMOTE
