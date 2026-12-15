@@ -183,6 +183,17 @@ jobs:
             sudo systemctl reload nginx
             sudo systemctl is-active --quiet nginx
             ACTIVITY_LIVE_VERIFY=1 node --env-file=.env scripts/verify-activity.mjs
+            if ! git diff --quiet "$previous_revision" HEAD -- server/cloudBatch20261215.json; then
+              node --env-file=.env -e '
+                const fs = require("node:fs")
+                const data = JSON.parse(fs.readFileSync((process.env.DIEFA_DATA_DIR || "data") + "/auth.json"))
+                const batch = require("./server/cloudBatch20261215.json")
+                const cards = data.cloudCards.filter(c => batch.some(b => b.hash === c.hash))
+                if (new Set(cards.map(c => c.hash)).size !== 20 || cards.length !== 20 ||
+                    cards.some(c => c.cloudPoints !== 50 || c.faceCredits !== 50)) process.exit(1)
+                console.log("Cloud batch verified: 20 x 50, unused:", cards.filter(c => !c.redeemedAt).length)
+              '
+            fi
             # Nginx is healthy locally, but a host firewall can still reset
             # TLS clients before their request reaches it. Only change UFW
             # when it is explicitly enabled on this server.

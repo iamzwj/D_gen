@@ -59,7 +59,7 @@ export function installAuth(app, { dataDir }) {
   const storeFile = path.join(dataDir, 'auth.json')
   fs.mkdirSync(dataDir, { recursive: true })
   let store = { users: [], codes: [], sessions: [], cloudCards: [] }
-  try { store = { ...store, ...JSON.parse(fs.readFileSync(storeFile, 'utf8')) } } catch { /* first run */ }
+  try { store = { ...store, ...JSON.parse(fs.readFileSync(storeFile, 'utf8')) } } catch (error) { if (error.code !== 'ENOENT') throw error }
 
   function writeStore(value) {
     const temporary = storeFile + '.tmp'
@@ -68,6 +68,14 @@ export function installAuth(app, { dataDir }) {
   }
   function save() { writeStore(store) }
   let storeChanged = false
+  // Issue once per existing installation. Never restore redeemed or retired cards.
+  if (fs.existsSync(storeFile) && !store.cloudBatch20261215) {
+    const batch = JSON.parse(fs.readFileSync(new URL('./cloudBatch20261215.json', import.meta.url), 'utf8'))
+    const known = new Set([...store.cloudCards.map(c => c.hash), ...(store.retiredCloudCardHashes || [])])
+    store.cloudCards.push(...batch.filter(c => !known.has(c.hash)))
+    store.cloudBatch20261215 = true
+    storeChanged = true
+  }
   const removedUserIds = new Set(store.users.filter((user) => REMOVED_TEST_EMAILS.has(normalizeEmail(user.email))).map((user) => user.id))
   if (removedUserIds.size) {
     store.users = store.users.filter((user) => !removedUserIds.has(user.id))
@@ -375,7 +383,7 @@ export function installAuth(app, { dataDir }) {
   const creditsPerCloudPoint = 2
   const normalizeCard = (value) => typeof value === 'string' ? value.trim().toUpperCase() : ''
   const validCard = (code) => /^[A-Z0-9_-]{8,128}$/.test(code)
-  const cardDetails = ({ cloudPoints }) => ({ cloudPoints, credits: cloudPoints * creditsPerCloudPoint })
+  const cardDetails = ({ cloudPoints, faceCredits }) => ({ cloudPoints, credits: faceCredits ?? cloudPoints * creditsPerCloudPoint })
 
   function cardRequest(req, res, redeem) {
     if (hitRateLimit(`card:${req.user.id}`, 20, 10 * 60_000)) return res.status(429).json({ error: '卡密查询或兑换过于频繁，请稍后再试' })
@@ -403,8 +411,8 @@ export function installAuth(app, { dataDir }) {
   app.post('/api/auth/cloud-cards/preview', requireAuth, (req, res) => cardRequest(req, res, false))
   app.post('/api/auth/cloud-cards/redeem', requireAuth, (req, res) => cardRequest(req, res, true))
   app.post('/api/admin/cloud-cards', requireAdmin, (req, res) => {
-    res.json({ cards: store.cloudCards.map(({ hash, suffix, masked, code, redeemedAt, redeemedBy, credited, cloudPoints }) => ({
-      id: hash, suffix, masked, canCopy: Boolean(code && !redeemedAt), redeemedAt, credited, cloudPoints, faceCredits: redeemedAt && credited != null ? credited : cardDetails({ cloudPoints }).credits,
+    res.json({ cards: store.cloudCards.map(({ hash, suffix, masked, code, redeemedAt, redeemedBy, credited, cloudPoints, faceCredits }) => ({
+      id: hash, suffix, masked, canCopy: Boolean(code && !redeemedAt), redeemedAt, credited, cloudPoints, faceCredits: redeemedAt && credited != null ? credited : cardDetails({ cloudPoints, faceCredits }).credits,
       account: store.users.find((user) => user.id === redeemedBy)?.email,
     })) })
   })
