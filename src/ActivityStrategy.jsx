@@ -132,6 +132,19 @@ export default function ActivityStrategy({ value, onChange, onPrompt, brandScope
   </div>
 }
 export function ActivityKnowledgePicker({ value, onChange, brandScope }) {
+  const [available, setAvailable] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    knowledgeRequest('/bootstrap?forTool=text', undefined, 'GET', { signal: controller.signal })
+      .then(({ brands }) => {
+        if (!controller.signal.aborted) setAvailable(brands.some((brand) => brandScope === '朴邻'
+          ? brand.name === brandScope
+          : brand.id === 'marketing-activities' || ['营销活动', '营销知识库'].includes(brand.name)))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [brandScope])
+  if (!available) return null
   if (brandScope === '朴邻') return <a className="model-chip" href="?module=brand-knowledge">{brandScope}知识库</a>
   return <ComposerSelect icon="library" label="知识库" placeholder="知识库" value={value.enabled ? 'marketing' : ''} options={[{ value: '', label: '不使用营销资料' }, { value: 'marketing', label: '营销活动' }]} onChange={id => onChange({ ...value, enabled: id === 'marketing', ...(!id ? { campaign: '' } : {}) })} footer={<><p>按活动属性、时间和业务检索已发布资料；身份规范同时加载。无需逐份选择文件。</p><a href="?module=marketing-activities">管理营销活动资料 ↗</a></>}/>
 }

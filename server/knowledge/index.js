@@ -285,9 +285,14 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   })
   route('get', '/bootstrap', auth, (req, res) => {
     const tool = req.query.forTool
+    const visibleDocuments = all('documents').filter((doc) => !doc.deletedAt && canReadMarketingDocument(req.user, doc))
+    const browse = tool === 'browse' ? new Set(visibleDocuments.filter((doc) => {
+      const versionId = isAdmin(req.user) ? doc.latestVersionId : doc.publishedVersionId
+      return versionId && get('versions', versionId)
+    }).map((doc) => doc.brandId)) : null
     const published = tool === 'text' || tool === 'image'
-      ? new Set(all('documents').filter((doc) => {
-        if (doc.deletedAt || !doc.publishedVersionId || !canReadMarketingDocument(req.user, doc)) return false
+      ? new Set(visibleDocuments.filter((doc) => {
+        if (!doc.publishedVersionId) return false
         const version = get('versions', doc.publishedVersionId)
         return version?.status === 'ready' && chunksFor(version.id).some((chunk) => chunk.enabled && chunk.text?.trim())
       }).map((doc) => doc.brandId))
@@ -295,7 +300,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     const brands = all('brands')
       .filter((b) => (!hiddenBrandNames.has(b.name) || req.user.identity === 'marketing') && level(req.user, b))
       .filter((b) => !published || published.has(b.id) || (tool === 'image' && generationAssets(req.user, b).length > 0))
-      .map((b) => ({ ...b, permission: level(req.user, b) }))
+      .map((b) => ({ ...b, permission: level(req.user, b), ...(browse ? { hasDocuments: browse.has(b.id) } : {}) }))
     res.json({ brands, groups: isAdmin(req.user) ? all('groups') : [], users: isAdmin(req.user) ? listUsers().map(({ id, email }) => ({ id, email })) : [], isAdmin: isAdmin(req.user), model: EMBEDDING_MODEL, visionModel: VISION_MODEL, limits: { maxFileMB: KNOWLEDGE_MAX_FILE_BYTES / 1024 / 1024, maxDocuments: 300, maxChunks: 10000 } })
   })
   route('post', '/brands', admin, (req, res) => {
