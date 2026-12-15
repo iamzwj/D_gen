@@ -10,7 +10,18 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [complete, setComplete] = useState(false)
-  useEffect(() => { dialog.current.showModal() }, [])
+  useEffect(() => {
+    const el = dialog.current
+    if (el && !el.open) el.showModal()
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !pending) {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose, pending])
 
   async function submit(event) {
     event.preventDefault()
@@ -33,7 +44,7 @@ export function CloudCardRedemption({ onClose, onUserUpdate }) {
     }
   }
 
-  return <dialog ref={dialog} className="cloud-card-dialog" aria-labelledby="cloud-card-title" onCancel={(event) => { event.preventDefault(); if (!pending) onClose() }}>
+  return <dialog ref={dialog} className="cloud-card-dialog" aria-labelledby="cloud-card-title" onCancel={(event) => { event.preventDefault(); if (!pending) onClose() }} onClick={(event) => { if (event.target === dialog.current && !pending) onClose() }}>
     <h2 id="cloud-card-title">云朵卡密兑换</h2>
     <form className="cloud-card-form" onSubmit={submit}>
       <div className="cloud-card-body">

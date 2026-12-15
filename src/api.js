@@ -142,28 +142,6 @@ async function getAdminData(path, signal) {
 }
 
 export const generateImage = (payload) => post('/api/image', payload)
-export const createFestivalPosterTask = (payload) => post('/api/festival-posters/tasks', payload)
-export const generateFestivalPosterImages = (id, plans) => post(`/api/festival-posters/tasks/${encodeURIComponent(id)}/generate`, { plans })
-export async function listFestivalPosterTasks() {
-  const response = await fetch(apiUrl('/api/festival-posters/tasks'), { cache: 'no-store', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
-  const data = await response.json().then(localizeErrors).catch(() => ({}))
-  if (!response.ok) {
-    const error = new Error(data.error || `加载节日海报历史失败 (${response.status})`)
-    error.status = response.status
-    throw error
-  }
-  return data
-}
-export async function getFestivalPosterTask(id) {
-  const response = await fetch(apiUrl(`/api/festival-posters/tasks/${encodeURIComponent(id)}`), { cache: 'no-store', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
-  const data = await response.json().then(localizeErrors).catch(() => ({}))
-  if (!response.ok) {
-    const error = new Error(data.error || `加载节日海报任务失败 (${response.status})`)
-    error.status = response.status
-    throw error
-  }
-  return data
-}
 export const uploadComplianceImage = (payload) => post('/api/compliance/uploads', payload)
 export const uploadChatImage = (payload) => post('/api/chat-images', payload)
 export const generateComplianceReview = (payload) => post('/api/compliance/review', payload)
@@ -183,15 +161,25 @@ export const uploadVideoReference = (payload) => post('/api/video/references', p
 export const createVideoTask = (payload) => post('/api/video/tasks', payload)
 export async function listVideoTasks(before) {
   const query = before ? '?' + new URLSearchParams({ before }) : ''
-  const response = await fetch(apiUrl('/api/video/tasks' + query), { headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
+  let response
+  try {
+    response = await fetch(apiUrl('/api/video/tasks' + query), { cache: 'no-store', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
+  } catch {
+    throw Object.assign(new Error('网络连接暂时不可用，请稍后重试'), { status: 0 })
+  }
   const data = await response.json().then(localizeErrors).catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || `加载视频任务失败 (${response.status})`)
+  if (!response.ok) throw Object.assign(new Error(data.error || `加载视频任务失败 (${response.status})`), { status: response.status })
   return data
 }
 export async function getVideoTask(id) {
-  const response = await fetch(apiUrl(`/api/video/tasks/${encodeURIComponent(id)}`), { headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
+  let response
+  try {
+    response = await fetch(apiUrl(`/api/video/tasks/${encodeURIComponent(id)}`), { cache: 'no-store', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
+  } catch {
+    throw Object.assign(new Error('网络连接暂时不可用，请稍后重试'), { status: 0 })
+  }
   const data = await response.json().then(localizeErrors).catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || `加载视频任务失败 (${response.status})`)
+  if (!response.ok) throw Object.assign(new Error(data.error || `加载视频任务失败 (${response.status})`), { status: response.status })
   return data
 }
 export const createWaterfallTask = async (payload) => {
@@ -256,9 +244,14 @@ export async function listWaterfallTasks(offset = 0, limit = 8) {
 }
 
 export async function cancelWaterfallTask(id) {
-  const response = await fetch(apiUrl(`/api/waterfall/tasks/${encodeURIComponent(id)}`), { method: 'DELETE', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
+  let response
+  try {
+    response = await fetch(apiUrl(`/api/waterfall/tasks/${encodeURIComponent(id)}`), { method: 'DELETE', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
+  } catch {
+    throw Object.assign(new Error('网络连接暂时不可用，请稍后重试'), { status: 0 })
+  }
   const data = await response.json().then(localizeErrors).catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || `停止任务失败 (${response.status})`)
+  if (!response.ok) throw Object.assign(new Error(data.error || `停止任务失败 (${response.status})`), { status: response.status })
   return { ...data, task: hydrateWaterfallTask(data.task) }
 }
 
@@ -294,10 +287,21 @@ function imageExtension(contentType) {
   return 'png'
 }
 
+function isTrustedApiOrigin(resolvedUrl) {
+  try {
+    const targetOrigin = new URL(resolvedUrl, window.location.origin).origin
+    const trustedOrigin = new URL(apiBase || window.location.origin, window.location.origin).origin
+    return targetOrigin === trustedOrigin
+  } catch {
+    return false
+  }
+}
+
 function downloadImageBlob(sourceUrl) {
   const value = String(sourceUrl || '')
   const resolvedUrl = value.startsWith('/') ? apiUrl(value) : value
-  return fetch(resolvedUrl, { headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} }).then(async (response) => {
+  const headers = isTrustedApiOrigin(resolvedUrl) && getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}
+  return fetch(resolvedUrl, { headers }).then(async (response) => {
     if (!response.ok) throw new Error(`图片下载失败（HTTP ${response.status}）`)
     if (!String(response.headers.get('content-type') || '').toLowerCase().startsWith('image/')) throw new Error('链接返回的不是图片')
     return response.blob()
@@ -358,7 +362,7 @@ export async function readWeeklyReports(signal) {
     headers: { Authorization: `Bearer ${getAuthToken()}` },
     signal,
   })
-  const data = await response.json()
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
   if (!response.ok) throw new Error(data.error || '无法读取版本迭代报告')
   return data.reports
 }

@@ -38,6 +38,12 @@ function AdminImageGrid({ images, onSelect }) {
 }
 
 function ImageDetails({ item, onClose }) {
+  useEffect(() => {
+    if (!item) return undefined
+    const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [item, onClose])
   if (!item) return null
   return <div className="admin-image-modal-scrim" role="presentation" onMouseDown={onClose}>
     <section className="admin-image-modal glass-strong" role="dialog" aria-modal="true" aria-label="图片详细信息" onMouseDown={(event) => event.stopPropagation()}>

@@ -59,5 +59,5 @@ test('Vibbit jobs survive a server restart without resubmission; partial success
     assert.equal(submissions[0].model, 'gpt-image-2.5-flare')
     assert.equal(submissions[0].size, '1024x1024')
     assert.equal((await call('/api/waterfall/tasks')).data.user.credits, initialCredits - 2)
-  } finally { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r)) }; await new Promise((r) => mock.close(r)); fs.rmSync(directory, { recursive: true, force: true }) }
+  } finally { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r)) }; mock.closeAllConnections?.(); await new Promise((r) => mock.close(r)); fs.rmSync(directory, { recursive: true, force: true }) }
 })

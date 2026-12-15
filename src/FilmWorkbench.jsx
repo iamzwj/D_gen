@@ -12,7 +12,7 @@ import FilmTimeline from './FilmTimeline.jsx';
 import ComposerSelect from './ComposerSelect.jsx';
 import './filmWorkbench.css';
 const labels={queued:'等待调度',running:'正在制作',pausing:'正在暂停调度',paused:'已暂停',cancelled:'已暂停',failed:'执行失败',review:'等待分镜确认','needs-input':'需要人工处理',succeeded:'成片已完成'};
-export default function FilmWorkbench({project:p,lastSynced,request,onProject,onDownload}) {
+export default function FilmWorkbench({project:p,request,onProject,onDownload}) {
   const key='film-workbench:'+p.id;
   const [stage,setStage]=useState(()=>{const value=readWorkspaceStorage(key+':stage')||'script';return ['images','videos','audio'].includes(value)?'media':value;}),[selected,setSelected]=useState(()=>readWorkspaceStorage(key+':selected')||''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[limit,setLimit]=useState(60),[panel,setPanel]=useState(()=>readWorkspaceStorage(key+':panel')||'conversation'),[settings,setSettings]=useState(false);
   const [timelineOpen,setTimelineOpen]=useState(null);

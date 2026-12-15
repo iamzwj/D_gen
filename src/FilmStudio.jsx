@@ -8,7 +8,7 @@ import { Icon } from './icons.jsx';
 import { CharacterLibrary } from "./FilmCharacters.jsx";
 import { filmTaskName } from '../shared/filmProgress.js';
 import FilmWorkbench from './FilmWorkbench.jsx';
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { getAuthToken } from "./api.js";
 import ComposerSelect from "./ComposerSelect.jsx";
 import "./filmStudio.css";
@@ -28,7 +28,7 @@ export async function filmRequest(path = "", body, { signal } = {}) {
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const d = await r.json().then(localizeErrors);
+  const d = await r.json().then(localizeErrors).catch(() => ({}));
   if (!r.ok) throw Error(d.error || "读取制作项目失败");
   return d;
 }
@@ -105,28 +105,39 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     }
   }, [user?.id, project]);
 
+  const [titleSlot, setTitleSlot] = useState(null);
+  useLayoutEffect(() => {
+    setTitleSlot(document.querySelector(".workspace-title-slot"));
+  }, [id, user]);
+  const projectTerminal = Boolean(project && ["succeeded", "failed", "paused", "cancelled"].includes(project.status) && !(project.pendingChanges?.length));
   useEffect(() => {
     if (!user || !id) return;
     let live = true;
-    const refresh = () => request("/" + encodeURIComponent(id)).then(({ project }) => {
-      if (live) {
-        setProject(project);
-        setLastSynced(Date.now());
-        setLoaded(true);
-      }
-    }).catch((error) => {
-      if (live) {
-        setLoaded(true);
-        setError(userError(error.message));
-      }
-    });
+    const controller = new AbortController();
+    const refresh = () => {
+      if (document.hidden) return;
+      request("/" + encodeURIComponent(id), undefined, { signal: controller.signal }).then(({ project }) => {
+        if (live) {
+          setProject(project);
+          setLastSynced(Date.now());
+          setLoaded(true);
+        }
+      }).catch((error) => {
+        if (live && !controller.signal.aborted) {
+          setLoaded(true);
+          setError(userError(error.message));
+        }
+      });
+    };
     refresh();
+    if (projectTerminal) return () => { live = false; controller.abort(); };
     const timer = setInterval(refresh, 3000);
     return () => {
       live = false;
+      controller.abort();
       clearInterval(timer);
     };
-  }, [user, id]);
+  }, [user, id, projectTerminal]);
   useEffect(() => {
     writeWorkspaceStorage(
       "dgen-film-draft-" + getAuthToken().slice(-12),
@@ -191,14 +202,14 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     );
   return (
     <section className={id ? "film-studio" : "film-studio film-studio-create"}>
-      {document.querySelector(".workspace-title-slot") && createPortal(
+      {titleSlot && createPortal(
         <div className="film-title-actions">
           <button type="button" className="film-library-button" onClick={() => setCharacterLibrary(true)}>
             <Icon name="person" size={18}/><span>角色库</span>
           </button>
           {id && <button type="button" className="film-title-new" onClick={onNew}>新建短片</button>}
         </div>,
-        document.querySelector(".workspace-title-slot"),
+        titleSlot,
       )}
       {characterLibrary && <CharacterLibrary request={request} onClose={() => setCharacterLibrary(false)}/>}
       {error && (

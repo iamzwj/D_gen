@@ -32,4 +32,3 @@ export function videoCreditCost(model, resolution, billableSeconds) {
 }
 
 export const UNIFORM_IMAGE_MODEL = 'gpt-image-2.5'
-export const FESTIVAL_POSTER_COUNT = 2

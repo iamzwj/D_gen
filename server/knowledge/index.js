@@ -35,9 +35,10 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   const directory = path.join(dataDir, 'knowledge'), originals = path.join(directory, 'originals')
   fs.mkdirSync(originals, { recursive: true })
   const visuals = path.join(directory, 'visuals'); fs.mkdirSync(visuals, { recursive: true })
+  const materialThumbs = path.join(directory, 'material-thumbs'); fs.mkdirSync(materialThumbs, { recursive: true })
   const db = new Database(path.join(directory, 'knowledge.sqlite'))
   fs.chmodSync(path.join(directory, 'knowledge.sqlite'), 0o600)
-  db.pragma('journal_mode = WAL'); db.pragma('foreign_keys = ON')
+  db.pragma('journal_mode = WAL'); db.pragma('foreign_keys = ON'); db.pragma('busy_timeout = 5000')
   db.exec(`CREATE TABLE IF NOT EXISTS brands(id TEXT PRIMARY KEY,json TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS groups(id TEXT PRIMARY KEY,json TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS documents(id TEXT PRIMARY KEY,brand_id TEXT NOT NULL,json TEXT NOT NULL);
@@ -48,6 +49,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     CREATE INDEX IF NOT EXISTS versions_document ON versions(document_id);
     CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,json TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS traces(id TEXT PRIMARY KEY,brand_id TEXT NOT NULL,json TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS traces_brand ON traces(brand_id);
     CREATE TABLE IF NOT EXISTS analyses(id TEXT PRIMARY KEY,json TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS material_snapshots(id TEXT PRIMARY KEY,json TEXT NOT NULL);`)
   const statements = new Map()
@@ -279,8 +281,21 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   route('get', '/material-library/:id', auth, async (req, res) => {
     const asset = MATERIAL_ASSETS.find(item => item.id === req.params.id && item.file)
     if (!asset || !canViewBrand(req.user, asset.brand)) fail('素材不存在或无权访问', 404)
+    const sourceFile = materialPath(asset)
+    const baseName = path.basename(sourceFile)
+    if (req.query.thumb === '1') {
+      const thumbName = `${baseName}.thumb.webp`
+      const thumbPath = path.join(materialThumbs, thumbName)
+      try { await fs.promises.access(thumbPath) } catch {
+        await sharp(sourceFile, { failOn: 'none' }).resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(thumbPath)
+      }
+      await new Promise((resolve, reject) => {
+        res.type('image/webp').sendFile(thumbName, { root: materialThumbs, cacheControl: false, headers: { 'Cache-Control': 'private, max-age=86400' } }, error => error ? reject(error) : resolve())
+      })
+      return
+    }
     await new Promise((resolve, reject) => {
-      res.sendFile(materialPath(asset), { cacheControl: false, headers: { 'Cache-Control': 'private, no-store' } }, error => error ? reject(error) : resolve())
+      res.sendFile(baseName, { root: materialDir, cacheControl: false, headers: { 'Cache-Control': 'private, max-age=86400' } }, error => error ? reject(error) : resolve())
     })
   })
   route('get', '/bootstrap', auth, (req, res) => {
@@ -751,7 +766,11 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     })
   }
   function checkTrace(user, traceId) { const t = get('traces', traceId); if (!t || !canReadTrace(user, t) || (t.userId !== user?.id && !isAdmin(user))) fail('调用记录不存在', 404); access(user, t.brandId); for (const brandId of t.contextBrandIds || []) access(user, brandId); return t }
-  route('get', '/traces', auth, (req, res) => { access(req.user, req.query.brandId); res.json({ traces: all('traces').filter((t) => t.brandId === req.query.brandId && canReadTrace(req.user, t) && (t.userId === req.user.id || isAdmin(req.user))).reverse().slice(0, 100) }) })
+  route('get', '/traces', auth, (req, res) => {
+    access(req.user, req.query.brandId)
+    const rows = statement('SELECT json FROM traces WHERE brand_id=?').all(req.query.brandId).map(parse)
+    res.json({ traces: rows.filter((t) => canReadTrace(req.user, t) && (t.userId === req.user.id || isAdmin(req.user))).reverse().slice(0, 100) })
+  })
   route('get', '/traces/:id', auth, (req, res) => res.json({ trace: checkTrace(req.user, req.params.id) }))
   route('get', '/traces/:id/files/:versionId', auth, (req, res) => {
     const t = checkTrace(req.user, req.params.id)

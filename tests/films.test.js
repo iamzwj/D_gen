@@ -143,7 +143,7 @@ test("film project survives worker restart, renders MP4, and remakes only select
     dataDir: dir,
     worker: false,
     requireAuth: (req, res, next) => {
-      req.user = { id: req.headers["x-user"] || "alice" };
+      req.user = { id: req.headers["x-user"] || "alice", credits: 999 };
       next();
     },
   });
@@ -155,11 +155,17 @@ test("film project survives worker restart, renders MP4, and remakes only select
     child = fork(new URL("../server/filmWorker.js", import.meta.url), [], {
       env: {
         ...process.env,
+        DIEFA_DATA_DIR: dir,
         FILM_ROOT: film.root,
         GRSAI_BASE_URL: origin,
         GRSAI_API_KEY: "test",
+        MAIZI_BASE_URL: origin,
+        MAIZI_API_KEY: "test",
       },
       stdio: "ignore",
+    });
+    child.on("message", (msg) => {
+      if (msg?.requestId) child.send({ type: "credits-reply", requestId: msg.requestId, charged: msg.amount || 0, remaining: 999999, exhausted: false });
     });
   };
   const stop = async () => {
@@ -285,6 +291,8 @@ test("film project survives worker restart, renders MP4, and remakes only select
 
   } finally {
     if (child && !child.killed) await stop();
+    server.closeAllConnections?.();
+    upstream.closeAllConnections?.();
     await new Promise((r) => server.close(r));
     await new Promise((r) => upstream.close(r));
     fs.rmSync(dir, { recursive: true, force: true });

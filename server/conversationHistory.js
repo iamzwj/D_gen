@@ -8,6 +8,7 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
   fs.closeSync(fs.openSync(file, 'a', 0o600))
   const db = new Database(file)
   db.pragma('journal_mode = WAL')
+  db.pragma('busy_timeout = 5000')
   db.exec(`CREATE TABLE IF NOT EXISTS conversation_history (
     owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL,
     summary TEXT, record TEXT, PRIMARY KEY (owner, id)

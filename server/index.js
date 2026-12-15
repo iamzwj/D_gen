@@ -1,5 +1,5 @@
 import { withinGenerationHistory } from '../shared/generationHistory.js'
-import { FESTIVAL_POSTER_COUNT, UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
+import { UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
@@ -110,34 +110,6 @@ const DEFAULT_IMAGE_ASPECT_RATIO = '9:16'
 const DEFAULT_IMAGE_QUALITY = 'high'
 const imageQualities = new Set(['low', 'medium', 'high', 'xhigh', 'max', 'auto'])
 const extremeImageRatios = new Set(['1:3', '3:1'])
-const FESTIVAL_PROMPT_REASONING = 'high'
-const FESTIVAL_PRIMARY_IMAGE_MODEL = 'gpt-image-2.5'
-const FESTIVAL_IMAGE_QUALITY = 'high'
-const FESTIVAL_DEFAULT_STYLE = 'color-ink'
-const festivalPosterStyles = Object.freeze({
-  '3d-cartoon': {
-    label: '3D卡通风格',
-    prompt: '高级精致3D卡通渲染，人物比例自然、表情亲切，材质细腻，柔和全局光照与真实空间景深；保持现代社区的可信生活感，避免低幼玩具感和夸张大头造型',
-  },
-  photorealistic: {
-    label: '写实风格',
-    prompt: '高级商业摄影级写实风格，真实现代住宅小区、自然亚洲人物面貌、真实服装与皮肤材质，电影感自然光和克制景深；画面温暖可信，避免插画感、塑料感和过度磨皮',
-  },
-  'color-ink': {
-    label: '彩色水墨风',
-    prompt: '高级彩色水墨与现代东方水墨风格，宣纸肌理、通透叠色、干湿笔触和克制金色点染，现代社区建筑与生活人物清晰可辨',
-  },
-  'paper-cut': {
-    label: '剪纸风格',
-    prompt: '高级现代立体剪纸插画风格，以中国民间剪纸语言结合多层纸艺结构、细腻刻纹、纸张纤维和柔和层叠阴影；构图现代克制，避免廉价贴纸感和纯平图标感',
-  },
-})
-const festivalAssetDir = path.join(rootDir, 'public', 'festival-poster')
-const festivalAssetFiles = {
-  style: 'modern-ink-style-reference.png',
-  collar: 'orange-collar-reference.png',
-  template: 'pulin-overlay-template.png',
-}
 
 function supportsImageRatio(model, resolution, ratio) {
   if (parseCustomImageSize(ratio)) return !validateCustomImageSize(model, ratio)
@@ -200,32 +172,63 @@ const videoAssetsDir = path.join(waterfallDataDir, 'video-assets')
 const waterfallStoreFile = path.join(waterfallDataDir, 'waterfall-tasks.json')
 const directImageStoreFile = path.join(waterfallDataDir, 'direct-image-records.json')
 const videoTaskStoreFile = path.join(waterfallDataDir, 'video-tasks.json')
-const festivalPosterStoreFile = path.join(waterfallDataDir, 'festival-poster-tasks.json')
 const avatarDownloadStoreFile = path.join(waterfallDataDir, 'please-day-avatar-downloads.json')
 const waterfallControllers = new Map()
 const FAILED_TASK_TTL = 5 * 60 * 1000
 const MAX_BATCH_IMAGE_BYTES = 12 * 1024 * 1024
+const SAFE_RASTER_MIME = /^image\/(png|jpeg|jpg|webp|gif)$/i
 
 function isPrivateAddress(address) {
   if (!isIP(address)) return true
   if (address.includes(':')) {
     const normalized = address.toLowerCase()
-    return normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb') || normalized.startsWith('::ffff:127.') || normalized.startsWith('::ffff:10.') || normalized.startsWith('::ffff:192.168.')
+    const mappedV4 = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
+    if (mappedV4) return isPrivateAddress(mappedV4[1])
+    if (normalized.startsWith('::ffff:')) return true
+    return normalized === '::1' || normalized === '::' || normalized.startsWith('fc') || normalized.startsWith('fd') || normalized.startsWith('fe8') || normalized.startsWith('fe9') || normalized.startsWith('fea') || normalized.startsWith('feb')
   }
   const parts = address.split('.').map(Number)
-  return parts[0] === 10 || parts[0] === 127 || parts[0] === 0 || (parts[0] === 169 && parts[1] === 254) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168) || parts[0] >= 224
+  return parts[0] === 10 || parts[0] === 127 || parts[0] === 0 || (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) || (parts[0] === 169 && parts[1] === 254) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168) || parts[0] >= 224
+}
+
+async function readBoundedBuffer(response, maxBytes, tooLargeMessage) {
+  const declaredSize = Number(response.headers.get('content-length') || 0)
+  if (declaredSize > maxBytes) throw Object.assign(new Error(tooLargeMessage), { status: 413 })
+  if (!response.body) {
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.length > maxBytes) throw Object.assign(new Error(tooLargeMessage), { status: 413 })
+    return buffer
+  }
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {})
+        throw Object.assign(new Error(tooLargeMessage), { status: 413 })
+      }
+      chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength))
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return Buffer.concat(chunks, total)
 }
 
 async function safeRemoteUrl(value) {
   let url
-  try { url = new URL(String(value || '')) } catch { throw Object.assign(new Error('二维码链接格式不正确'), { status: 400 }) }
+  try { url = new URL(String(value || '')) } catch { throw Object.assign(new Error('图片链接格式不正确'), { status: 400 }) }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw Object.assign(new Error('仅支持公开的 HTTP/HTTPS 图片链接'), { status: 400 })
   const addresses = await lookup(url.hostname, { all: true })
   if (!addresses.length || addresses.some((item) => isPrivateAddress(item.address))) throw Object.assign(new Error('不允许访问内网图片地址'), { status: 400 })
   return url
 }
 
-async function downloadPublicImage(value) {
+async function downloadPublicImage(value, maxBytes = MAX_BATCH_IMAGE_BYTES) {
   let url = await safeRemoteUrl(value)
   for (let redirects = 0; redirects <= 4; redirects += 1) {
     const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(25_000), headers: { 'user-agent': 'DGen-Batch-Composer/1.0' } })
@@ -236,12 +239,9 @@ async function downloadPublicImage(value) {
       continue
     }
     if (!response.ok) throw Object.assign(new Error(`图片下载失败（HTTP ${response.status}）`), { status: 502 })
-    const contentType = response.headers.get('content-type') || ''
-    if (!contentType.toLowerCase().startsWith('image/')) throw Object.assign(new Error('链接返回的不是图片'), { status: 415 })
-    const declaredSize = Number(response.headers.get('content-length'))
-    if (declaredSize > MAX_BATCH_IMAGE_BYTES) throw Object.assign(new Error('二维码图片超过 12MB'), { status: 413 })
-    const buffer = Buffer.from(await response.arrayBuffer())
-    if (buffer.length > MAX_BATCH_IMAGE_BYTES) throw Object.assign(new Error('二维码图片超过 12MB'), { status: 413 })
+    const contentType = (response.headers.get('content-type') || '').split(';')[0].trim()
+    if (!SAFE_RASTER_MIME.test(contentType)) throw Object.assign(new Error('仅支持 PNG、JPG、WebP 或 GIF 位图链接'), { status: 415 })
+    const buffer = await readBoundedBuffer(response, maxBytes, `图片超过 ${Math.round(maxBytes / (1024 * 1024))}MB`)
     return { buffer, contentType }
   }
   throw Object.assign(new Error('图片地址重定向次数过多'), { status: 502 })
@@ -328,7 +328,9 @@ function avatarDownloadCount() {
 
 function increaseAvatarDownloadCount() {
   const count = avatarDownloadCount() + 1
-  fs.writeFileSync(avatarDownloadStoreFile, JSON.stringify({ count }), { mode: 0o600 })
+  const temp = `${avatarDownloadStoreFile}.tmp`
+  fs.writeFileSync(temp, JSON.stringify({ count }), { mode: 0o600 })
+  fs.renameSync(temp, avatarDownloadStoreFile)
   return count
 }
 
@@ -369,26 +371,6 @@ function loadVideoTaskRecords() {
 }
 
 const videoTasks = new Map(loadVideoTaskRecords().map((record) => [record.id, record]))
-
-function loadFestivalPosterTasks() {
-  try {
-    const records = JSON.parse(fs.readFileSync(festivalPosterStoreFile, 'utf8'))
-    return Array.isArray(records) ? records.filter((record) => record?.id && record?.userId) : []
-  } catch { return [] }
-}
-
-let festivalPosterTasks = loadFestivalPosterTasks()
-
-function saveFestivalPosterTasks() {
-  festivalPosterTasks = festivalPosterTasks.filter(task => task.status === 'running' || withinGenerationHistory(task))
-  fs.writeFileSync(festivalPosterStoreFile, JSON.stringify(festivalPosterTasks, null, 2), { mode: 0o600 })
-}
-
-function updateFestivalPosterTask(id, update) {
-  festivalPosterTasks = festivalPosterTasks.map((task) => task.id === id ? { ...task, ...update, updatedAt: new Date().toISOString() } : task)
-  saveFestivalPosterTasks()
-  return festivalPosterTasks.find((task) => task.id === id)
-}
 
 const videoCreditDay = (time) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(time)
 function refundFailedVideo(task) {
@@ -470,13 +452,22 @@ setInterval(cleanupExpiredFailedTasks, 60_000).unref()
 // Compliance review can be used without an account. Limit these public routes
 // before JSON parsing so anonymous visitors cannot use them for large uploads
 // or unbounded upstream AI calls.
+app.disable('x-powered-by')
 app.set('trust proxy', 1)
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+  }
+  next()
+})
 const publicComplianceRequests = new Map()
 const PUBLIC_COMPLIANCE_WINDOW_MS = 10 * 60 * 1000
 
 function publicComplianceGuard(req, res, next) {
   const isUpload = req.path === '/api/compliance/uploads'
-  const isReview = req.path === '/api/compliance/review'
+  const isReview = req.path === '/api/compliance/review' || (req.path === '/api/compliance/tasks' && req.method === 'POST')
   if (!isUpload && !isReview) return next()
   const contentLength = Number(req.headers['content-length'] || 0)
   const maxBytes = isUpload ? 18 * 1024 * 1024 : 1024 * 1024
@@ -497,16 +488,23 @@ function publicComplianceGuard(req, res, next) {
 }
 
 app.use(publicComplianceGuard)
-// Enforce streaming body limits as well. Content-Length is useful for early
-// rejection, but clients can omit it with chunked transfer encoding.
+// Enforce streaming body limits per route group so public/auth endpoints cannot
+// be flooded with oversized JSON bodies.
 app.use('/api/compliance/review', express.json({ limit: '1mb' }))
+app.use('/api/compliance/tasks', express.json({ limit: '1mb' }))
 app.use('/api/compliance/uploads', express.json({ limit: '18mb' }))
-// Video references may be up to 200 MB. They are immediately persisted and
-// then sent to the provider as public URLs, never forwarded as base64.
+app.use('/api/video', express.json({ limit: '280mb' }))
+app.use('/api/films', express.json({ limit: '280mb' }))
 app.use('/api/knowledge', express.json({ limit: '140mb' }))
+app.use('/api/waterfall', express.json({ limit: '60mb' }))
+app.use('/api/image', express.json({ limit: '60mb' }))
+app.use('/api/google-drive', express.json({ limit: '20mb' }))
+app.use('/api/chat-images', express.json({ limit: '20mb' }))
+app.use('/api/conversation-history', express.json({ limit: '20mb' }))
+app.use('/api/text', express.json({ limit: '20mb' }))
 app.use('/api/skills', express.json({ limit: '1mb' }))
-app.use(express.json({ limit: '280mb' }))
-const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits } = installAuth(app, { dataDir: waterfallDataDir, allowTestAccounts: true })
+app.use(express.json({ limit: '2mb' }))
+const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits } = installAuth(app, { dataDir: waterfallDataDir })
 const knowledge = installKnowledge(app, { dataDir: waterfallDataDir, requireAuth, requireAdmin, listUsers })
 const skillLibrary = installSkills(app, { dataDir: waterfallDataDir, requireAuth, complete: createSkillCompletion({ request: requestUpstream, text: completionText }) })
 const externalSkills = installExternalSkills(app, { dataDir: waterfallDataDir, requireAuth, warmRecommendations: true })
@@ -1062,20 +1060,22 @@ async function stopWaterfallTask(taskId, status = 'cancelled') {
   })
   localSkillRuntime.delete(taskId)
   for (const controller of waterfallControllers.get(taskId) || []) controller.abort()
+  waterfallControllers.delete(taskId)
   await refundWaterfallCredits(taskId, unfinishedCount * waterfallCreditCostPerImage(task))
   return waterfallTasks.find((item) => item.id === taskId)
 }
 
 async function runWaterfallTask(task, images) {
-  const needsLocalRules = task.skillSnapshot?.external && !localSkillRuntime.has(task.id)
-  if (needsLocalRules && task.slots.some((slot) => slot.status === 'running' && !slot.upstreamId)) {
-    updateWaterfallTask(task.id, (current) => ({ ...current, slots: current.slots.map((slot) => slot.status === 'running' && !slot.upstreamId ? { ...slot, phase: 'needs-local-skill', lastEvent: '等待本机 Skill 文件恢复' } : slot) }))
-    setTimeout(() => { void stopWaterfallTask(task.id, 'timeout') }, Math.max(5000, 10 * 60 * 1000 - (Date.now() - new Date(task.createdAt).getTime()))).unref()
-    if (!task.slots.some((slot) => slot.status === 'running' && slot.upstreamId)) return
-  }
-  const remainingTime = Math.max(5_000, 10 * 60 * 1000 - (Date.now() - new Date(task.createdAt).getTime()))
-  const timeout = setTimeout(() => { void stopWaterfallTask(task.id, 'timeout') }, remainingTime)
+  let timeout
   try {
+    const needsLocalRules = task.skillSnapshot?.external && !localSkillRuntime.has(task.id)
+    if (needsLocalRules && task.slots.some((slot) => slot.status === 'running' && !slot.upstreamId)) {
+      updateWaterfallTask(task.id, (current) => ({ ...current, slots: current.slots.map((slot) => slot.status === 'running' && !slot.upstreamId ? { ...slot, phase: 'needs-local-skill', lastEvent: '等待本机 Skill 文件恢复' } : slot) }))
+      setTimeout(() => { void stopWaterfallTask(task.id, 'timeout').catch(() => {}) }, Math.max(5000, 10 * 60 * 1000 - (Date.now() - new Date(task.createdAt).getTime()))).unref()
+      if (!task.slots.some((slot) => slot.status === 'running' && slot.upstreamId)) return
+    }
+    const remainingTime = Math.max(5_000, 10 * 60 * 1000 - (Date.now() - new Date(task.createdAt).getTime()))
+    timeout = setTimeout(() => { void stopWaterfallTask(task.id, 'timeout').catch(() => {}) }, remainingTime)
     if (task.knowledgeSelection?.brandId && !task.knowledgePrepared) {
       updateWaterfallTask(task.id, (current) => ({ ...current, slots: current.slots.map((slot) => ({ ...slot, phase: 'knowledge', lastEvent: '检索品牌资料' })) }))
       const user = listUsers().find((u) => u.id === task.userId)
@@ -1100,17 +1100,24 @@ async function runWaterfallTask(task, images) {
     if (waterfallTasks.find((item) => item.id === task.id)?.status !== 'running') return
     await Promise.allSettled(task.slots.map((slot, index) => slot.status === 'running' && (!needsLocalRules || slot.upstreamId) ? runWaterfallSlot(task.id, index, config) : null))
   } catch (error) {
-    if (waterfallTasks.find((item) => item.id === task.id)?.status !== 'running') return
-    const runningCount = waterfallTasks.find((item) => item.id === task.id)?.slots.filter((slot) => slot.status === 'running').length || 0
-    updateWaterfallTask(task.id, (current) => ({
-      ...current,
-      status: 'failed',
-      completedAt: new Date().toISOString(),
-      refundedCount: current.slots.length,
-      slots: current.slots.map((slot) => ({ ...slot, status: 'failed', error: error?.message || '读取参考图失败' })),
-    }))
-    await refundWaterfallCredits(task.id, runningCount * waterfallCreditCostPerImage(task))
-  } finally { clearTimeout(timeout); if (waterfallTasks.find((item) => item.id === task.id)?.status !== 'running') localSkillRuntime.delete(task.id) }
+    try {
+      if (waterfallTasks.find((item) => item.id === task.id)?.status !== 'running') return
+      const runningCount = waterfallTasks.find((item) => item.id === task.id)?.slots.filter((slot) => slot.status === 'running').length || 0
+      updateWaterfallTask(task.id, (current) => ({
+        ...current,
+        status: 'failed',
+        completedAt: new Date().toISOString(),
+        refundedCount: current.slots.length,
+        slots: current.slots.map((slot) => ({ ...slot, status: 'failed', error: error?.message || '读取参考图失败' })),
+      }))
+      await refundWaterfallCredits(task.id, runningCount * waterfallCreditCostPerImage(task))
+    } catch (cleanupError) {
+      console.error('waterfall-task-cleanup-failed', task?.id, cleanupError?.message || cleanupError)
+    }
+  } finally {
+    if (timeout) clearTimeout(timeout)
+    if (waterfallTasks.find((item) => item.id === task.id)?.status !== 'running') localSkillRuntime.delete(task.id)
+  }
 }
 
 // Logo retries reuse the immutable pre-composition image, never a new image request.
@@ -1173,13 +1180,8 @@ async function imageSourceToData(source) {
     return { mimeType: imageMimeFromFileName(fileName), buffer }
   }
   if (!/^https?:\/\//.test(value)) throw new Error('不支持的图片地址')
-  const response = await fetch(value, { signal: AbortSignal.timeout(30_000) })
-  if (!response.ok) throw new Error(`读取图片失败（HTTP ${response.status}）`)
-  const declaredSize = Number(response.headers.get('content-length') || 0)
-  if (declaredSize > 10 * 1024 * 1024) throw new Error('图片超过 10MB，无法识别')
-  const buffer = Buffer.from(await response.arrayBuffer())
-  if (buffer.length > 10 * 1024 * 1024) throw new Error('图片超过 10MB，无法识别')
-  return { mimeType: response.headers.get('content-type')?.split(';')[0] || 'image/png', buffer }
+  const { buffer, contentType } = await downloadPublicImage(value, 10 * 1024 * 1024)
+  return { mimeType: contentType || 'image/png', buffer }
 }
 
 async function imageSourceToBuffer(source) {
@@ -1388,15 +1390,21 @@ app.post('/api/please-day/avatar-downloads', (_req, res) => {
   res.json({ count: increaseAvatarDownloadCount() })
 })
 
-app.get('/api/batch-image', async (req, res, next) => {
+app.get('/api/batch-image', requireAuth, async (req, res, next) => {
   try {
     const image = await downloadPublicImage(req.query.url)
-    res.set({ 'Content-Type': image.contentType, 'Cache-Control': 'private, max-age=300', 'Content-Length': String(image.buffer.length) })
+    res.set({
+      'Content-Type': image.contentType,
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, max-age=300',
+      'Content-Length': String(image.buffer.length),
+    })
     res.send(image.buffer)
   } catch (error) { next(error) }
 })
 
-app.get('/api/batch-spreadsheet', async (req, res, next) => {
+app.get('/api/batch-spreadsheet', requireAuth, async (req, res, next) => {
   try {
     res.json(await readTencentSmartSheet(req.query.url))
   } catch (error) { next(error) }
@@ -1643,262 +1651,6 @@ async function handleTextCompletion(req, res, next) {
   }
 }
 
-function parseFestivalPlans(value) {
-  const source = String(value || '').trim().replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')
-  const jsonStart = source.indexOf('{"plans"')
-  let parsed
-  try { parsed = JSON.parse(jsonStart >= 0 ? source.slice(jsonStart) : source) } catch { throw new Error('提示词模型没有返回有效方案，请重试') }
-  const plans = Array.isArray(parsed) ? parsed : parsed?.plans
-  if (!Array.isArray(plans) || plans.length !== 2) throw new Error('提示词模型必须返回两套海报方案')
-  return plans.map((plan, index) => {
-    const prompt = String(plan?.prompt || '').trim()
-    if (!prompt) throw new Error(`方案 ${index + 1} 缺少生图提示词`)
-    return {
-      title: String(plan?.title || `方案 ${index + 1}`).trim().slice(0, 40),
-      scene: String(plan?.scene || '邻里服务场景').trim().slice(0, 120),
-      prompt: prompt.slice(0, 30_000),
-    }
-  })
-}
-
-async function festivalReferenceDataUrl(fileName) {
-  const filePath = path.join(festivalAssetDir, fileName)
-  const buffer = await fs.promises.readFile(filePath)
-  return `data:${imageMimeFromFileName(fileName)};base64,${buffer.toString('base64')}`
-}
-
-function normalizeFestivalPosterStyle(style) {
-  return Object.hasOwn(festivalPosterStyles, style) ? style : FESTIVAL_DEFAULT_STYLE
-}
-
-async function buildFestivalPlans(festival, styleKey = FESTIVAL_DEFAULT_STYLE) {
-  const normalizedStyle = normalizeFestivalPosterStyle(styleKey)
-  const selectedStyle = festivalPosterStyles[normalizedStyle]
-  const systemPrompt = `你是资深中国社区品牌海报策划师。请为用户给出的节日规划两套完整、明显不同的9:16竖版海报生图提示词，并只输出JSON对象：{"plans":[{"title":"方案名","scene":"场景摘要","prompt":"完整生图提示词"},{...}]}。
-
-输出语言和命名规则：
-- JSON中的 title、scene、prompt 必须全部使用简体中文，不得输出英文提示词。
-- title 必须是6至10个中文字的场景方案名，两套必须不同；不得只写节日名、“方案一”或“方案二”。
-- scene 用一句中文说清场所、服务对象、动作和道具归属；prompt 必须是可直接生图的完整中文描述。
-
-固定规则：
-1. 本次指定风格为“${selectedStyle.label}”：${selectedStyle.prompt}。这是硬性风格约束，两套方案必须一致遵循。现代住宅小区为主体，大环境优先；人物大小适中，位于右下约四分之一。
-2. 两套方案必须采用不同的社区空间和不同的服务/陪伴动作，且动作与节日属性、邻里和睦明确相关，不能只是摆拍。
-3. 主人物固定为约20岁的黑色短发亚洲女性，微笑。按中国时令更换服装：夏季白色短袖衬衫；秋季白色长袖衬衫；更冷时黑色西装外套加白衬衫；冬季黑色呢子大衣。下装始终为黑色西裤和黑皮鞋。
-4. 女主领口必须使用参考图中的浅橙色双层长菱形飘带和中央顶部深色圆扣，禁止画成普通蝴蝶结。
-5. 标题、两句五言诗和必要的节日场景文字都必须随画面生成。标题参考风格图左侧大号竖排蓝绿色夹暖赭干笔书法，距离边缘至少10%画布宽。只允许出现节日名称、两句五言诗和必要的节日横幅文案，不得有额外文字。
-6. 诗句必须是两句各五个汉字，贴合节日和邻里和睦；提示词中逐字写出标题、诗句和横幅文字，要求文字清晰准确。
-7. 不固定使用巨大太阳或月亮，只有节日本身需要时才使用。
-8. 禁止国旗、国徽、华表、天安门、军事及其他政治敏感元素。允许无图案纯色红旗、红色装饰和不含政治符号的横幅。
-9. 花或礼物的持有者必须符合叙事逻辑；逐项约束双手、手指、手腕、手肘和道具连接完整，不得断手、融合或多肢。
-10. 底部约18%必须留作蒙版安全区，人物鞋子、轮椅、文字及重要物件全部高于安全线。不要把朴邻Logo或蒙版本身画进底图。
-11. 如果节日有明确周年数字或传统意象，应以花圃、装置、活动等自然方式延展，而不是只使用简单节气元素。
-12. 完整提示词必须明确写出“${selectedStyle.label}”及其关键视觉特征，不得混入其他画风。`
-  const userPrompt = `节日或节气：${festival}\n指定风格：${selectedStyle.label}\n请结合它在中国的日期、时令、社区活动和邻里服务语境，输出两套差异明显的方案。`
-  const messages = [
-    { role: 'system', content: systemPrompt },
-    { role: 'user', content: userPrompt },
-  ]
-  function validatePlans(plans) {
-    const titles = plans.map((plan) => plan.title.replace(/\s+/g, ''))
-    if (new Set(titles).size !== 2 || titles.some((title) => title === festival || /^(方案|plan)/i.test(title))) throw new Error('提示词模型没有生成有区分度的中文方案名')
-    for (const plan of plans) {
-      const chineseCount = (plan.prompt.match(/[\u4e00-\u9fff]/g) || []).length
-      const latinCount = (plan.prompt.match(/[A-Za-z]/g) || []).length
-      if (chineseCount < 100 || latinCount > chineseCount * 0.2) throw new Error('提示词模型未按要求返回完整中文提示词')
-    }
-    return plans
-  }
-  let lastError
-  for (const model of LANGUAGE_MODELS) {
-    try {
-      const completion = await requestTextUpstream('/v1/chat/completions', {
-        model,
-        reasoning_effort: FESTIVAL_PROMPT_REASONING,
-        stream: false,
-        response_format: { type: 'json_object' },
-        messages,
-      }, 90_000)
-      return { plans: validatePlans(parseFestivalPlans(completionText(completion))), model: completion.model || model }
-    } catch (error) {
-      lastError = error
-    }
-  }
-  throw lastError
-}
-
-async function requestFestivalImage(prompt, references, model) {
-  const settings = { model, resolution: '1k', size: '720x1280' }
-  const data = await requestUpstream('/v1/api/generate', {
-    model: settings.model,
-    prompt: imagePromptWithCurrentDate(prompt).slice(0, 30_000),
-    images: references,
-    aspectRatio: settings.size,
-    quality: FESTIVAL_IMAGE_QUALITY,
-    replyType: 'json',
-  }, undefined, 240_000)
-  const url = upstreamResultUrl(data)
-  const status = upstreamStatus(data)
-  if (!succeededUpstreamStatuses.has(status) || !url) throw new Error(upstreamError(data) || `${settings.model} 生成失败`)
-  return { url, model: settings.model, resolution: settings.resolution }
-}
-
-async function saveFestivalPoster(sourceUrl, templateBuffer, festival, index) {
-  const response = await fetch(sourceUrl, { signal: AbortSignal.timeout(60_000) })
-  if (!response.ok) throw new Error(`保存节日海报失败（HTTP ${response.status}）`)
-  const baseBuffer = Buffer.from(await response.arrayBuffer())
-  const fileName = `festival-${String(festival).replace(/[^a-z0-9\u4e00-\u9fff_-]+/gi, '-').slice(0, 24) || 'poster'}-${Date.now()}-${index}-${randomUUID()}.png`
-  await sharp(baseBuffer, { failOn: 'none' })
-    .rotate()
-    .resize(1080, 1920, { fit: 'fill' })
-    .composite([{ input: templateBuffer, left: 0, top: 0 }])
-    .png()
-    .toFile(path.join(waterfallAssetsDir, fileName))
-  return `/api/waterfall/assets/${fileName}`
-}
-
-function publicFestivalPosterTask(task) {
-  if (!task) return null
-  const visible = { ...task }
-  delete visible.userId
-  delete visible.chargedCredits
-  return visible
-}
-
-function festivalPosterErrorMessage(error) {
-  const message = String(error?.message || error || '')
-  if (/timeout|timed out|aborted/i.test(message)) return 'GRS AI 本次响应超时，积分已退回，请重新生成'
-  return message || '生成失败，请稍后重试'
-}
-
-function festivalPosterPlanningErrorMessage(error) {
-  const message = String(error?.message || error || '')
-  if (/timeout|timed out|aborted/i.test(message)) return '高推理提示词模型本次响应超时，请重新生成方案'
-  return message || '方案生成失败，请重试'
-}
-
-function beginFestivalPosterImageGeneration(taskId, plans) {
-  const task = festivalPosterTasks.find((item) => item.id === taskId)
-  if (!task) throw new Error('节日海报任务不存在')
-  const chargedCredits = imageCreditCost(FESTIVAL_PRIMARY_IMAGE_MODEL, FESTIVAL_POSTER_COUNT)
-  const creditReceipt = {}
-  const chargedUser = spendCredits(task.userId, chargedCredits, creditReceipt)
-  const updated = updateFestivalPosterTask(task.id, { status: 'running', phase: 'generating', message: '正在生成两套海报并叠加品牌蒙版', plans, chargedCredits, creditReceipt, error: '', result: null })
-  setImmediate(() => { void runFestivalPosterImageTask(task.id) })
-  return { task: updated, user: chargedUser }
-}
-
-async function runFestivalPosterPlanningTask(taskId) {
-  const task = festivalPosterTasks.find((item) => item.id === taskId)
-  if (!task || task.status !== 'running') return
-  try {
-    updateFestivalPosterTask(taskId, { phase: 'planning', message: '正在规划两套节日场景' })
-    const planning = await buildFestivalPlans(task.festival, task.style)
-    updateFestivalPosterTask(taskId, { status: 'planned', phase: 'planned', message: '两套提示词已生成，正在自动开始生图', plans: planning.plans, promptModel: planning.model, promptModelFallback: planning.model !== LANGUAGE_MODELS[0] })
-    beginFestivalPosterImageGeneration(taskId, planning.plans)
-  } catch (error) {
-    updateFestivalPosterTask(taskId, { status: 'failed', phase: 'failed', error: festivalPosterPlanningErrorMessage(error), completedAt: new Date().toISOString() })
-  }
-}
-
-async function runFestivalPosterImageTask(taskId) {
-  const task = festivalPosterTasks.find((item) => item.id === taskId)
-  if (!task || task.status !== 'running' || !Array.isArray(task.plans) || task.plans.length !== 2) return
-  try {
-    const normalizedStyle = normalizeFestivalPosterStyle(task.style)
-    const [collarReference, templateBuffer, styleReference] = await Promise.all([
-      festivalReferenceDataUrl(festivalAssetFiles.collar),
-      fs.promises.readFile(path.join(festivalAssetDir, festivalAssetFiles.template)),
-      normalizedStyle === FESTIVAL_DEFAULT_STYLE ? festivalReferenceDataUrl(festivalAssetFiles.style) : Promise.resolve(null),
-    ])
-    const imageReferences = styleReference ? [styleReference, collarReference] : [collarReference]
-    const templateMetadata = await sharp(templateBuffer).metadata()
-    if (templateMetadata.width !== 1080 || templateMetadata.height !== 1920) throw new Error('朴邻蒙版必须保持1080×1920原尺寸')
-    updateFestivalPosterTask(taskId, { phase: 'generating', message: '正在生成两套海报并叠加品牌蒙版' })
-    const posters = await Promise.all(task.plans.map(async (plan, index) => {
-      const generated = await requestFestivalImage(plan.prompt, imageReferences, FESTIVAL_PRIMARY_IMAGE_MODEL)
-      const fallbackUsed = false
-      return {
-        title: plan.title,
-        scene: plan.scene,
-        prompt: plan.prompt,
-        url: await saveFestivalPoster(generated.url, templateBuffer, task.festival, index),
-        model: generated.model,
-        resolution: generated.resolution,
-        quality: FESTIVAL_IMAGE_QUALITY,
-        fallbackUsed,
-      }
-    }))
-    const result = {
-      festival: task.festival,
-      style: normalizedStyle,
-      styleLabel: festivalPosterStyles[normalizedStyle].label,
-      promptModel: task.promptModel || LANGUAGE_MODELS[0],
-      promptModelLabel: `GRS AI · ${task.promptModel || LANGUAGE_MODELS[0]} · 高质量`,
-      imageModelLabel: 'GPT Image 2.5 · high',
-      posters,
-    }
-    updateFestivalPosterTask(taskId, { status: 'succeeded', phase: 'completed', message: '两套海报已完成', result, completedAt: new Date().toISOString() })
-  } catch (error) {
-    if (task.chargedCredits) refundCredits(task.userId, task.chargedCredits, task.creditReceipt)
-    updateFestivalPosterTask(taskId, { status: 'failed', phase: 'failed', error: festivalPosterErrorMessage(error), completedAt: new Date().toISOString() })
-  }
-}
-
-app.post('/api/festival-posters/tasks', requireAuth, (req, res, next) => {
-  try {
-    const festival = String(req.body?.festival || '').trim().slice(0, 24)
-    if (!festival) return res.status(400).json({ error: '请输入节日或节气名称' })
-    const style = normalizeFestivalPosterStyle(String(req.body?.style || ''))
-    const now = new Date().toISOString()
-    const task = {
-      id: randomUUID(), userId: req.user.id, festival, style, status: 'running', phase: 'queued',
-      message: '任务已提交，正在生成提示词', autoGenerate: true, createdAt: now, updatedAt: now,
-    }
-    festivalPosterTasks.push(task)
-    saveFestivalPosterTasks()
-    setImmediate(() => { void runFestivalPosterPlanningTask(task.id) })
-    res.status(202).json({ task: publicFestivalPosterTask(task) })
-  } catch (error) { next(error) }
-})
-
-app.post('/api/festival-posters/tasks/:id/generate', requireAuth, (req, res, next) => {
-  let chargedUser = null
-  try {
-    const task = festivalPosterTasks.find((item) => item.id === req.params.id && item.userId === req.user.id)
-    if (!task) return res.status(404).json({ error: '节日海报任务不存在或无权访问' })
-    if (!['planned', 'failed', 'succeeded'].includes(task.status)) return res.status(409).json({ error: task.status === 'running' ? '任务正在处理中' : '当前任务不能开始生图' })
-    const inputPlans = Array.isArray(req.body?.plans) ? req.body.plans : task.plans
-    const plans = inputPlans?.map((plan, index) => ({
-      title: String(plan?.title || `方案 ${index + 1}`).trim().slice(0, 40),
-      scene: String(plan?.scene || '邻里服务场景').trim().slice(0, 120),
-      prompt: String(plan?.prompt || '').trim().slice(0, 30_000),
-    }))
-    if (!Array.isArray(plans) || plans.length !== 2 || plans.some((plan) => !plan.prompt)) return res.status(400).json({ error: '请保留两套完整提示词' })
-    const started = beginFestivalPosterImageGeneration(task.id, plans)
-    chargedUser = started.user
-    res.status(202).json({ task: publicFestivalPosterTask(started.task), user: chargedUser })
-  } catch (error) { next(error) }
-})
-
-app.get('/api/festival-posters/tasks', requireAuth, (req, res) => {
-  const tasks = festivalPosterTasks
-    .filter((item) => item.userId === req.user.id && item.status !== 'failed')
-    .sort((left, right) => new Date(right.createdAt) - new Date(left.createdAt))
-    .map(publicFestivalPosterTask)
-  res.json({ tasks })
-})
-
-app.get('/api/festival-posters/tasks/:id', requireAuth, (req, res) => {
-  const task = festivalPosterTasks.find((item) => item.id === req.params.id && item.userId === req.user.id)
-  if (!task) return res.status(404).json({ error: '节日海报任务不存在或无权访问' })
-  res.json({ task: publicFestivalPosterTask(task) })
-})
-
-for (const task of festivalPosterTasks.filter((item) => item.status === 'running')) {
-  setImmediate(() => { void (task.phase === 'generating' ? runFestivalPosterImageTask(task.id) : runFestivalPosterPlanningTask(task.id)) })
-}
-
 installTextTasks(app, { dataDir: waterfallDataDir, requireAuth, handleCompletion: handleTextCompletion, resolveSkill: (user, id, localSkill) => String(id).startsWith('external-') ? externalSkills.resolve(user, id, 'chat', localSkill) : skillLibrary.resolve(user, id, 'chat'), prepareInput: (req) => prepareKnowledgeInput(req, req.path.includes('compliance') ? 'compliance' : 'text') })
 
 app.post('/api/chat-images', requireAuth, async (req, res, next) => {
@@ -1941,7 +1693,9 @@ app.post('/api/compliance/review', (req, res, next) => (req.headers.authorizatio
 app.post('/api/google-drive/uploads', requireAuth, async (req, res, next) => {
   try {
     const { source, name } = req.body || {}
-    if (!String(source || '').startsWith('data:image/')) return res.status(400).json({ error: '请上传有效的图片文件' })
+    if (!/^data:image\/(jpeg|png|webp|gif);base64,/i.test(String(source || ''))) return res.status(400).json({ error: '请上传有效的图片文件' })
+    const { mimeType, buffer } = await imageSourceToData(source)
+    if (!SAFE_RASTER_MIME.test(mimeType) || !buffer.length || buffer.length > 12 * 1024 * 1024) return res.status(413).json({ error: '图片不能超过 12MB' })
     res.status(201).json({ url: await persistUploadedImage(source, name) })
   } catch (error) { next(error) }
 })
@@ -2166,8 +1920,9 @@ app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
     }
     if (Date.now() - localTask.createdAt > 20 * 60 * 1000 && ['PENDING', 'RUNNING'].includes(localTask.status)) {
       const failed = { ...localTask, status: 'FAILED', error: '视频生成超时，请重新生成' }
+      failed.refunded = refundFailedVideo(localTask)
       videoTasks.set(req.params.id, failed); saveVideoTasks()
-      return res.json({ ...failed, taskId: req.params.id, videoUrl: '' })
+      return res.json({ ...failed, taskId: req.params.id, videoUrl: '', ...(failed.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
     }
     const task = await vibbitApi(`/tasks/${encodeURIComponent(req.params.id)}`)
     let result = {}
@@ -2182,7 +1937,7 @@ app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
 app.get('/api/waterfall/thumbnails/:fileName', async (req, res, next) => {
   try {
     const fileName = path.basename(req.params.fileName)
-    if (!fileName || fileName !== req.params.fileName) return res.status(400).json({ error: '缩略图文件名无效' })
+    if (!fileName || fileName !== req.params.fileName || fileName.endsWith('.thumb.webp')) return res.status(400).json({ error: '缩略图文件名无效' })
     const sourcePath = path.join(waterfallAssetsDir, fileName)
     const thumbnailPath = path.join(waterfallAssetsDir, `${fileName}.thumb.webp`)
     await fs.promises.access(sourcePath)
@@ -2192,7 +1947,7 @@ app.get('/api/waterfall/thumbnails/:fileName', async (req, res, next) => {
       await createWaterfallThumbnail(sourcePath, thumbnailPath)
     }
     res.set('Cache-Control', 'public, max-age=31536000, immutable')
-    res.type('image/webp').sendFile(thumbnailPath)
+    res.type('image/webp').sendFile(`${fileName}.thumb.webp`, { root: waterfallAssetsDir })
   } catch (error) { next(error) }
 })
 
@@ -2207,6 +1962,7 @@ app.get('/api/waterfall/tasks', requireAuth, (req, res) => {
 })
 
 app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
+  let pendingRefund = null
   try {
     delete req.body.__knowledge; delete req.body.__userPrompt
     const retryId = req.body.uniformRetryOf
@@ -2266,6 +2022,7 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
     const chargedCredits = creditCostPerImage * requestedCount
     const creditReceipt = {}
     const chargedUser = spendCredits(req.user.id, chargedCredits, creditReceipt)
+    pendingRefund = chargedCredits > 0 ? { userId: req.user.id, amount: chargedCredits, receipt: creditReceipt } : null
     const task = {
       id,
       userId: req.user.id,
@@ -2303,10 +2060,14 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
     if (req.localSkillRules) localSkillRuntime.set(task.id, req.localSkillRules)
     waterfallTasks = [task, ...waterfallTasks]
     saveWaterfallTasks()
+    pendingRefund = null
     if (task.knowledgeTraceId) knowledge.finish(task.knowledgeTraceId, { taskId: task.id, status: 'running', model: settings.model })
-    setImmediate(() => runWaterfallTask(task, referenceImages))
+    setImmediate(() => { void runWaterfallTask(task, referenceImages) })
     res.status(202).json({ task, user: refundCredits(req.user.id, 0) || chargedUser })
   } catch (error) {
+    if (pendingRefund) {
+      try { refundCredits(pendingRefund.userId, pendingRefund.amount, pendingRefund.receipt) } catch { /* best-effort rollback */ }
+    }
     if (req.body.__knowledge) knowledge.finish(req.body.__knowledge.id, { status: 'failed', error: error.message })
     next(error)
   }
@@ -2469,6 +2230,7 @@ if (fs.existsSync(distDir)) {
     let compressed = compressedAssets.get(filename)
     if (!compressed) {
       compressed = gzipSync(fs.readFileSync(file))
+      if (compressedAssets.size >= 64) compressedAssets.delete(compressedAssets.keys().next().value)
       compressedAssets.set(filename, compressed)
     }
     res.set('Content-Encoding', 'gzip')

@@ -6,8 +6,13 @@ export function extractPresentation(content) {
 }
 
 export function presentationPreview(html) {
-  const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`
-  return '<!doctype html>' + csp + html.replace(/^\s*<!doctype\s+html[^>]*>/i, '')
+  const isMagazine = /<!--\s*dgen-magazine-report\s*-->/i.test(html)
+  const sanitized = isMagazine
+    ? html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '').replace(/<meta\b[^>]*http-equiv\s*=\s*['"]?refresh['"]?[^>]*>/gi, '')
+    : html
+  const scriptSrc = isMagazine ? "script-src 'none'" : "script-src 'unsafe-inline'"
+  const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; ${scriptSrc}; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">`
+  return '<!doctype html>' + csp + sanitized.replace(/^\s*<!doctype\s+html[^>]*>/i, '')
 }
 
 const genericPresentationTitles = /^(?:(?:HTML|杂志风)\s*)?(?:长页|网页|演示稿|活动方案|报告|文档)$/i

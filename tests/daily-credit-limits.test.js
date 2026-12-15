@@ -10,7 +10,7 @@ test('daily limits migrate existing accounts, charge and cap refunds',()=>{
  fs.writeFileSync(path.join(dir,'auth.json'),JSON.stringify({users:emails.map((email,i)=>({id:String(i),email,credits:20,creditLimit:50,creditsUpdatedOn:'2000-01-01'})),sessions:[],codes:[]}));
  try {
   const auth=installAuth({get(){},post(){}},{dataDir:dir});
-  for(const [i,limit] of [100,500,999].entries()){
+  for(const [i,limit] of [30,500,999].entries()){
    assert.equal(auth.spendCredits(String(i),1).credits,limit-1);
    assert.equal(auth.refundCredits(String(i),1000).credits,limit);
   }

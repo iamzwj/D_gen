@@ -4,6 +4,7 @@ import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js';
 import { filmNarrativePreset } from '../shared/filmNarrativePresets.js';
 import { filmReviewFingerprint } from '../shared/filmReviewWarnings.js';
 import { IP_ASSETS } from "../shared/materialCatalog.js";
+import { canViewBrand } from "../shared/accountIdentity.js";
 import { fileURLToPath } from "node:url";
 import {filmMediaIndex} from '../shared/filmMediaIndex.js';
 import {probe} from './filmEditing.js';
@@ -212,7 +213,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
       characters: ids.filter((name) => name.endsWith(".json"))
         .map((name) => readCharacter(req, name.slice(0, -5))).filter(Boolean)
         .sort((a, b) => b.createdAt - a.createdAt),
-      brandIPs: brandIPs.filter((asset) => fs.existsSync(brandPath(asset))),
+      brandIPs: brandIPs.filter((asset) => canViewBrand(req.user, asset.brand) && fs.existsSync(brandPath(asset))),
     });
   });
   app.get("/api/films/characters/:characterId/image", requireAuth, (req, res) => {
@@ -341,6 +342,8 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     res.json({ ok: true });
   }));
   app.post("/api/films/:id/character-reference", requireAuth, commandRoute(async (req, res) => {
+    const p = owned(req, res);
+    if (!p) return;
     const { id, characterId, source, image } = req.body;
     let bytes;
     let name;
@@ -348,7 +351,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
       bytes = await uploadedImage(image);
       name = "上传图片";
     } else if (source === "brand") {
-      const entry = brandIPs.find((item) => item.id === characterId);
+      const entry = brandIPs.find((item) => item.id === characterId && canViewBrand(req.user, item.brand));
       if (entry && fs.existsSync(brandPath(entry))) bytes = fs.readFileSync(brandPath(entry));
       name = entry?.name;
     } else {
@@ -356,8 +359,6 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
       if (entry) bytes = await sharp(fs.readFileSync(characterImagePath(req, entry))).png().toBuffer();
       name = entry?.name;
     }
-    const p = owned(req, res);
-    if (!p) return;
     if (!bytes) return res.status(404).json({ error: "角色图片不可用" });
     const file = "asset-character-" + randomUUID() + ".png";
     const body = { id, file, name };
@@ -544,7 +545,10 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
         }
       });
     };
-    process.once("exit", () => { stopping = true; child?.kill(); });
+    const stopWorker = () => { stopping = true; child?.kill(); };
+    process.once("exit", stopWorker);
+    process.once("SIGTERM", () => { stopWorker(); process.exit(0); });
+    process.once("SIGINT", () => { stopWorker(); process.exit(0); });
     launch();
   }
   return { root, read, write };

@@ -4,9 +4,9 @@
 
 ## Account identities
 
-- The registration whitelist supplies the Marketing Department identity. Branded test accounts use the existing 研选家 and 朴邻 knowledge spaces.
+- The registration whitelist supplies the Marketing Department identity (and designated brand-scoped emails for 研选家).
 - The shared marketing library is readable by the marketing department and 研选家 accounts. 朴邻 accounts use their own brand knowledge.
-- The two brand test accounts use code 666666 in production and grant their respective brand scopes. Whitelisted marketing accounts use verified email sign-in.
+- All accounts use verified email OTP sign-in; fixed-code test accounts have been removed.
 
 ## Language model routing
 

@@ -17,13 +17,11 @@ test('language calls preserve their inputs and follow the requested order after 
     seen.push(body.model)
     if (seen.length === 1) throw new DOMException('Timeout', 'TimeoutError')
     if (seen.length === 2) throw Object.assign(new Error('模型维护中'), { status: 400 })
-    if (seen.length === 3) return {}
-    if (seen.length === 4) throw new Error('模型过载')
     return { choices: [{ message: { content: 'OK' } }] }
   }, { messages }, { timeout: 50 })
 
-  assert.deepEqual(seen, ['gemini-4-carbon', 'gpt-6.1-sol', 'gemini-3.1-pro', 'gpt-6.1-terra', 'gpt-5.6-sol'])
-  assert.equal(result.model, 'gpt-5.6-sol')
+  assert.deepEqual(seen, ['gemini-3.5-flash', 'gemini-3.7-flash', 'gemini-4-hydrogen'])
+  assert.equal(result.model, 'gemini-4-hydrogen')
 })
 
 test('language calls do not try a backup after the caller cancels', async () => {

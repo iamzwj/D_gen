@@ -3,7 +3,7 @@
   --theme-blue-rgb: 0 127 255;
   --theme-blue-light: #82bdff;
   --theme-selected-surface: color-mix(in srgb, var(--theme-blue) 20%, #17181d);
-  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
+  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #17181d);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
   --dp-color-accent: var(--theme-blue);
@@ -23,7 +23,7 @@
   --theme-blue-rgb: 143 195 31;
   --theme-blue-light: #bde46c;
   --theme-selected-surface: color-mix(in srgb, var(--theme-blue) 20%, #17181d);
-  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
+  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #17181d);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
   --dp-color-accent: var(--theme-blue);
@@ -43,7 +43,7 @@
   --theme-blue-rgb: 0 179 152;
   --theme-blue-light: #62dfcb;
   --theme-selected-surface: color-mix(in srgb, var(--theme-blue) 20%, #17181d);
-  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
+  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #17181d);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
   --dp-color-accent: var(--theme-blue);
@@ -63,7 +63,7 @@
   --theme-blue-rgb: 241 142 44;
   --theme-blue-light: #ffb975;
   --theme-selected-surface: color-mix(in srgb, var(--theme-blue) 20%, #17181d);
-  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #14201e);
+  --theme-nav-surface: color-mix(in srgb, var(--theme-blue) 48%, #17181d);
   --accent-background: color-mix(in srgb, var(--theme-blue) 30%, #303238);
   --accent-glint: var(--theme-blue-light);
   --dp-color-accent: var(--theme-blue);

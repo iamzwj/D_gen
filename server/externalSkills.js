@@ -16,7 +16,10 @@ export function externalSkillCompatibility(markdown, files = []) {
 }
 export function installExternalSkills(app, { dataDir, requireAuth, fetchImpl = fetch, warmRecommendations = false, recommendationSeedFile = new URL('./skillRecommendations.seed.json', import.meta.url) }) {
   const file = path.join(dataDir, 'external-skill-installs.json')
-  let records = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : []
+  let records = []
+  if (fs.existsSync(file)) {
+    try { const parsed = JSON.parse(fs.readFileSync(file, 'utf8')); if (Array.isArray(parsed)) records = parsed } catch { records = [] }
+  }
   records = records.map((record) => { const fit = externalSkillFit(record); return { ...record, fit, targets: record.compatibility.usable ? fit.targets : [] } })
   const previews = new Map(), rates = new Map()
   const save = () => { fs.writeFileSync(`${file}.next`, JSON.stringify(records), { mode: 0o600 }); fs.renameSync(`${file}.next`, file) }

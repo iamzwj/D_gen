@@ -23,7 +23,7 @@ test('uploaded underscore filenames remain readable by persistent compliance rev
   await new Promise((r) => upstream.listen(0, '127.0.0.1', r))
   const probe = http.createServer(); await new Promise((r) => probe.listen(0, '127.0.0.1', r))
   const port = probe.address().port; await new Promise((r) => probe.close(r))
-  const child = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), DIEFA_DATA_DIR: dir, GRSAI_BASE_URL: `http://127.0.0.1:${upstream.address().port}`, GRSAI_API_KEY: 'local-only' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, ['server/index.js'], { env: { ...process.env, PORT: String(port), DIEFA_DATA_DIR: dir, GRSAI_BASE_URL: `http://127.0.0.1:${upstream.address().port}`, GRSAI_API_KEY: 'local-only', MAIZI_BASE_URL: `http://127.0.0.1:${upstream.address().port}`, MAIZI_API_KEY: 'local-only' }, stdio: ['ignore', 'pipe', 'pipe'] })
   let logs = ''; child.stdout.on('data', (x) => { logs += x }); child.stderr.on('data', (x) => { logs += x })
   async function call(url, body) {
     const response = await fetch(`http://127.0.0.1:${port}${url}`, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'X-Text-Session': 'upload-regression' }, ...(body ? { body: JSON.stringify(body) } : {}) })
@@ -44,14 +44,16 @@ test('uploaded underscore filenames remain readable by persistent compliance rev
     assert.equal(created.status, 202)
     const task = await until(async () => { const { data } = await call(`/api/compliance/tasks/${requestId}`); assert.notEqual(data.task.status, 'failed', data.task.error); return data.task.status === 'succeeded' && data.task })
     assert.match(task.result.content, /通过/)
-    const vision = calls.find((c) => c.url.includes('generateContent'))
-    assert.equal(vision.body.contents[0].parts.find((p) => p.inline_data).inline_data.data, png.toString('base64'))
+    const vision = calls.find((c) => Array.isArray(c.body?.messages?.[0]?.content) && c.body.messages[0].content.some((p) => p.type === 'image_url'))
+    assert.ok(vision, 'vision completion request must include uploaded image')
+    assert.equal(vision.body.messages[0].content.find((p) => p.type === 'image_url').image_url.url, `data:image/png;base64,${png.toString('base64')}`)
     for (const source of ['/api/waterfall/assets/../auth.json', '/api/waterfall/assets/%2e%2e%2fauth.json']) {
       const result = await call('/api/compliance/review', { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: source } }] }] })
       assert.equal(result.status, 500); assert.match(result.data.error, /不支持的图片地址/)
     }
   } finally {
     child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r))
+    upstream.closeAllConnections?.()
     await new Promise((r) => upstream.close(r)); fs.rmSync(dir, { recursive: true, force: true })
   }
 })

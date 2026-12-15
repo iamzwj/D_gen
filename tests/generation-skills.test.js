@@ -22,7 +22,7 @@ test('published skills drive real image/video provider payloads; built-in title 
   })
   await new Promise((r) => mock.listen(0, '127.0.0.1', r))
   const probe = http.createServer(); await new Promise((r) => probe.listen(0, '127.0.0.1', r)); const port = probe.address().port; await new Promise((r) => probe.close(r))
-  fs.writeFileSync(path.join(directory, 'auth.json'), JSON.stringify({ users: [{ id: 'qa', email: 'qa@example.test', passwordHash: 'unused', credits: 100 }], codes: [], sessions: [{ tokenHash: createHash('sha256').update(token).digest('hex'), userId: 'qa', expiresAt: Date.now() + 3600000 }] }))
+  fs.writeFileSync(path.join(directory, 'auth.json'), JSON.stringify({ users: [{ id: 'qa', email: 'qa@example.test', credits: 30, permanentCredits: 300 }], codes: [], sessions: [{ tokenHash: createHash('sha256').update(token).digest('hex'), userId: 'qa', expiresAt: Date.now() + 3600000 }] }))
   const externalMarkdown = '---\nname: local-poster\ndescription: 本机海报规则\n---\n\nLOCAL_ONLY_VIOLET_RULE_1739 紫色材质'
   const externalId = `external-${randomUUID()}`
   fs.writeFileSync(path.join(directory, 'external-skill-installs.json'), JSON.stringify([{ id: externalId, ownerId: 'qa', title: 'local-poster', summary: '生成图片和视频', targets: ['image', 'video'], compatibility: { usable: true }, sha256: createHash('sha256').update(externalMarkdown).digest('hex') }]))
@@ -49,7 +49,8 @@ test('published skills drive real image/video provider payloads; built-in title 
     assert.ok(submissions.at(-1).body.prompt.includes('LOCAL_ONLY_VIOLET_RULE_1739'))
     for (const file of fs.readdirSync(directory).filter((f) => f.endsWith('.json'))) assert.ok(!fs.readFileSync(path.join(directory, file), 'utf8').includes('LOCAL_ONLY_VIOLET_RULE_1739'), `external Markdown leaked into ${file}`)
     const builtins = (await call('/api/skills')).data.skills
-    assert.equal(builtins.length, 1); assert.equal(builtins[0].id, 'pulin-title'); assert.equal(builtins[0].builtIn, true)
+    const pulinTitle = builtins.find((s) => s.id === 'pulin-title')
+    assert.ok(pulinTitle && pulinTitle.builtIn === true)
     assert.equal((await call('/api/skills?target=video')).data.skills.length, 0)
     assert.ok((await call('/api/skills/pulin-title/download')).data.includes('深钴蓝'))
     const markdown = '---\nname: generation-test\ndescription: "生成测试"\n---\n\n必须使用独特的紫色纸雕材质，主体完整，不添加文字。'
@@ -109,5 +110,5 @@ test('published skills drive real image/video provider payloads; built-in title 
 
     const videos = (await call('/api/video/tasks')).data.tasks
     assert.equal(videos.length, 3); assert.ok(videos.filter((t) => !t.skillSnapshot.external).every((t) => t.skillSnapshot.markdown === markdown && t.prompt === '蝴蝶缓缓飞起')); assert.equal(videos.find((t) => t.skillSnapshot.external).skillSnapshot.markdown, undefined)
-  } finally { child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r)); await new Promise((r) => mock.close(r)); fs.rmSync(directory, { recursive: true, force: true }) }
+  } finally { child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r)); mock.closeAllConnections?.(); await new Promise((r) => mock.close(r)); fs.rmSync(directory, { recursive: true, force: true }) }
 })

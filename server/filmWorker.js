@@ -36,6 +36,7 @@ const exec = promisify(execFile),
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pendingCreditRequests = new Map();
 let creditRequestSeq = 0;
+process.on('disconnect', () => process.exit(0));
 process.on('message', (msg) => {
   if (!msg || typeof msg !== 'object' || msg.type !== 'credits-reply') return;
   const pending = pendingCreditRequests.get(msg.requestId);

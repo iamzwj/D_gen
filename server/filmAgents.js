@@ -314,7 +314,7 @@ export function createFilmAgents({api,save,check}) {
       }
       if(!repaired.size)event(p,'director',taskId(key,'director'),'保留连续性审核意见，使用当前分镜继续制作。',{type:'decision'});
     });
-    }catch(error){
+    }catch{
       check(p);
       p.continuityReview={status:'manual',reason:'连续性审核暂未完成，使用当前分镜继续制作。'};
       p.continuityChecked=key;

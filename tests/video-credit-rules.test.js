@@ -10,7 +10,7 @@ import { createHash, randomUUID } from 'node:crypto'
 test('video charges by model and refunds a confirmed failure once', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'video-credit-'))
   const token = randomUUID()
-  fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify({ users: [{ id: 'qa', email: 'qa@example.test', credits: 50, permanentCredits: 50 }], codes: [], sessions: [{ tokenHash: createHash('sha256').update(token).digest('hex'), userId: 'qa', expiresAt: Date.now() + 3600000 }] }))
+  fs.writeFileSync(path.join(dir, 'auth.json'), JSON.stringify({ users: [{ id: 'qa', email: 'qa@example.test', credits: 30, permanentCredits: 120 }], codes: [], sessions: [{ tokenHash: createHash('sha256').update(token).digest('hex'), userId: 'qa', expiresAt: Date.now() + 3600000 }] }))
   const upstream = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json')
     if (req.url.startsWith('/v1/api/result')) return res.end(JSON.stringify({ status: 'failed', error: 'test failure' }))
@@ -39,5 +39,5 @@ test('video charges by model and refunds a confirmed failure once', async () => 
     result = await call('/api/video/tasks', { model: 'doubao-seedance-2-5-260628', prompt: 'test', resolution: '720p', durationSeconds: 4, aspectRatio: '16:9', referenceMode: 'text' })
     assert.equal(result.status, 202)
     assert.equal(result.data.user.credits, openingBalance - 12 - 120)
-  } finally { child.kill('SIGTERM'); await new Promise(resolve => child.once('exit', resolve)); await new Promise(resolve => upstream.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }) }
+  } finally { child.kill('SIGTERM'); await new Promise(resolve => child.once('exit', resolve)); upstream.closeAllConnections?.(); await new Promise(resolve => upstream.close(resolve)); fs.rmSync(dir, { recursive: true, force: true }) }
 })

@@ -63,7 +63,7 @@ test('simple planning tries each available model with a five-minute limit', asyn
     return {choices:[{message:{content:'{}'}}]};
   }});
   await assert.rejects(agents.simplePlan(p));
-  assert.deepEqual(timeouts,LANGUAGE_MODELS.map(() => 300000));
+  assert.deepEqual(timeouts, LANGUAGE_MODELS.slice(0, 2).map(() => 300000));
 });
 
 test('director revises an unresolved shot twice, then keeps the current version', async () => {

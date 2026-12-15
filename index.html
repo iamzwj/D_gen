@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme-selection="disabled">
+<html lang="zh-CN" data-theme="dark" style="color-scheme: dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,13 +10,6 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/dgen-dock-v2-192.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="/dgen-dock-v2-192.png" />
     <link rel="preload" as="image" href="/dgen-glass-192.png" fetchpriority="high" />
-    <script>
-      const displayModeRoot = document.documentElement
-      const useLightTheme = displayModeRoot.dataset.themeSelection === 'enabled'
-        && localStorage.getItem('diefa-display-mode-v1') === 'light'
-      displayModeRoot.dataset.theme = useLightTheme ? 'light' : 'dark'
-      displayModeRoot.style.colorScheme = displayModeRoot.dataset.theme
-    </script>
     <title>D-Gen</title>
   </head>
   <body>

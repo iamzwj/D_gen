@@ -126,14 +126,16 @@ export default function KnowledgeStudio({ user, onLogin, spaceName = '', spaceId
     const controller = new AbortController()
     const load = async () => {
       const revision = listingRevision.current
+      let hasActiveWork = false
       try {
         const data = await knowledgeRequest(`/documents?brandId=${brandId}`, undefined, 'GET', { signal: controller.signal })
         if (live && currentBrand.current === brandId && revision === listingRevision.current) {
           const next = { brandId, documents: data.documents, jobs: data.jobs }
           writeCache(`listing:${brandId}`, next); listingCache.current.set(brandId, next); setListing(next)
+          hasActiveWork = Boolean((data.jobs || []).some((j) => ['queued', 'processing', 'running'].includes(j.status)) || (data.documents || []).some((d) => ['queued', 'processing', 'running'].includes(d.latestVersion?.status) || d.progress?.active))
         }
       } catch (e) { if (live && currentBrand.current === brandId) setError(userError(e.message)) }
-      finally { if (live) timer = setTimeout(load, 3000) }
+      finally { if (live && hasActiveWork) timer = setTimeout(() => { if (!document.hidden) void load(); else timer = setTimeout(load, 5000) }, 3000) }
     }
     void load()
     return () => { live = false; controller.abort(); clearTimeout(timer) }

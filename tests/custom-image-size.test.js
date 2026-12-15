@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import { customImageEdgeBounds, normalizeCustomImageSize, validateCustomImageSize, supportsCustomImageSize } from '../shared/customImageSize.js'
 import { supportsImageRatio } from '../src/imageModels.js'
 
-test('custom size availability follows the VIP contract rather than size-tier availability', () => {
-  assert.equal(supportsCustomImageSize('gpt-image-2-vip'), true)
-  for (const model of ['nano-banana-2.1', 'gpt-image-2', 'gpt-image-2.5', 'gpt-image-2.5-flare-t']) {
+test('custom size availability follows the supported GPT image contract', () => {
+  for (const model of ['gpt-image-2', 'gpt-image-2.5', 'gpt-image-2-vip']) {
+    assert.equal(supportsCustomImageSize(model), true)
+  }
+  for (const model of ['nano-banana-2.1', 'nano-banana-3', 'gpt-image-2.5-flare-t']) {
     assert.equal(supportsCustomImageSize(model), false)
     assert.equal(supportsImageRatio(model, '4k', '2048x1024'), false)
   }

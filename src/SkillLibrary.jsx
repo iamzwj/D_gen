@@ -30,14 +30,16 @@ export default function SkillLibrary({ user, onLogin, onUse }) {
     const [library, jobs] = await Promise.all([skillRequest(sessionRef.current.view === 'mine' ? '?mine=1' : ''), skillRequest('/tasks')])
     setSkills(library.skills); setTasks(jobs.tasks)
   }, [user])
+  const hasActiveSkillTasks = tasks.some((t) => ['queued', 'running'].includes(t.status))
   useEffect(() => {
     let live = true
     if (!user) return
     const refresh = async () => { try { await load() } catch (e) { if (live) setError(userError(e.message)) } finally { if (live) setLoading(false) } }
     void refresh()
-    const interval = setInterval(() => { void refresh() }, 4000)
+    if (!hasActiveSkillTasks) return () => { live = false }
+    const interval = setInterval(() => { if (!document.hidden) void refresh() }, 4000)
     return () => { live = false; clearInterval(interval) }
-  }, [user, load])
+  }, [user, load, hasActiveSkillTasks])
   async function action(fn) {
     if (lock.current) return
     lock.current = true; setBusy(true); setError(''); setNotice('')

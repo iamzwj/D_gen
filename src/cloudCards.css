@@ -15,7 +15,7 @@
 .cloud-card-dialog .cloud-card-form { gap: 0; }
 .cloud-card-body { display: grid; gap: 12px; padding: 18px 24px; font-size: 13px; line-height: 1.55; }
 .cloud-card-body label { font-weight: 600; }
-.cloud-card-dialog .cloud-card-body input { box-sizing: border-box; height: 40px; border-color: var(--dp-border); font-size: 14px; font-weight: 400; }
+.cloud-card-dialog .cloud-card-body input { box-sizing: border-box; height: 40px; border-color: var(--dp-rule); font-size: 14px; font-weight: 400; }
 .cloud-card-body input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cloud-card-preview, .cloud-card-note { padding: 10px 12px; border-radius: 8px; overflow-wrap: anywhere; }
 .cloud-card-preview { background: rgb(var(--theme-blue-rgb) / .11); color: var(--accent); }
@@ -24,11 +24,11 @@
 .cloud-card-note p + p { margin-top: 2px; }
 .cloud-card-success { color: var(--accent); }
 .cloud-card-error { color: var(--ink); }
-.cloud-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px 18px; border-top: 1px solid var(--dp-border); }
+.cloud-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px 18px; border-top: 1px solid var(--dp-rule); }
 .cloud-card-contact { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .cloud-card-contact span, .cloud-card-footer button { white-space: nowrap; }
 .cloud-card-footer .cloud-card-actions { flex: none; }
-.cloud-card-footer .cloud-card-actions button { min-height: 34px; border-color: var(--dp-border); }
+.cloud-card-footer .cloud-card-actions button { min-height: 34px; border-color: var(--dp-rule); }
 .cloud-card-footer .cloud-card-actions button[type='submit'] { background: rgb(var(--theme-blue-rgb) / .14); color: var(--accent); border-color: rgb(var(--theme-blue-rgb) / .4); font-weight: 600; }
 @media (max-width: 440px) {
   .cloud-card-dialog h2, .cloud-card-body, .cloud-card-footer { padding-inline: 18px; }
@@ -37,13 +37,13 @@
 }
 .cloud-card-admin { margin: 0; }
 .cloud-card-form, .cloud-card-form label { display: grid; gap: 8px; }
-.cloud-card-form input, .cloud-card-form textarea { width: 100%; padding: 10px; border: 1px solid currentColor; border-radius: 8px; background: var(--dp-panel, Canvas); color: inherit; }
+.cloud-card-form input, .cloud-card-form textarea { width: 100%; padding: 10px; border: 1px solid var(--dp-rule); border-radius: 8px; background: var(--dp-panel, Canvas); color: inherit; }
 .cloud-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.cloud-card-actions button { padding: 8px 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; }
+.cloud-card-actions button { padding: 8px 12px; border: 1px solid var(--dp-rule); border-radius: 8px; background: transparent; color: inherit; }
 .cloud-card-actions button:disabled { opacity: .5; }
 .cloud-card-table { overflow-x: auto; margin-top: 12px; }
 .cloud-card-table table { width: 100%; text-align: left; border-collapse: collapse; white-space: nowrap; }
-.cloud-card-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--dp-border); }
+.cloud-card-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--dp-rule); }
 .account-credit-row { position: relative; }
 .account-credit-row .account { padding-inline-end: 58px; }
 .account-credit-row .account b { min-width: 0; overflow: hidden; display: block; text-overflow: ellipsis; white-space: nowrap; }

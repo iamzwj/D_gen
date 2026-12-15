@@ -1,5 +1,6 @@
 import { imageCreditCost, UNIFORM_IMAGE_MODEL } from '../shared/modelCredits.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
+import { userError } from './userErrors.js'
 import ComposerSelect from './ComposerSelect.jsx'
 import WorkspaceLoading from './WorkspaceLoading.jsx'
 import {maleUniformAccessory} from './pulinUniformRules.js';
@@ -15,7 +16,6 @@ const seasons = [
   { id: 'spring', name: '春秋', clothes: '白色长袖衬衫，深色西裤，黑色皮鞋，深色合身西装外套' },
   { id: 'winter', name: '冬季', clothes: '白色长袖衬衫，深色西装和西裤，黑色皮鞋，外穿深色长款大衣' },
 ]
-const halfSeasons = seasons.map(season => ({ ...season, id: `${season.id}-half`, half: true }))
 const pulinStyles = [
   { ...seasons[0], name: '款式1' },
   { id: 'pulin-long', name: '款式2', clothes: '白色长袖衬衫，深色西裤，黑色皮鞋，单穿衬衫，不搭配外套' },
@@ -1221,8 +1221,13 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
 
 export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnly = false }) {
   if (portraitOnly) return <UniformWaterfallWorkspace user={user} onLogin={onLogin}/>
-  const title = portraitOnly ? '工装照制作' : '朴邻战报制作'
-  const toolType = portraitOnly ? 'uniform-photo' : 'pulin-report'
+  return <PulinReportWorkspace user={user} onLogin={onLogin} taskId={taskId} onSave={onSave}/>
+}
+
+function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
+  const portraitOnly = false
+  const title = '朴邻战报制作'
+  const toolType = 'pulin-report'
   const [view, setView] = useState(state)
   const [ready, setReady] = useState(false)
   const [picker, setPicker] = useState(false)

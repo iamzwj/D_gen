@@ -235,14 +235,15 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
         ? (await git(['diff', '--no-ext-diff', '--unified=3', from, to, '--', ...featurePaths])).stdout : ''
       const [changes, laterChanges] = await Promise.all([diff(before, after), diff(after, snapshot)])
       const { stdout: commitTitles } = await git(['log', '--first-parent', '--since-as-filter=' + start, '--until=' + end, '--format=%h %s', snapshot])
+      const redactEmails = (value) => value.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[账号]')
       const evidence = {
-        commitTitles: commitTitles.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[账号]').trim(),
+        commitTitles: redactEmails(commitTitles).trim(),
         verifiedFacts: correction?.verifiedFacts || [],
         ...(existing && { publishedDraft: { summary: existing.summary, sections: existing.sections } }),
         week, sourceFrom, sourceTo, snapshot,
         commits: commits.slice(0, 40000),
-        changes: changes.slice(0, 90000),
-        laterChanges: laterChanges.slice(0, 30000),
+        changes: redactEmails(changes).slice(0, 90000),
+        laterChanges: redactEmails(laterChanges).slice(0, 30000),
         currentLimits: reportLimits,
         truncated: changes.length > 90000 || laterChanges.length > 30000 || commits.length > 40000,
       }
@@ -282,9 +283,9 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
     })().finally(() => { generating = null })
     return generating
   }
-  app.get('/api/admin/weekly-reports', requireAdmin, async (_req, res) => res.set('Cache-Control', 'no-store').json({ reports: (await reports()).map(({ html, ...report }) => report) }))
+  app.get('/api/admin/weekly-reports', requireAdmin, async (_req, res) => res.set('Cache-Control', 'no-store').json({ reports: (await reports()).map(({ html: _html, ...report }) => report) }))
   app.post('/api/admin/weekly-reports', requireAdmin, async (_req, res) => {
-    try { const { html, ...report } = await generate(); res.json({ report }) }
+    try { const report = { ...await generate() }; delete report.html; res.json({ report }) }
     catch (error) { console.error('weekly-report', error.message); res.status(502).json({ error: '报告生成失败，请稍后重试' }) }
   })
   app.get('/weekly-reports', async (_req, res) => {

@@ -30,7 +30,7 @@ export function mediaDownloadPayload(source, base, kind) {
   if (mime && !mime.startsWith(kind + '/')) return null
   const suffix = Object.keys(mediaTypes).find(key => mediaTypes[key] === mime)
   const fallback = kind === 'video' ? 'D-Gen 视频' : 'D-Gen 图片'
-  const safeName = suffix && name ? name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') : fallback + (suffix ? '.' + suffix : '')
+  const safeName = suffix && name ? name.replace(/[\\/:*?"<>|]/g, '_').replace(/\p{Cc}/gu, '_') : fallback + (suffix ? '.' + suffix : '')
   return `${mime || 'application/octet-stream'}:${safeName}:${url.href}`
 }
 

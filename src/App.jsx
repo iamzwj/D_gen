@@ -17,7 +17,7 @@ import useToolZoomLock from './useToolZoomLock.js'
 import { activityFormatDraft } from './activityDraft.js'
 import { skillDisplayName } from './skillDisplayName.js'
 import { readWorkspaceStorage, writeWorkspaceStorage, workspaceStorageUnavailable } from './workspaceStorage.js'
-import { ACCOUNT_IDENTITY_LABELS, scopedBrand, testAccountIdentity } from '../shared/accountIdentity.js'
+import { ACCOUNT_IDENTITY_LABELS, scopedBrand } from '../shared/accountIdentity.js'
 import { ACTIVITY_ANSWER_INSTRUCTIONS, activityFormalMarkdown, splitActivityAnswer } from './activityAnswer.js'
 import { readActivityHistory, readConversationSnapshot, restoreConversationRecords, saveConversationSnapshot } from './activityConversations.js'
 import { conversationHistoryRequest } from './api.js'
@@ -44,7 +44,6 @@ import AdminStudio from './AdminStudio.jsx'
 import VideoStudio from './VideoStudio.jsx'
 import GenerationWelcome from './GenerationWelcome.jsx'
 import ImagePreview from './ImagePreview.jsx'
-import FestivalPosterStudio from './FestivalPosterStudio.jsx'
 import MaterialLibrary from './MaterialLibrary.jsx'
 import KnowledgeStudio from './KnowledgeStudio.jsx'
 import SkillLibrary from './SkillLibrary.jsx'
@@ -83,14 +82,11 @@ const KNOWLEDGE_SECTIONS = [
 
 const WORKSPACE_TITLES = {
   film: ['AI FILM STUDIO', '故事成片'],
-  content: ['CONTENT CREATION', '朴邻节日节气海报'],
   skills: ['SKILL LIBRARY', '团队 Skill'],
   'discover-skills': ['SKILL LIBRARY', '发现 Skill'],
   'brand-knowledge': ['KNOWLEDGE BASE', '品牌规范'],
   'marketing-activities': ['KNOWLEDGE BASE', '营销知识库'],
   assets: ['ASSET LIBRARY', '品牌素材'],
-  'brand-manual': ['KNOWLEDGE BASE', '品牌手册'],
-  'marketing-strategy': ['KNOWLEDGE BASE', '营销策略'],
   'weekly-reports': ['WEEKLY REPORT', '版本迭代'],
   admin: ['ADMINISTRATION', '后台管理'],
   archive: ['ARCHIVE', '已归档对话'],
@@ -136,8 +132,6 @@ const MODULE_COPY = {
 }
 
 const STORAGE_KEY = 'diefa-conversations-v1'
-const THEME_KEY = 'diefa-display-mode-v1'
-const THEME_SELECTION_ENABLED = document.documentElement.dataset.themeSelection === 'enabled'
 const IMAGE_MODE_KEY = 'diefa-image-mode-v1'
 const LOCAL_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const WATERFALL_CACHE_PREFIX = 'diefa-waterfall-cache-v1:'
@@ -556,7 +550,7 @@ export function ActivityAnswer({ content, sources, htmlAction }) {
 
 function TextSources({ sources }) {
   const [expanded, setExpanded] = useState(false)
-  const items = (sources || []).filter((source) => source?.url)
+  const items = (sources || []).filter((source) => /^https?:\/\//i.test(String(source?.url || '')))
   if (!items.length) return null
   const visibleItems = expanded ? items : items.slice(0, 2)
   return <div className="text-sources" aria-label="引用依据">
@@ -606,7 +600,7 @@ function BrandIcon({ alt = '' }) {
   return <span className="brand-icon-static" role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}/>
 }
 
-function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onSelectMoreTool, conversations, activeConversationId, onSelectConversation, onPinConversation, onArchiveConversation, onRenameConversation, onOpenArchive, onOpenAdmin, onOpenWeeklyReports, theme, onThemeChange, open, onClose, user, onUserUpdate, onLogout, onLogin }) {
+function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onSelectMoreTool, conversations, activeConversationId, onSelectConversation, onPinConversation, onArchiveConversation, onRenameConversation, onOpenArchive, onOpenAdmin, onOpenWeeklyReports, open, onClose, user, onUserUpdate, onLogout, onLogin }) {
   const [redeemCard, setRedeemCard] = useState(false)
   function openRedemption() { setAccountExpanded(false); setRedeemCard(true) }
   const byRecent = (a, b) => (Date.parse(b.updatedAt || b.createdAt) || 0) - (Date.parse(a.updatedAt || a.createdAt) || 0)
@@ -617,7 +611,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
   const toggleHistory = (open, setOpen, key) => { const next = !open; setOpen(next); writeWorkspaceStorage(key, String(next)) }
   const [accountExpanded, setAccountExpanded] = useState(false)
   const knowledgeActive = KNOWLEDGE_SECTIONS.some((item) => item.id === active)
-  const [expandedMenu, setExpandedMenu] = useState(() => ['video', 'film'].includes(active) ? 'video' : knowledgeActive ? 'knowledge' : ['skills', 'discover-skills'].includes(active) ? 'skills' : active === 'content' ? 'content' : null)
+  const [expandedMenu, setExpandedMenu] = useState(() => ['video', 'film'].includes(active) ? 'video' : knowledgeActive ? 'knowledge' : ['skills', 'discover-skills'].includes(active) ? 'skills' : null)
   const toggleMenu = (menu) => setExpandedMenu((current) => current === menu ? null : menu)
   const accountCloseTimer = useRef(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
@@ -664,11 +658,6 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
             <button type="button" role="menuitem" aria-current={active === 'video' ? 'true' : undefined} className={active === 'video' ? 'active' : ''} onClick={() => { onChange('video'); onClose() }}>生成视频</button>
             <button type="button" role="menuitem" aria-current={active === 'film' ? 'true' : undefined} className={active === 'film' ? 'active' : ''} onClick={() => { onChange('film'); onClose() }}>故事成片</button>
           </div>}
-        </div> : item.id === 'content' ? <div className="more-tool-nav" key={item.id}>
-          <button disabled={item.disabled} className={active === item.id ? 'active' : ''} aria-expanded={expandedMenu === 'content'} onClick={() => { if (item.disabled) return; toggleMenu('content'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
-          {expandedMenu === 'content' && <div className="module-submenu" role="menu" aria-label="内容创作工具列表">
-            <button type="button" role="menuitem" aria-current="true" className="active" onClick={() => onClose()}>朴邻节日节气海报</button>
-          </div>}
         </div> : item.id === 'skills' ? <div className="more-tool-nav" key={item.id}>
           <button className={['skills', 'discover-skills'].includes(active) ? 'active' : ''} aria-expanded={expandedMenu === 'skills'} aria-controls="skills-submenu" onClick={() => { toggleMenu('skills'); onChange('skills') }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
           {expandedMenu === 'skills' && <div id="skills-submenu" className="module-submenu" role="menu" aria-label="Skill 库目录">
@@ -706,13 +695,6 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
           {isSuperAdmin(user) && <button onClick={() => { onOpenAdmin(); setAccountExpanded(false); onClose() }}><Icon name="gear" size={16}/><span>后台管理</span><Icon name="chevron" size={14}/></button>}
           {isSuperAdmin(user) && <button onClick={() => { onOpenWeeklyReports(); setAccountExpanded(false); onClose() }}><Icon name="book" size={16}/><span>版本迭代</span><Icon name="chevron" size={14}/></button>}
           <AccentTheme user={user}/>
-          {THEME_SELECTION_ENABLED && <div className="theme-menu-row">
-            <span className="theme-menu-label"><Icon name="sun" size={16}/><span>显示模式</span></span>
-            <div className="theme-mode-options" role="group" aria-label="显示模式">
-              <button type="button" aria-pressed={theme === 'light'} className={theme === 'light' ? 'active' : ''} onClick={() => onThemeChange('light')}>LIGHT</button>
-              <button type="button" aria-pressed={theme === 'dark'} className={theme === 'dark' ? 'active' : ''} onClick={() => onThemeChange('dark')}>DARK</button>
-            </div>
-          </div>}
           {confirmLogout && <div className="account-logout-confirm" id="account-logout-confirm" role="dialog" aria-label="确认退出登录" onKeyDown={event => {
             if (event.key === 'Escape') { event.stopPropagation(); cancelLogout() }
           }}>
@@ -746,8 +728,6 @@ function AuthScreen({ onAuthenticated, onClose }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  const testIdentity = testAccountIdentity(email)
-
   function updateEmailLocal(value) {
     setEmail(value.trim().toLowerCase())
     setCode('')
@@ -759,9 +739,9 @@ function AuthScreen({ onAuthenticated, onClose }) {
     if (loading) return
     setError('')
     setNotice('')
-    if (!testIdentity && !EMAIL_LOCAL_PATTERN.test(email.replace(/@(onewo|vanke)\.com$/i, ''))) { setError('请输入企业邮箱账号'); return }
+    if (!EMAIL_LOCAL_PATTERN.test(email.replace(/@(onewo|vanke)\.com$/i, ''))) { setError('请输入企业邮箱账号'); return }
     setLoading(true)
-    try { await action(testIdentity || email.includes('@') ? email : email + '@onewo.com') }
+    try { await action(email.includes('@') ? email : email + '@onewo.com') }
     catch (requestError) { setError(userError(requestError.message)) }
     finally { setLoading(false) }
   }
@@ -786,11 +766,11 @@ function AuthScreen({ onAuthenticated, onClose }) {
   <div className="auth-brand"><div className="auth-brand-lockup"><img src="/dgen-login-hd.webp" alt="D-Gen 蝶发 AI 工作台" width={960} height={458}/></div></div>
     <form className="auth-form" onSubmit={submit}>
       <label><span>企业邮箱</span><div className="email-local-field"><Icon name="mail" size={17}/><input type="text" inputMode="email" autoComplete="username" value={email} onChange={(e) => updateEmailLocal(e.target.value)} placeholder="邮箱账号" disabled={loading}/>{!email.includes('@') && <b>@onewo.com</b>}</div></label>
-      <div className="auth-code-field"><label htmlFor="auth-login-code">{testIdentity ? '测试验证码' : '邮箱验证码'}</label><div><Icon name="shield" size={17}/><input id="auth-login-code" inputMode={testIdentity ? 'text' : 'numeric'} autoComplete="one-time-code" maxLength={testIdentity ? 64 : 6} value={code} onChange={event => setCode(testIdentity ? event.target.value : event.target.value.replace(/\D/g, ''))} placeholder="6 位验证码" disabled={loading}/>
-      {!testIdentity && <button type="button" className="auth-send-code" disabled={loading} onClick={() => run(async normalizedEmail => {
+      <div className="auth-code-field"><label htmlFor="auth-login-code">邮箱验证码</label><div><Icon name="shield" size={17}/><input id="auth-login-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} placeholder="6 位验证码" disabled={loading}/>
+      <button type="button" className="auth-send-code" disabled={loading} onClick={() => run(async normalizedEmail => {
         await requestLoginCode(normalizedEmail)
         setNotice('验证码已发送，请查收邮件')
-      })}>发送验证码</button>}</div></div>
+      })}>发送验证码</button></div></div>
       <label className="remember-check"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)}/><span>记住登录状态，30 天内免登录</span></label>
       <div className="auth-consent">
         <label className="remember-check"><input type="checkbox" checked={acceptedDisclaimer} onChange={event => {
@@ -1409,7 +1389,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
           const visibleSlots = (task.slots || []).filter((slot) => slot.status === 'running' || slot.status === 'succeeded')
           const referenceThumbnails = referenceImages.map(waterfallThumbnailUrl)
           return <article className="waterfall-task" key={task.id}>
-          <header><div className="waterfall-task-leading">{referenceImages.length > 0 && <div className="waterfall-reference-summary"><button type="button" onClick={() => toggleTaskReferences(task.id)} aria-expanded={referencesExpanded} aria-label={`${referencesExpanded ? '收起' : '展开'}参考图`} title={`${referencesExpanded ? '收起' : '展开'}参考图`}><span className="waterfall-reference-stack" aria-hidden="true">{referenceThumbnails.slice(0, 3).map((url, index) => <QuietReferenceImage src={url} key={`${url}-${index}`}/>)}</span></button>{referencesExpanded && <div className="waterfall-reference-list">{referenceImages.map((url, index) => <button type="button" key={`${url}-${index}`} onClick={() => setPreviewImage({ url: referenceThumbnails[index], prompt: task.prompt })} aria-label={`预览参考图 ${index + 1}`}><QuietReferenceImage src={referenceThumbnails[index]}/></button>)}</div>}</div>}<div className="waterfall-task-info"><div className="waterfall-prompt-line"><b>{task.restoredHistory ? "已恢复的生图记录" : task.prompt}</b>{!task.restoredHistory && <button type="button" aria-label="复制提示词" title="复制提示词" onClick={() => navigator.clipboard.writeText(task.prompt)}><Icon name="copy" size={14}/></button>}</div><small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{new Date(task.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.restoredHistory ? "原提示词和生成参数缺失" : `${imageModelLabel(task.model)} · ${task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO} · ${waterfallPixelSize(task)}`}</small></div></div>{task.restoredHistory ? null : task.status === 'running' ? !task.optimistic && <div className="waterfall-task-actions"><button type="button" onClick={() => editTask(task)}>编辑</button><button className="stop" type="button" onClick={() => stopTask(task.id)}>停止</button></div> : <div className="waterfall-task-actions">{isFailedWaterfallTask(task) && <span className="waterfall-task-status failed" title={task.error || task.slots?.find((slot) => slot.error)?.error || '生成失败'}>生图失败</span>}{task.status === 'cancelled' && <span className="waterfall-task-status cancelled">已取消任务</span>}<button type="button" onClick={() => editTask(task)}>重新编辑</button><button type="button" onClick={() => generateAgain(task)}>再次生成{IMAGE_MODEL_OPTIONS.some(({ value }) => value === canonicalImageModel(task.model || DEFAULT_IMAGE_MODEL)) ? ` · ${imageCreditCost(task.model || DEFAULT_IMAGE_MODEL, task.count || 2)} 分` : ''}</button></div>}</header>
+          <header><div className="waterfall-task-leading">{referenceImages.length > 0 && <div className="waterfall-reference-summary"><button type="button" onClick={() => toggleTaskReferences(task.id)} aria-expanded={referencesExpanded} aria-label={`${referencesExpanded ? '收起' : '展开'}参考图`} title={`${referencesExpanded ? '收起' : '展开'}参考图`}><span className="waterfall-reference-stack" aria-hidden="true">{referenceThumbnails.slice(0, 3).map((url, index) => <QuietReferenceImage src={url} key={`${url}-${index}`}/>)}</span></button>{referencesExpanded && <div className="waterfall-reference-list">{referenceImages.map((url, index) => <button type="button" key={`${url}-${index}`} onClick={() => setPreviewImage({ url: referenceThumbnails[index], prompt: task.prompt })} aria-label={`预览参考图 ${index + 1}`}><QuietReferenceImage src={referenceThumbnails[index]}/></button>)}</div>}</div>}<div className="waterfall-task-info"><div className="waterfall-prompt-line"><b>{task.restoredHistory ? "已恢复的生图记录" : task.prompt}</b>{!task.restoredHistory && <button type="button" aria-label="复制提示词" title="复制提示词" onClick={() => { void navigator.clipboard?.writeText(task.prompt).catch(() => {}) }}><Icon name="copy" size={14}/></button>}</div><small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{new Date(task.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.restoredHistory ? "原提示词和生成参数缺失" : `${imageModelLabel(task.model)} · ${task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO} · ${waterfallPixelSize(task)}`}</small></div></div>{task.restoredHistory ? null : task.status === 'running' ? !task.optimistic && <div className="waterfall-task-actions"><button type="button" onClick={() => editTask(task)}>编辑</button><button className="stop" type="button" onClick={() => stopTask(task.id)}>停止</button></div> : <div className="waterfall-task-actions">{isFailedWaterfallTask(task) && <span className="waterfall-task-status failed" title={task.error || task.slots?.find((slot) => slot.error)?.error || '生成失败'}>生图失败</span>}{task.status === 'cancelled' && <span className="waterfall-task-status cancelled">已取消任务</span>}<button type="button" onClick={() => editTask(task)}>重新编辑</button><button type="button" onClick={() => generateAgain(task)}>再次生成{IMAGE_MODEL_OPTIONS.some(({ value }) => value === canonicalImageModel(task.model || DEFAULT_IMAGE_MODEL)) ? ` · ${imageCreditCost(task.model || DEFAULT_IMAGE_MODEL, task.count || 2)} 分` : ''}</button></div>}</header>
           {visibleSlots.length > 0 && <div className={`waterfall-grid count-${visibleSlots.length}`}>{visibleSlots.map((slot) => <div className={`waterfall-slot ${slot.status}`} style={{ aspectRatio: (task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO).replace(/[:x]/, ' / ') }} key={slot.index}>
             {slot.status === 'running' && slot.phase === 'needs-local-skill' && <div className="waterfall-brand-progress" role="status">等待本机 Skill 文件，请在发现 Skill → 已安装中重新下载</div>}{slot.status === 'running' && slot.phase === 'brand-logo' && <div className="waterfall-brand-progress" role="status">检查Logo并合成原图…</div>}{slot.status === 'succeeded' && slot.url ? <WaterfallResultImage slot={slot} prompt={task.prompt} urls={visibleSlots.filter((item) => item.status === 'succeeded' && item.url).map((item) => waterfallThumbnailUrl(item.url))} thumbnails={Object.fromEntries(visibleSlots.filter(item => item.status === 'succeeded' && item.url).map(item => [waterfallThumbnailUrl(item.url), waterfallDisplayUrl(item)]))} onPreview={setPreviewImage} onRetryLogo={async () => { try { await retryWaterfallLogo(task.id, slot.index); setRefreshToken((v) => v + 1) } catch (err) { setError(userError(err.message)) } }}/> : <div className="bubble-loader" aria-label="生成中"><i/><i/><i/></div>}
           </div>)}</div>}
@@ -1795,8 +1775,8 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const limit = type === 'chat' ? 6 : 4
     const files = Array.from(fileList || []).slice(0, limit - attachments.length)
     if (!files.length && fileList?.length) { setAttachmentError(`最多上传 ${limit} 张图片或文件`); return }
-    if (type === 'chat' && files.some((file) => (file.type.startsWith('image/') && !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) || (!isChatHtmlFile(file) && file.size > 10 * 1024 * 1024))) { setAttachmentError('请选择 10MB 以内的图片或非 HTML 文件'); return }
-    const invalid = files.find(file => !(type === 'chat' && isChatHtmlFile(file)) && (file.size > 12 * 1024 * 1024 || !complianceFileKind(file)))
+    if (type === 'chat' && files.some((file) => (file.type.startsWith('image/') && !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) || file.size > (isChatHtmlFile(file) ? 12 : 10) * 1024 * 1024)) { setAttachmentError('请选择 10MB 以内的图片或 12MB 以内的文件'); return }
+    const invalid = files.find(file => file.size > 12 * 1024 * 1024 || (!(type === 'chat' && isChatHtmlFile(file)) && !complianceFileKind(file)))
     if (invalid) { setAttachmentError(`${invalid.name} 不支持或超过 12MB`); return }
     try {
       const encoded = await Promise.all(files.map(async (file) => {
@@ -2208,17 +2188,15 @@ export default function App() {
   const directPulinReport = ['pulin-report', 'uniform-photo'].includes(localPreviewParams.get('module'))
   const directAvatarTool = localPreviewParams.get('tool') === 'avatar'
   const directCompliance = localPreviewParams.get('module') === 'compliance'
-  const directContent = localPreviewParams.get('module') === 'content'
   const directSkills = ['skills', 'discover-skills'].includes(localPreviewParams.get('module')) ? localPreviewParams.get('module') : ''
   const directKnowledgeSection = KNOWLEDGE_SECTIONS.find((item) => item.id === localPreviewParams.get('module'))?.id
   const localBatchPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname) && localPreviewParams.get('preview') === 'batch'
   const localAvatarPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname) && localPreviewParams.get('preview') === 'avatar'
-  const localPreviewTheme = localPreviewParams.get('theme')
   const [authState, setAuthState] = useState(() => getAuthToken() ? 'checking' : 'guest')
   const [user, setUser] = useState(null)
   useEffect(() => { if (authState !== 'checking') applyAccentTheme(readAccentTheme(user)) }, [authState, user?.id, user?.identity])
   const [loginPromptModule, setLoginPromptModule] = useState(null)
-  const [active, setActive] = useState(() => localPreviewParams.get('module') === 'strategy' ? 'strategy' : localPreviewParams.get('module') === 'film' ? 'film' : directSkills ? directSkills : directKnowledgeSection ? directKnowledgeSection : directContent ? 'content' : directCompliance ? 'compliance' : (directAvatarTool || directPulinReport) ? 'more' : 'image')
+  const [active, setActive] = useState(() => localPreviewParams.get('module') === 'strategy' ? 'strategy' : localPreviewParams.get('module') === 'film' ? 'film' : directSkills ? directSkills : directKnowledgeSection ? directKnowledgeSection : directCompliance ? 'compliance' : (directAvatarTool || directPulinReport) ? 'more' : 'image')
   useEffect(() => {
     if (active === 'brand-knowledge' && authState !== 'checking' && !canViewBrandStandards(user)) setActive('assets')
   }, [active, authState, user])
@@ -2234,11 +2212,6 @@ export default function App() {
   const [moreTool, setMoreTool] = useState(() => directPulinReport ? localPreviewParams.get('module') : 'please-day')
   const [imageMode, setImageMode] = useState(() => readWorkspaceStorage(IMAGE_MODE_KEY) === 'dialogue' ? 'dialogue' : 'waterfall')
   const [pendingImageMode, setPendingImageMode] = useState(null)
-  const [theme, setTheme] = useState(() => {
-    if (!THEME_SELECTION_ENABLED) return 'dark'
-    if (['light', 'dark'].includes(localPreviewTheme)) return localPreviewTheme
-    return readWorkspaceStorage(THEME_KEY) === 'light' ? 'light' : 'dark'
-  })
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [conversations, setConversations] = useState([])
   const cloudQueue = useRef(new Map())
@@ -2304,17 +2277,11 @@ export default function App() {
     return () => { current = false }
   }, [conversationStorageKey, authState])
 
-  useEffect(() => {
-    if (!THEME_SELECTION_ENABLED) return
-    document.documentElement.dataset.theme = theme
-    document.documentElement.style.colorScheme = theme
-    try { writeWorkspaceStorage(THEME_KEY, theme) } catch { /* Keep the theme applied for this session. */ }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#16191f' : '#fcfcfd')
-  }, [theme])
-
   function queueCloudConversation(record, importOnly = false) {
     if (!user || !cloudConversation(record) || record.serverArchived || accountScope.current !== user.id) return
-    const { cloudSummary, cloudRevision, cloudDirty, ...clean } = record
+    const { cloudSummary, ...clean } = record
+    delete clean.cloudRevision
+    delete clean.cloudDirty
     const entry = { userId: user.id, record: { ...clean, title: conversationTitle(record) }, importOnly, metadataOnly: Boolean(cloudSummary) }
     if (importOnly && (cloudSummary || cloudQueue.current.has(record.id))) return
     cloudQueue.current.set(record.id, entry)
@@ -2376,7 +2343,7 @@ export default function App() {
       finally { busy = false }
     }
     void sync()
-    const timer = setInterval(sync, 5000)
+    const timer = setInterval(() => { if (!document.hidden) void sync() }, 5000)
     return () => { controller.abort(); clearInterval(timer) }
   }, [conversationStorageKey, historyReady, authState, user?.id, activeConversationId])
 
@@ -2424,7 +2391,7 @@ export default function App() {
     }
     sync()
     syncArchives()
-    const timer = setInterval(() => { sync(); syncArchives() }, 15000)
+    const timer = setInterval(() => { if (!document.hidden) { sync(); syncArchives() } }, 15000)
     return () => { live = false; clearInterval(timer) }
   }, [user, authState, conversationStorageKey, historyReady]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -2698,8 +2665,6 @@ export default function App() {
       ? <MoreTools key={workspaceToken} tool={moreTool} user={user} conversation={activeConversation} onSave={saveConversation} onLogin={() => openLogin('more')}/>
     : active === 'image'
       ? <ImageStudio key={workspaceToken} conversation={activeConversation} onSave={saveConversation} imageMode={imageMode} waterfallStorageKey={`${WATERFALL_CACHE_PREFIX}${user?.email || 'guest'}`} onUserUpdate={setUser} onRequireLogin={() => openLogin('image')}/>
-      : active === 'content'
-        ? <FestivalPosterStudio key={workspaceToken} onUserUpdate={setUser} onRequireLogin={() => openLogin('content')}/>
       : active === 'skills'
         ? <SkillLibrary key={user?.id || 'guest'} user={user} onLogin={() => openLogin('skills')} onUse={(skill, target) => { selectGenerationSkill(target, skill.id); if (target === 'image') { setImageMode('waterfall'); writeWorkspaceStorage(IMAGE_MODE_KEY, 'waterfall') }; startNew(target, { keepSkill: true }) }}/>
       : active === 'discover-skills'
@@ -2710,8 +2675,6 @@ export default function App() {
         ? canViewBrandStandards(user) ? <KnowledgeStudio key={user.id} user={user} onLogin={() => openLogin('brand-knowledge')}/> : <WorkspaceLoading>正在加载知识库…</WorkspaceLoading>
       : active === 'assets'
         ? <MaterialLibrary key={user?.id || 'guest'} user={user} onLogin={() => openLogin('assets')}/>
-      : ['brand-manual', 'marketing-strategy'].includes(active)
-        ? <section className="material-library-workspace"><div className="material-library-page"><header className="material-library-header"><div><span>KNOWLEDGE BASE</span><h1>{KNOWLEDGE_SECTIONS.find((item) => item.id === active)?.label}</h1><p>{active === 'brand-manual' ? '集中查阅品牌规范与使用指引。' : '集中查阅营销策略与策划参考。'}</p></div></header><div className="knowledge-empty glass-strong"><Icon name="book" size={32}/><h2>暂无{active === 'brand-manual' ? '品牌手册' : '营销策略'}</h2><p>相关内容待补充</p></div></div></section>
       : active === 'video'
         ? <VideoStudio key={workspaceToken} onUserUpdate={setUser}/>
       : active === 'film' ? <FilmStudio key={`film:${user?.id || 'guest'}:${workspaceToken}`} user={user} projectId={activeConversation?.projectId || filmDeepLink} onCreated={recordFilm} onNew={() => startNew('film')} onLogin={() => openLogin('film')}/> : (authState === 'checking' || historyReady !== conversationStorageKey) ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading> : <TextStudio key={`${user?.id || 'guest'}:${workspaceToken}`} user={user} type={active} conversation={activeConversation} onSave={saveConversation} onUserUpdate={setUser}/>
@@ -2724,5 +2687,5 @@ export default function App() {
   if (localBatchPreview) return <div className="app-shell batch-preview-shell"><div className="atmosphere"/><main className="main"><Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}><QrBatchStudio/></Suspense></main></div>
   if (localAvatarPreview) return <div className="app-shell batch-preview-shell"><div className="atmosphere"/><main className="main"><PleaseDayAvatarStudio/></main></div>
   if (authState === 'checking') return <div className="auth-loading"><span className="brand-avatar"><BrandIcon alt="D-Gen"/></span><i/></div>
-  return <div className="app-shell"><div className="atmosphere"/><Sidebar active={active} onChange={changeModule} imageMode={imageMode} onSelectImageMode={selectImageMode} moreTool={moreTool} onSelectMoreTool={selectMoreTool} onNew={() => user || active === 'compliance' || active === 'more' ? startNew(active, { createHistory: true }) : openLogin('image')} conversations={activeConversations} activeConversationId={activeConversationId} onSelectConversation={selectConversation} onPinConversation={togglePinConversation} onArchiveConversation={archiveConversation} onRenameConversation={renameConversation} onOpenArchive={openArchiveView} onOpenAdmin={openAdmin} onOpenWeeklyReports={() => openAdmin('weekly-reports')} theme={theme} onThemeChange={setTheme} open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onUserUpdate={setUser} onLogout={logout} onLogin={() => openLogin('general')}/><main className={`main${pageTitle ? " has-workspace-title" : ""}`}><Topbar onMenu={() => setSidebarOpen(true)}/>{storageWarning && <p role="alert" style={{padding: "10px 18px", margin: 0}}>浏览器本地空间已满，未提交的草稿在刷新或关闭后可能丢失，请及时保存。</p>}{pageTitle && <div className="workspace-title-slot"><ToolPageHeader eyebrow={pageTitle[0]} title={pageTitle[1]}/></div>}<Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}>{content}</Suspense></main>{loginPromptModule && <AuthScreen onClose={() => { setLoginPromptModule(null); setPendingImageMode(null) }} onAuthenticated={completeLogin}/>}</div>
+  return <div className="app-shell"><div className="atmosphere"/><Sidebar active={active} onChange={changeModule} imageMode={imageMode} onSelectImageMode={selectImageMode} moreTool={moreTool} onSelectMoreTool={selectMoreTool} onNew={() => user || active === 'compliance' || active === 'more' ? startNew(active, { createHistory: true }) : openLogin('image')} conversations={activeConversations} activeConversationId={activeConversationId} onSelectConversation={selectConversation} onPinConversation={togglePinConversation} onArchiveConversation={archiveConversation} onRenameConversation={renameConversation} onOpenArchive={openArchiveView} onOpenAdmin={openAdmin} onOpenWeeklyReports={() => openAdmin('weekly-reports')} open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onUserUpdate={setUser} onLogout={logout} onLogin={() => openLogin('general')}/><main className={`main${pageTitle ? " has-workspace-title" : ""}`}><Topbar onMenu={() => setSidebarOpen(true)}/>{storageWarning && <p role="alert" style={{padding: "10px 18px", margin: 0}}>浏览器本地空间已满，未提交的草稿在刷新或关闭后可能丢失，请及时保存。</p>}{pageTitle && <div className="workspace-title-slot"><ToolPageHeader eyebrow={pageTitle[0]} title={pageTitle[1]}/></div>}<Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}>{content}</Suspense></main>{loginPromptModule && <AuthScreen onClose={() => { setLoginPromptModule(null); setPendingImageMode(null) }} onAuthenticated={completeLogin}/>}</div>
 }

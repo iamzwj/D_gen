@@ -7,6 +7,9 @@ test('two characters, two day/night scenes: real agents, version-safe interventi
  const system=b.messages[0].content;let r; if(system.includes('叙事风格为「言情小说改编」')) calls.narrative.add(system.includes('编写可拍摄剧本')?'writer':system.includes('自动分镜')?'storyboard':system.includes('审核剧本、角色身份')?'review':system.includes('制定制作目标')?'director':'other');
  if(system.includes('你是location'))r={locations:[{id:'neighborhood',name:'小区',sceneIds:['garden','hall'],masterSceneId:'garden',layout:'花园连接门厅',anchors:['红砖建筑'],connections:[{from:'garden',to:'hall',description:'花园通向门厅'}]}]};
  else if(Array.isArray(system)) {
+ if(system.some(p=>p.type==='input_audio')) {
+ r={segments:[{start:0,end:2,text:'你好邻居'}]};
+ } else {
  const text=system[0].text || '';
  const repair=needsWardrobeRepair && text.includes('真人照片面部搭配卡通');
  if(repair)needsWardrobeRepair=false;
@@ -14,12 +17,13 @@ test('two characters, two day/night scenes: real agents, version-safe interventi
  if(uncertain)needsManual=false;
  r={status:repair?'repair':uncertain?'review':'pass',confidence:uncertain?'low':'high',summary:'图像符合固定设定',correction:repair?'恢复统一材质':'',issues:[],...(text.includes('剪辑建议') ? {edit:{start:.5,end:4.5,evidence:'裁掉开头停顿'}} : {})};
  }
+ }
  else if(system.includes('审核剧本、角色身份'))r={status:'pass',reason:'角色服装和场景连续性符合剧本',issues:[]};
  else if(system.includes('你是director')){calls.agents.add('director');r={title:'邻里的昼与夜',goal:'互相帮助',style:'写实',continuityRules:['服装一致'],handoffs:[{agent:'writer',goal:'写剧本'}]};}
  else if(system.includes('你是writer')){calls.agents.add('writer');r={summary:'白天在花园帮助邻居，夜晚在门厅重逢。',scenes:[{id:'sceneA',time:'白天',location:'花园',action:'小林遇见小陈',characters:['小林','小陈'],dialogue:[]},{id:'sceneB',time:'夜晚',location:'门厅',action:'两人重逢',characters:['小林','小陈'],dialogue:[]}]};}
  else if(system.includes('你是character')){calls.agents.add('character');r={characters:[1,2].map(i=>({id:'c'+i,name:'角色'+i,identity:{age:30,hair:'短发'},facePrompt:'同一人物面部三视图',outfits:[{id:'look'+i,name:'常服',prompt:'全身正侧背穿搭'}]}))};}
  else if(system.includes('你是scene')){calls.agents.add('scene');r={scenes:['garden','hall'].map((id,index)=>({id,name:id,scriptSceneIds:[index===0?'sceneA':'sceneB'],layout:'固定布局',materials:'砖石',light:'自然光',props:['长椅'],prompt:'固定布局和建筑'}))};}
- else if(system.includes('你是storyboard')){assert.equal(b.model,'gpt-6.1-sol');assert.equal(calls.image,7);assert.deepEqual(JSON.parse(b.messages[1].content).scenes.map(s=>s.lightingPeriods),[['白天'],['夜晚']]);calls.agents.add('storyboard');r={shots:[1,2,3].map(i=>({id:'s'+i,sceneNumber:'scene'+i,time:i===3?'夜晚':'白天',sceneId:i===3?'hall':'garden',characterIds:i===2?['c2']:['c1'],outfitIds:i===2?['look2']:['look1'],duration:5,shotSize:'中景',angle:'平视',composition:'居中',action:'人物走近',emotion:'温暖',light:'自然',camera:'跟拍',dialogue:i===1?'你好邻居':'',ambience:'风声',continuity:'人物服装一致',firstFramePrompt:'人物走近',videoPrompt:'人物走近'}))};}
+ else if(system.includes('你是storyboard')){assert.equal(b.model,'gemini-3.5-flash');assert.equal(calls.image,7);assert.deepEqual(JSON.parse(b.messages[1].content).scenes.map(s=>s.lightingPeriods),[['白天'],['夜晚']]);calls.agents.add('storyboard');r={shots:[1,2,3].map(i=>({id:'s'+i,sceneNumber:'scene'+i,time:i===3?'夜晚':'白天',sceneId:i===3?'hall':'garden',characterIds:i===2?['c2']:['c1'],outfitIds:i===2?['look2']:['look1'],duration:5,shotSize:'中景',angle:'平视',composition:'居中',action:'人物走近',emotion:'温暖',light:'自然',camera:'跟拍',dialogue:i===1?'你好邻居':'',ambience:'风声',continuity:'人物服装一致',firstFramePrompt:'人物走近',videoPrompt:'人物走近'}))};}
  else if(system.includes('识别用户要改'))r={reason:'只更新s2',changes:[{id:'s2',patch:{prompt:'白天；镜头2低机位跟拍'}}]};
  else if(system.includes('根据质检证据'))r={decision:'accept',reason:'无确定错误'};
  else r={decision:'manual',reason:'测试错误'};
@@ -28,8 +32,8 @@ test('two characters, two day/night scenes: real agents, version-safe interventi
  else if(req.url==='/v1/api/generate'){const id=randomUUID(),image=b.model.startsWith('gpt')||b.model.startsWith('nano');assert.match(b.prompt,/全片视觉风格：黏土定格/);if(!image){assert.equal(b.images.length,1);assert.equal(new URL(b.images[0]).searchParams.get('preview'),'1');}jobs.set(id,image);calls[image?'image':'video']++;d={id,status:'running'};}
  else {const id=new URL(req.url,origin).searchParams.get('id');d={id,status:hold?'running':'succeeded',results:[{url:origin+(jobs.get(id)?'/image.png':'/clip.mp4')}]};}
  res.end(JSON.stringify(d));});await new Promise(r=>provider.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+provider.address().port;
- const app=express();app.use(express.json({limit:'30mb'}));const store=installFilms(app,{dataDir:dir,worker:false,requireAuth:(req,res,next)=>{req.user={id:req.headers['x-user']||'alice'};next();}});const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
- let child,id;const start=()=>child=fork(new URL('../server/filmWorker.js',import.meta.url),[],{env:{...process.env,FILM_ROOT:store.root,GRSAI_BASE_URL:origin,GRSAI_API_KEY:'test'},stdio:'ignore'});const stop=async()=>{child.kill();await new Promise(r=>child.once('exit',r));};const api=async(url,body)=>{const r=await fetch(base+'/api/films'+url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,...await r.json()};};
+ const app=express();app.use(express.json({limit:'30mb'}));const store=installFilms(app,{dataDir:dir,worker:false,requireAuth:(req,res,next)=>{req.user={id:req.headers['x-user']||'alice',credits:999};next();}});const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));const base='http://127.0.0.1:'+server.address().port;
+ let child,id;const start=()=>{child=fork(new URL('../server/filmWorker.js',import.meta.url),[],{env:{...process.env,DIEFA_DATA_DIR:dir,FILM_ROOT:store.root,GRSAI_BASE_URL:origin,GRSAI_API_KEY:'test',MAIZI_BASE_URL:origin,MAIZI_API_KEY:'test'},stdio:'ignore'});child.on('message',(msg)=>{if(msg?.requestId)child.send({type:'credits-reply',requestId:msg.requestId,charged:msg.amount||0,remaining:999999,exhausted:false});});return child;};const stop=async()=>{child.kill();await new Promise(r=>child.once('exit',r));};const api=async(url,body)=>{const r=await fetch(base+'/api/films'+url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,...await r.json()};};
  const wait=async predicate=>{for(let i=0;i<900;i++){const p=(await api('/'+id)).project;if(predicate(p))return p;if(['failed','needs-input'].includes(p.status)&&!p.pendingChanges?.length)throw Error(p.error+' '+JSON.stringify(p.tasks?.filter(t=>t.status==='failed')));await new Promise(r=>setTimeout(r,80));}throw Error('workflow timeout '+JSON.stringify((await api('/'+id)).project,(_,v)=>typeof v==='string'?v.slice(0,300):v).slice(-3000));};
  const cmd=(type,body={})=>api('/'+id+'/commands',{type,body});
  try{const created=await api('',{requestId:randomUUID(),story:'白天小林与小陈在花园相遇，夜晚在门厅重逢',duration:15,ratio:'16:9',style:'黏土定格',narrativeStyleId:'romance',imageModel:'gpt-image-2.5',videoModel:'minimax-h3'});id=created.project.id;
@@ -65,5 +69,5 @@ test('two characters, two day/night scenes: real agents, version-safe interventi
  await cmd('restore',{id:'c2-look-look2',version:1});await wait(p=>p.status==='succeeded');
  // Edit while a provider request is in flight, restart, then ensure old completion is archived.
  hold=true;await cmd('regenerate',{id:'s2',videoOnly:true});await wait(p=>p.activeJobs?.some(j=>j.resourceId==='s2'));await cmd('edit',{id:'s2',patch:{prompt:'白天；低机位跟拍',firstFramePrompt:'白天；低机位'}});await stop();hold=false;start();const resumed=await wait(p=>p.status==='succeeded'&&p.shots[1].prompt.includes('低机位'));assert.ok(resumed.shots[1].history.length>=2);assert.ok(resumed.renders.length>=3);
- }finally{if(child&&!child.killed)await stop();await new Promise(r=>server.close(r));await new Promise(r=>provider.close(r));fs.rmSync(dir,{recursive:true,force:true});}
+ }finally{if(child&&!child.killed)await stop();server.closeAllConnections?.();provider.closeAllConnections?.();await new Promise(r=>server.close(r));await new Promise(r=>provider.close(r));fs.rmSync(dir,{recursive:true,force:true});}
 });

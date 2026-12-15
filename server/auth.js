@@ -5,7 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import tls from 'node:tls'
-import { TEST_ACCOUNT_IDENTITIES, testAccountIdentity } from '../shared/accountIdentity.js'
+
+const REMOVED_TEST_EMAILS = new Set(['yanxuanjia@onewo.com', 'pulin@onewo.com'])
 
 const EMAIL_PATTERN = /^[^\s@]+@onewo\.com$/i
 const CODE_TTL = 10 * 60 * 1000
@@ -17,7 +18,6 @@ const BUILTIN_USERS = [
   {
     id: 'built-in-richart-onewo',
     email: 'richart@onewo.com',
-    passwordHash: 'ab9775ffe94a6e842ac61a3fb5640542:0a833b747110d9471a5e6f3ebb16e396fe5605065618bcd403b340c09326fc519bb18653c1436e29bac674c366799737b6038a561c5e9b3d11269fae5234b715',
   },
 ]
 const DAILY_CREDIT_OVERRIDES = new Map([
@@ -48,15 +48,13 @@ function bearer(req) {
   return match?.[1] || ''
 }
 
-export function installAuth(app, { dataDir, allowTestAccounts = false }) {
+export function installAuth(app, { dataDir }) {
   function identityFor(email) {
-    return testAccountIdentity(email) || (['lind01@onewo.com', 'changyy06@onewo.com'].includes(normalizeEmail(email)) ? 'yanxuanjia' : REGISTRATION_WHITELIST.has(email) ? 'marketing' : null)
+    const normalized = normalizeEmail(email)
+    return ['lind01@onewo.com', 'changyy06@onewo.com'].includes(normalized) ? 'yanxuanjia' : REGISTRATION_WHITELIST.has(normalized) ? 'marketing' : null
   }
   function listAccountIdentities() {
-    return [
-      ...[...REGISTRATION_WHITELIST].map(email => ({ email, identity: UNASSIGNED_MARKETING_ACCOUNTS.has(email) ? null : identityFor(email), test: false })),
-      ...Object.entries(TEST_ACCOUNT_IDENTITIES).map(([email, identity]) => ({ email, identity, test: true, enabled: allowTestAccounts })),
-    ]
+    return [...REGISTRATION_WHITELIST].map(email => ({ email, identity: UNASSIGNED_MARKETING_ACCOUNTS.has(email) ? null : identityFor(email), test: false }))
   }
   const storeFile = path.join(dataDir, 'auth.json')
   fs.mkdirSync(dataDir, { recursive: true })
@@ -70,6 +68,13 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   }
   function save() { writeStore(store) }
   let storeChanged = false
+  const removedUserIds = new Set(store.users.filter((user) => REMOVED_TEST_EMAILS.has(normalizeEmail(user.email))).map((user) => user.id))
+  if (removedUserIds.size) {
+    store.users = store.users.filter((user) => !removedUserIds.has(user.id))
+    store.sessions = store.sessions.filter((session) => !removedUserIds.has(session.userId))
+    store.codes = store.codes.filter((item) => !REMOVED_TEST_EMAILS.has(normalizeEmail(item.email)))
+    storeChanged = true
+  }
   for (const builtInUser of BUILTIN_USERS) {
     if (store.users.some((user) => user.email === builtInUser.email)) continue
     const creditLimit = dailyCreditLimit(builtInUser.email)
@@ -115,7 +120,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     const session = store.sessions.find((item) => item.tokenHash === hash)
     if (!session) return null
     const user = store.users.find((item) => item.id === session.userId)
-    if (user && testAccountIdentity(user.email) && !allowTestAccounts) return null
+    if (user && REMOVED_TEST_EMAILS.has(normalizeEmail(user.email))) return null
     if (user && refreshDailyCredits(user)) save()
     return user ? { session, user } : null
   }
@@ -221,11 +226,19 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     }
     socket.on('data', (chunk) => { buffer += chunk.toString('utf8'); drainResponses() })
     const read = () => new Promise((resolve, reject) => {
-      waiting.push(resolve)
+      const cleanupListeners = () => {
+        socket.off('error', onError)
+        socket.off('timeout', onTimeout)
+        socket.off('close', onClose)
+      }
+      const onError = (error) => { cleanupListeners(); socket.destroy(); reject(error) }
+      const onTimeout = () => { cleanupListeners(); socket.destroy(); reject(new Error('SMTP 连接超时')) }
+      const onClose = () => { cleanupListeners(); reject(new Error('SMTP 连接意外关闭')) }
+      socket.once('error', onError)
+      socket.once('timeout', onTimeout)
+      socket.once('close', onClose)
+      waiting.push((response) => { cleanupListeners(); resolve(response) })
       drainResponses()
-      const fail = (error) => { socket.destroy(); reject(error) }
-      socket.once('error', fail)
-      socket.once('timeout', () => fail(new Error('SMTP 连接超时')))
     })
     const command = async (value, expected, stage = '连接') => {
       if (value) socket.write(`${value}\r\n`)
@@ -259,14 +272,29 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     } finally { socket.end() }
   }
 
+  const ipBuckets = new Map()
+  function hitRateLimit(bucketKey, maxRequests, windowMs) {
+    const now = Date.now()
+    const recent = (ipBuckets.get(bucketKey) || []).filter((ts) => ts > now - windowMs)
+    if (recent.length >= maxRequests) {
+      ipBuckets.set(bucketKey, recent)
+      return true
+    }
+    recent.push(now)
+    ipBuckets.set(bucketKey, recent)
+    if (ipBuckets.size > 5000) {
+      for (const [k, list] of ipBuckets) if (!list.some((ts) => ts > now - windowMs)) ipBuckets.delete(k)
+    }
+    return false
+  }
+  const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+
   const pendingCodeEmails = new Set()
   app.post('/api/auth/login/code', async (req, res, next) => {
     try {
       cleanup()
+      if (hitRateLimit(`code:${clientIp(req)}`, 10, 10 * 60_000)) return res.status(429).json({ error: '获取验证码过于频繁，请稍后再试' })
       const email = normalizeEmail(req.body.email)
-      if (testAccountIdentity(email)) {
-        return allowTestAccounts ? res.json({ ok: true, test: true }) : res.status(400).json({ error: '测试账号仅在本地测试环境可用' })
-      }
       if (!isLoginEmail(email)) return res.status(400).json({ error: '请输入受邀的企业邮箱' })
       try { if (!store.users.some(user => user.email === email)) ensureWhitelisted(email) } catch (error) { return res.status(error.status || 403).json({ error: error.message }) }
       const recent = store.codes.find((item) => item.email === email && item.sentAt > Date.now() - 60_000)
@@ -301,18 +329,13 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
     if (req.body?.acceptedDisclaimer !== true) return res.status(400).json({ error: '请阅读并同意免责声明' })
     const email = normalizeEmail(req.body.email)
     const code = String(req.body.code || '').trim()
-    const isTestLogin = Boolean(testAccountIdentity(email))
-    if (isTestLogin && !allowTestAccounts) return res.status(400).json({ error: '测试账号仅在本地测试环境可用' })
-    if (!isTestLogin && !isLoginEmail(email)) return res.status(400).json({ error: '请输入受邀的企业邮箱' })
+    if (!isLoginEmail(email)) return res.status(400).json({ error: '请输入受邀的企业邮箱' })
     let user = store.users.find(item => item.email === email)
-    if (isTestLogin && code !== '666666') return res.status(400).json({ error: '验证码不正确' })
-    if (!isTestLogin) {
-      try { if (!user) ensureWhitelisted(email) } catch (error) { return res.status(error.status || 403).json({ error: error.message }) }
-      if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: '请输入 6 位验证码' })
-      const verification = verifyCode(email, code)
-      if (verification.error) return res.status(verification.status || 400).json({ error: verification.error })
-      store.codes = store.codes.filter(item => item !== verification.record)
-    }
+    try { if (!user) ensureWhitelisted(email) } catch (error) { return res.status(error.status || 403).json({ error: error.message }) }
+    if (!/^\d{6}$/.test(code)) return res.status(400).json({ error: '请输入 6 位验证码' })
+    const verification = verifyCode(email, code)
+    if (verification.error) return res.status(verification.status || 400).json({ error: verification.error })
+    store.codes = store.codes.filter(item => item !== verification.record)
     if (!user) {
       const creditLimit = dailyCreditLimit(email)
       user = { id: randomBytes(16).toString('hex'), email, credits: creditLimit, creditLimit, creditsUpdatedOn: currentCreditDay(), createdAt: new Date().toISOString() }
@@ -355,6 +378,7 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
   const cardDetails = ({ cloudPoints }) => ({ cloudPoints, credits: cloudPoints * creditsPerCloudPoint })
 
   function cardRequest(req, res, redeem) {
+    if (hitRateLimit(`card:${req.user.id}`, 20, 10 * 60_000)) return res.status(429).json({ error: '卡密查询或兑换过于频繁，请稍后再试' })
     const code = normalizeCard(req.body?.code)
     if (!validCard(code)) return res.status(400).json({ error: '卡密格式不正确，请只粘贴卡密' })
     const card = store.cloudCards.find((item) => item.hash === tokenHash(code))

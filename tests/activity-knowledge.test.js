@@ -78,7 +78,7 @@ test('activity context retains a large brand rule set and trims optional marketi
   let trace
   const result = await prepareActivityContext({ user: { id: 'user' }, input: { prompt: '卫浴翻新咨询活动' }, tool: 'text', activity: { identity: '研选家', enabled: true },
     all: (type) => type === 'brands' ? [brand, marketing] : type === 'documents' ? [doc] : [],
-    get: (type, id) => type === 'versions' ? version : type === 'traces' ? { rules: [], retrieved: [] } : null,
+    get: (type, _id) => type === 'versions' ? version : type === 'traces' ? { rules: [], retrieved: [] } : null,
     access: () => {}, chunksFor: () => chunks, search: async () => ({ results: chunks.map((c) => ({ ...c, documentId: 'doc' })) }),
     prepare: async () => ({ id: 'trace', prompt: '品牌规范'.repeat(3400), sources: [{ kind: 'rule', title: '品牌规范' }] }),
     tracePut: (value) => { trace = value; return value }, finish: () => {}, id: () => 'new', now: () => 0, clean: (v, n) => String(v || '').slice(0, n), fail: (message) => { throw Error(message) } })

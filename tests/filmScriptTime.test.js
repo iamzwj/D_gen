@@ -87,7 +87,7 @@ test('invalid saved script still uses the configured intelligent fallback', asyn
     },
   });
   await agents.writer(p);
-  assert.deepEqual(models, ['gpt-6.1-sol', 'gemini-3.1-pro']);
+  assert.deepEqual(models, ['gemini-3.5-flash', 'gemini-3.7-flash']);
   assert.ok(p.script.scenes.length);
 });
 

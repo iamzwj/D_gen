@@ -6,7 +6,9 @@ export function installTextTasks(app, { dataDir, requireAuth, handleCompletion, 
   const file = path.join(dataDir, 'text-tasks.json')
   fs.mkdirSync(dataDir, { recursive: true })
   let tasks = []
-  if (fs.existsSync(file)) tasks = JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (fs.existsSync(file)) {
+    try { const parsed = JSON.parse(fs.readFileSync(file, 'utf8')); if (Array.isArray(parsed)) tasks = parsed } catch { tasks = [] }
+  }
   const executing = new Set()
   const taskDeadline = 10 * 60 * 1000
   function expire(task) {

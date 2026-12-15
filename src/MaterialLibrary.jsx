@@ -7,14 +7,15 @@ import { knowledgeDownload, knowledgeRequest } from './knowledgeApi.js'
 
 const TYPE_LABELS = { all: '全部素材', ip: 'IP 形象', logo: '品牌 Logo' }
 
-function MaterialImage({ asset, eager = false }) {
+function MaterialImage({ asset, eager = false, thumbnail = false }) {
   const ref = useRef(null)
   const [url, setUrl] = useState('')
+  const sourcePath = thumbnail && asset.file ? `${asset.file}?thumb=1` : asset.file
   useEffect(() => {
     const controller = new AbortController()
     let objectUrl
     const load = () => {
-      knowledgeDownload(asset.file, '', true, { signal: controller.signal }).then(result => {
+      knowledgeDownload(sourcePath, '', true, { signal: controller.signal }).then(result => {
         if (controller.signal.aborted) { URL.revokeObjectURL(result); return }
         objectUrl = result
         setUrl(result)
@@ -32,7 +33,7 @@ function MaterialImage({ asset, eager = false }) {
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [asset.file, eager])
+  }, [sourcePath, eager])
   return <img ref={ref} src={url || undefined} alt={asset.name} decoding="async"/>
 }
 
@@ -41,7 +42,7 @@ function AssetCard({ asset, onPreview, onDownload }) {
   return <article className={`material-card is-${asset.type}${available ? '' : ' is-pending'}${asset.variant === '反白' ? ' is-reversed' : ''}`}>
     <button className="material-thumb" type="button" disabled={!available} onClick={() => available && onPreview(asset)} aria-label={available ? `预览 ${asset.name}` : `${asset.name} 待上传`}>
       {available
-        ? <MaterialImage asset={asset}/>
+        ? <MaterialImage asset={asset} thumbnail/>
         : <span className="material-pending"><Icon name={asset.type === 'logo' ? 'library' : 'image'} size={24}/><b>待上传</b><small>素材位已预留</small></span>}
       {!available && <span className="material-status">待补充</span>}
     </button>
@@ -56,6 +57,11 @@ function AssetCard({ asset, onPreview, onDownload }) {
 }
 
 function MaterialPreview({ asset, onClose, onDownload }) {
+  useEffect(() => {
+    const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
   return <div className="material-preview" role="dialog" aria-modal="true" aria-label={`${asset.name} 预览`} onClick={onClose}>
     <div className="material-preview-panel" onClick={(event) => event.stopPropagation()}>
       <div className={`material-preview-image${asset.variant === '反白' ? ' is-reversed' : ''}`}><MaterialImage asset={asset} eager/></div>

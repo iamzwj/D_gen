@@ -59,7 +59,10 @@ export function normalizeSkillResult(mode, raw) {
 export function installSkills(app, { dataDir, requireAuth, complete }) {
   fs.mkdirSync(dataDir, { recursive: true })
   const file = path.join(dataDir, 'skills.json')
-  const store = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { skills: [], tasks: [] }
+  let store = { skills: [], tasks: [] }
+  if (fs.existsSync(file)) {
+    try { const parsed = JSON.parse(fs.readFileSync(file, 'utf8')); if (parsed && typeof parsed === 'object') store = { skills: Array.isArray(parsed.skills) ? parsed.skills : [], tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [] } } catch { /* recover empty store */ }
+  }
   const save = () => { fs.writeFileSync(`${file}.next`, JSON.stringify(store), { mode: 0o600 }); fs.renameSync(`${file}.next`, file) }
   const owned = (req) => {
     const skill = store.skills.find((s) => s.id === req.params.id && s.ownerId === req.user.id)
