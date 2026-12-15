@@ -116,3 +116,34 @@
   overflow-wrap: anywhere;
 }
 .admin-metrics-group p { margin: 8px 0 0; font-size: 12px; line-height: 1.5; }
+
+.admin-identity-list, .admin-user-list, .admin-image-grid {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.admin-identity-list {
+  --admin-row-height: 42px;
+  max-block-size: calc(21 * var(--admin-row-height) + 2px);
+}
+.admin-identity-list :is(th, td) {
+  box-sizing: border-box;
+  height: var(--admin-row-height);
+  padding-block: 0;
+  white-space: nowrap;
+}
+.admin-identity-list th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--dp-panel);
+  box-shadow: 0 1px var(--dp-rule);
+}
+.admin-user-list {
+  --admin-account-height: 82px;
+  --admin-account-gap: 15px;
+  gap: var(--admin-account-gap);
+  max-block-size: calc(20 * var(--admin-account-height) + 19 * var(--admin-account-gap));
+  grid-auto-rows: max-content;
+}
+.admin-user-card > header { min-height: calc(var(--admin-account-height) - 2px); }
+.admin-image-grid { align-content: start; }
+.admin-image-grid img { display: block; }

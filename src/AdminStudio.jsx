@@ -1,7 +1,7 @@
 import { CloudCardAdmin } from './CloudCards.jsx'
 import { ACCOUNT_IDENTITY_LABELS } from '../shared/accountIdentity.js'
 import { userError } from './userErrors.js'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { getAdminOverview, getModelMarket } from './api.js'
 import { Icon } from './icons.jsx'
 import './adminStudio.css'
@@ -10,6 +10,31 @@ function displayTime(value) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return '时间未知'
   return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(date)
+}
+
+function AdminImageGrid({ images, onSelect }) {
+  const gridRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const grid = gridRef.current
+    const firstTile = grid.firstElementChild
+    function fitRows() {
+      const { rowGap, paddingBlockStart, paddingBlockEnd } = getComputedStyle(grid)
+      const height = firstTile.getBoundingClientRect().height * 5 + parseFloat(rowGap) * 4
+      grid.style.maxBlockSize = `${height + parseFloat(paddingBlockStart) + parseFloat(paddingBlockEnd)}px`
+    }
+    const observer = new ResizeObserver(fitRows)
+    observer.observe(grid)
+    observer.observe(firstTile)
+    fitRows()
+    return () => observer.disconnect()
+  }, [])
+
+  return <div className="admin-image-grid" ref={gridRef} tabIndex={0} role="region" aria-label="生成图片">
+    {images.map(image => <button type="button" key={image.id} onClick={() => onSelect(image)} title="查看图片详细信息">
+      <img src={image.thumbnailUrl || image.url} alt="生成图片" loading="lazy"/>
+    </button>)}
+  </div>
 }
 
 function ImageDetails({ item, onClose }) {
@@ -144,18 +169,18 @@ export default function AdminStudio() {
           </section>)}
         </div>
         <h2 className="admin-users-heading">账号身份</h2>
-        <div className="admin-identity-list glass-strong">
+        <div className="admin-identity-list glass-strong" tabIndex={0} role="region" aria-label="账号身份">
           <table><thead><tr><th scope="col">邮箱</th><th scope="col">身份</th><th scope="col">账号类型</th></tr></thead>
             <tbody>{overview.accountIdentities?.map(({ email, identity, test, enabled }) => <tr key={email}><td>{email}</td><td>{ACCOUNT_IDENTITY_LABELS[identity]}</td><td>{test ? (enabled ? '测试账号' : '测试环境专用') : '白名单'}</td></tr>)}</tbody>
           </table>
         </div>
         <h2 className="admin-users-heading">用户与生成记录 <span>{users.length} 位用户</span></h2>
-        <section className="admin-user-list">{users.map((user) => {
+        <section className="admin-user-list" tabIndex={0} aria-label="用户与生成记录">{users.map((user) => {
           const images = imagesByUser.get(user.id) || []
           const expanded = expandedUsers.has(user.id)
           return <article className="admin-user-card glass-strong" key={user.id}>
             <header><div><button className="admin-user-toggle" type="button" aria-expanded={expanded} aria-controls={`admin-images-${user.id}`} onClick={() => setExpandedUsers((current) => { const next = new Set(current); if (next.has(user.id)) next.delete(user.id); else next.add(user.id); return next })}><b>{user.email}</b><span aria-hidden="true">{expanded ? '⌄' : '›'}</span></button><small>注册于 {displayTime(user.createdAt)}</small></div><span><small>剩余积分</small><strong>{user.credits ?? 0}</strong></span></header>
-            <div id={`admin-images-${user.id}`} hidden={!expanded}>{expanded && (images.length ? <div className="admin-image-grid">{images.map((image) => <button type="button" key={image.id} onClick={() => setSelectedImage(image)} title="查看图片详细信息"><img src={image.thumbnailUrl || image.url} alt="生成图片" loading="lazy"/></button>)}</div> : <div className="admin-images-empty">该账户暂未生成图片</div>)}</div>
+            <div id={`admin-images-${user.id}`} hidden={!expanded}>{expanded && (images.length ? <AdminImageGrid images={images} onSelect={setSelectedImage}/> : <div className="admin-images-empty">该账户暂未生成图片</div>)}</div>
           </article>
         })}</section>
       </>}
