@@ -261,7 +261,6 @@ export function installAuth(app, { dataDir, allowTestAccounts = false }) {
 
   const pendingCodeEmails = new Set()
   app.post('/api/auth/login/code', async (req, res, next) => {
-    if (req.body?.acceptedDisclaimer !== true) return res.status(400).json({ error: '请阅读并同意免责声明' })
     try {
       cleanup()
       const email = normalizeEmail(req.body.email)

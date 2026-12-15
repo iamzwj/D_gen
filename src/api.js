@@ -106,7 +106,7 @@ async function post(path, body, signal) {
   return data
 }
 
-export const requestLoginCode = (email, acceptedDisclaimer) => post('/api/auth/login/code', { email, acceptedDisclaimer })
+export const requestLoginCode = (email) => post('/api/auth/login/code', { email })
 export const loginAccount = (payload) => post('/api/auth/login', payload)
 export const logoutAccount = () => post('/api/auth/logout', {})
 export const recordPleaseDayAvatarDownload = () => post('/api/please-day/avatar-downloads', {})
