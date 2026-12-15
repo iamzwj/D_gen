@@ -1,4 +1,4 @@
-import { CUSTOM_IMAGE_SIZE, supportsCustomImageSize, parseCustomImageSize, normalizeCustomImageSize } from '../shared/customImageSize.js'
+import { supportsCustomImageSize, parseCustomImageSize, normalizeCustomImageSize } from '../shared/customImageSize.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons.jsx'
 import { imageQualityOptions, supportsImageResolution, VIP_IMAGE_RESOLUTION_OPTIONS } from './imageModels.js'
@@ -10,16 +10,25 @@ export default function ImageSettings({ model, ratio, ratios, onRatio, resolutio
   const customSize = parseCustomImageSize(ratio)
   const canCustomize = supportsCustomImageSize(model)
   const isCustom = Boolean(customSize && canCustomize)
-  useEffect(() => { const size = parseCustomImageSize(ratio); if (size) setDraft({ width: String(size.width), height: String(size.height) }) }, [ratio])
-  function commitCustom(edge, value = draft[edge]) {
-    const size = normalizeCustomImageSize(edge === 'width' ? value : draft.width, edge === 'height' ? value : draft.height, edge)
-    setDraft({ width: String(size.width), height: String(size.height) })
-    onRatio(`${size.width}x${size.height}`)
+  const publishedRatio = useRef(null)
+  useEffect(() => {
+    if (ratio === publishedRatio.current) return
+    const size = parseCustomImageSize(ratio)
+    if (size) setDraft({ width: String(size.width), height: String(size.height) })
+  }, [ratio])
+  function updateCustom(next, edge) {
+    setDraft(next)
+    const size = normalizeCustomImageSize(next.width, next.height, edge)
+    publishedRatio.current = `${size.width}x${size.height}`
+    onRatio(publishedRatio.current)
   }
   function changeCustom(edge, value) {
-    setDraft((previous) => ({ ...previous, [edge]: value }))
-    const number = Number(value)
-    if (value && Number.isInteger(number) && number >= CUSTOM_IMAGE_SIZE.minEdge && number <= CUSTOM_IMAGE_SIZE.maxEdge && number % CUSTOM_IMAGE_SIZE.step === 0) commitCustom(edge, value)
+    if (!/^\d*$/.test(value)) return
+    updateCustom({ ...draft, [edge]: value }, edge)
+  }
+  function choosePreset(value) {
+    publishedRatio.current = null
+    onRatio(value)
   }
   const root = useRef(null), panel = useRef(null), trigger = useRef(null)
   useEffect(() => {
@@ -54,17 +63,13 @@ export default function ImageSettings({ model, ratio, ratios, onRatio, resolutio
   return <div className="image-settings" ref={root}>
     <button ref={trigger} className="composer-select-trigger" type="button" aria-label="生成参数" aria-haspopup="dialog" aria-expanded={open} title={`${isCustom ? `尺寸 ${customSize.width} × ${customSize.height} px` : `比例 ${ratio}，${fixedQuality ? '固定质量' : `分辨率 ${resolution.toUpperCase()}`}`}，数量 ${count}${qualityOptions.length ? `，质量 ${quality}` : ''}`} onClick={() => setOpen((value) => !value)}><Icon name="gear" size={14}/><b>参数</b><Icon name="chevron" size={13}/></button>
     {open && <div className="image-settings-panel" ref={panel} role="dialog" aria-label="生成参数"><header><b>生成参数</b><button type="button" aria-label="关闭生成参数" onClick={() => { setOpen(false); trigger.current?.focus() }}><Icon name="x" size={15}/></button></header>
-      <fieldset><legend>比例</legend><div className="image-settings-ratios">{ratios.map((option) => <button type="button" key={option.value} aria-pressed={ratio === option.value} onClick={() => onRatio(option.value)}><span className={`ratio-shape${option.value === 'auto' ? ' auto' : ''}`} style={shape(option.value)}/><span>{option.label}</span></button>)}</div></fieldset>
+      <fieldset><legend>比例</legend><div className="image-settings-ratios">{ratios.map((option) => <button type="button" key={option.value} aria-pressed={ratio === option.value} onClick={() => choosePreset(option.value)}><span className={`ratio-shape${option.value === 'auto' ? ' auto' : ''}`} style={shape(option.value)}/><span>{option.label}</span></button>)}</div></fieldset>
       {canCustomize && <fieldset className="image-custom-size">
         <legend>自定义尺寸</legend>
         <div className="image-custom-inline" data-selected={isCustom}>
-          <label><span aria-hidden="true">W</span><input inputMode="numeric" aria-label="自定义宽度" value={draft.width} onChange={(event) => changeCustom('width', event.target.value)} onBlur={() => commitCustom('width')} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }}/></label>
-          <button type="button" aria-label="交换宽高" title="交换宽高" onClick={() => {
-            const size = normalizeCustomImageSize(draft.height, draft.width)
-            setDraft({ width: String(size.width), height: String(size.height) })
-            onRatio(`${size.width}x${size.height}`)
-          }}>⇄</button>
-          <label><span aria-hidden="true">H</span><input inputMode="numeric" aria-label="自定义高度" value={draft.height} onChange={(event) => changeCustom('height', event.target.value)} onBlur={() => commitCustom('height')} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }}/></label>
+          <label><span aria-hidden="true">W</span><input inputMode="numeric" aria-label="自定义宽度" value={draft.width} onChange={(event) => changeCustom('width', event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }}/></label>
+          <button type="button" aria-label="交换宽高" title="交换宽高" onClick={() => updateCustom({ width: draft.height, height: draft.width })}>⇄</button>
+          <label><span aria-hidden="true">H</span><input inputMode="numeric" aria-label="自定义高度" value={draft.height} onChange={(event) => changeCustom('height', event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }}/></label>
           <span>px</span>
         </div>
       </fieldset>}
