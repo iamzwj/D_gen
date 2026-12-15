@@ -1,4 +1,4 @@
-import { supportsCustomImageSize, parseCustomImageSize, normalizeCustomImageSize } from '../shared/customImageSize.js'
+import { supportsCustomImageSize, parseCustomImageSize, fitCustomImageSize } from '../shared/customImageSize.js'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons.jsx'
 import { imageQualityOptions, supportsImageResolution, VIP_IMAGE_RESOLUTION_OPTIONS } from './imageModels.js'
@@ -16,15 +16,15 @@ export default function ImageSettings({ model, ratio, ratios, onRatio, resolutio
     const size = parseCustomImageSize(ratio)
     if (size) setDraft({ width: String(size.width), height: String(size.height) })
   }, [ratio])
-  function updateCustom(next, edge) {
+  function updateCustom(next) {
     setDraft(next)
-    const size = normalizeCustomImageSize(next.width, next.height, edge)
+    const size = fitCustomImageSize(next.width, next.height)
     publishedRatio.current = `${size.width}x${size.height}`
     onRatio(publishedRatio.current)
   }
   function changeCustom(edge, value) {
     if (!/^\d*$/.test(value)) return
-    updateCustom({ ...draft, [edge]: value }, edge)
+    updateCustom({ ...draft, [edge]: value })
   }
   function choosePreset(value) {
     publishedRatio.current = null

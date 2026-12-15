@@ -30,3 +30,37 @@ export function normalizeCustomImageSize(width, height, edited = 'width') {
   const other = Math.max(bounds.min, Math.min(bounds.max, round(edited === 'width' ? height : width)))
   return edited === 'width' ? { width: fixed, height: other } : { width: other, height: fixed }
 }
+
+// Scale both dimensions together before fitting them to the model's pixel grid.
+export function fitCustomImageSize(width, height) {
+  const { minEdge, maxEdge, minPixels, maxPixels, maxRatio, step } = CUSTOM_IMAGE_SIZE
+  const dimension = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0 ? Number(value) : 1024
+  const w = dimension(width), h = dimension(height)
+  const ratio = Math.max(1 / maxRatio, Math.min(maxRatio, w / h))
+  const scale = (w * h) ** 0.5
+  const idealWidth = scale * Math.sqrt(ratio)
+  const idealHeight = scale / Math.sqrt(ratio)
+  const minScale = Math.max(minEdge / Math.min(idealWidth, idealHeight), Math.sqrt(minPixels) / scale)
+  const maxScale = Math.min(maxEdge / Math.max(idealWidth, idealHeight), Math.sqrt(maxPixels) / scale)
+  const factor = Math.max(minScale, Math.min(maxScale, 1))
+  const targetWidth = idealWidth * factor, targetHeight = idealHeight * factor
+  let best
+  let bestScore = Infinity
+  for (let candidateWidth = minEdge; candidateWidth <= maxEdge; candidateWidth += step) {
+    const { min, max } = customImageEdgeBounds(candidateWidth)
+    const lower = w < h ? Math.max(min, candidateWidth + step) : min
+    const upper = w > h ? Math.min(max, candidateWidth - step) : max
+    if (lower > upper) continue
+    const nearest = (value) => Math.max(lower, Math.min(upper, value))
+    for (const candidateHeight of [nearest(up(targetHeight)), nearest(down(targetHeight)), nearest(up(candidateWidth / ratio)), nearest(down(candidateWidth / ratio))]) {
+      const sizeError = Math.hypot(Math.log(candidateWidth / targetWidth), Math.log(candidateHeight / targetHeight))
+      const ratioError = Math.abs(Math.log(candidateWidth / candidateHeight / ratio))
+      const score = sizeError + 2 * ratioError
+      if (score < bestScore) {
+        best = { width: candidateWidth, height: candidateHeight }
+        bestScore = score
+      }
+    }
+  }
+  return best
+}
