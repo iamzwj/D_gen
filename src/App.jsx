@@ -1581,7 +1581,7 @@ function extractChatHtmlBody(source) {
 const isChatHtmlFile = (file) => /\.html?$/i.test(file.name) || file.type === 'text/html'
 
 const NEW_CHAT_SHORTCUTS = [
-  { prompt: HTML_PRESENTATION_SHORTCUT, detail: '输入主题或上传材料' },
+  { prompt: HTML_PRESENTATION_SHORTCUT, draft: `${HTML_PRESENTATION_SHORTCUT}：\n`, detail: '输入主题或上传材料' },
   { prompt: '帮我生成品牌社区营销方案', detail: '按品牌和社区场景策划', skillId: 'community-proposal-generator' },
   { prompt: '帮我把图片转成可编辑 PPT', detail: '接着上传一张参考图片', skillId: 'image-to-editable-ppt' },
 ]
@@ -2096,11 +2096,17 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         <div className={`text-orb ${type}`}><Icon name={type === 'compliance' ? 'shield' : 'spark'} size={38}/></div>
         <div className="eyebrow">{copy.eyebrow}</div><h1>{copy.title}</h1><p>{copy.subtitle}</p>{type === 'strategy' && <ActivityStrategy brandScope={brandScope} value={activityContext} onChange={setActivityContext} onPrompt={(prompt, append) => setInput(current => activityFormatDraft(current, prompt, append))}/>}
         {type === 'chat' && <div className="new-chat-shortcuts" aria-label="聊天快捷卡片">
-          {NEW_CHAT_SHORTCUTS.map(({ prompt, detail, skillId }) => <button type="button" key={prompt} onClick={() => {
-            setInput(prompt)
+          {NEW_CHAT_SHORTCUTS.map(({ prompt, draft, detail, skillId }) => <button type="button" key={prompt} onClick={() => {
+            const nextInput = draft ?? prompt
+            setInput(nextInput)
             chatSkill.select(skillId || '')
-            setAttachmentError(!attachments.length && needsHtmlBrief(prompt) ? HTML_BRIEF_PROMPT : '')
-            chatInputRef.current?.focus()
+            setAttachmentError(!attachments.length && needsHtmlBrief(nextInput) ? HTML_BRIEF_PROMPT : '')
+            requestAnimationFrame(() => {
+              const el = chatInputRef.current
+              if (!el) return
+              el.focus()
+              el.setSelectionRange(nextInput.length, nextInput.length)
+            })
           }}>
             <strong>{prompt}</strong>
             <small>{detail}</small>
