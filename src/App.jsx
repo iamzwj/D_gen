@@ -1582,7 +1582,7 @@ const isChatHtmlFile = (file) => /\.html?$/i.test(file.name) || file.type === 't
 
 const NEW_CHAT_SHORTCUTS = [
   { prompt: HTML_PRESENTATION_SHORTCUT, draft: `${HTML_PRESENTATION_SHORTCUT}：\n`, detail: '输入主题或上传材料' },
-  { prompt: '帮我生成品牌社区营销方案', detail: '按品牌和社区场景策划', skillId: 'community-proposal-generator' },
+  { prompt: '帮我生成品牌社区营销方案', draft: '帮我生成品牌社区营销方案：\n', detail: '按品牌和社区场景策划', skillId: 'community-proposal-generator' },
   { prompt: '帮我把图片转成可编辑 PPT', detail: '接着上传一张参考图片', skillId: 'image-to-editable-ppt' },
 ]
 
