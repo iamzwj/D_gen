@@ -716,7 +716,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
 }
 
 const EMAIL_LOCAL_PATTERN = /^[^\s@]+$/
-const DISCLAIMER_REQUIRED_MESSAGE = '请勾选同意《免责声明》后再登录'
+const DISCLAIMER_REQUIRED_MESSAGE = '请阅读后勾选同意《免责声明》再登录'
 
 function AuthScreen({ onAuthenticated, onClose }) {
   const [email, setEmail] = useState('')

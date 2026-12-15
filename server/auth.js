@@ -326,7 +326,7 @@ export function installAuth(app, { dataDir }) {
   }
 
   app.post('/api/auth/login', (req, res) => {
-    if (req.body?.acceptedDisclaimer !== true) return res.status(400).json({ error: '请阅读并同意免责声明' })
+    if (req.body?.acceptedDisclaimer !== true) return res.status(400).json({ error: '请阅读后勾选同意《免责声明》再登录' })
     const email = normalizeEmail(req.body.email)
     const code = String(req.body.code || '').trim()
     if (!isLoginEmail(email)) return res.status(400).json({ error: '请输入受邀的企业邮箱' })
