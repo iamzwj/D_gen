@@ -10,7 +10,7 @@ export default function KnowledgeContext({ tool, localSelection, onLocalSelectio
   const isLocal = localSelection !== undefined
   const selection = localSelection ?? storedSelection
   const token = getAuthToken()
-  useEffect(() => { if (!token) return; let live = true; knowledgeRequest('/bootstrap').then((d) => { if (live) {
+  useEffect(() => { if (!token) return; let live = true; knowledgeRequest(`/bootstrap?forTool=${tool}`).then((d) => { if (live) {
     setBrands(d.brands)
     if (isLocal) return
     setStoredSelection((current) => {
@@ -19,7 +19,7 @@ export default function KnowledgeContext({ tool, localSelection, onLocalSelectio
       writeWorkspaceStorage(knowledgeKey('context'), JSON.stringify(next))
       return next
     })
-  } }).catch(() => { if (live) setError('品牌知识库暂不可用') }); return () => { live = false } }, [token])
+  } }).catch(() => { if (live) setError('品牌知识库暂不可用') }); return () => { live = false } }, [token, tool])
   useEffect(() => {
     if (!selection.brandId || tool !== 'image') return
     let live = true

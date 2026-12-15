@@ -284,7 +284,19 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     })
   })
   route('get', '/bootstrap', auth, (req, res) => {
-    res.json({ brands: all('brands').filter((b) => (!hiddenBrandNames.has(b.name) || req.user.identity === 'marketing') && level(req.user, b)).map((b) => ({ ...b, permission: level(req.user, b) })), groups: isAdmin(req.user) ? all('groups') : [], users: isAdmin(req.user) ? listUsers().map(({ id, email }) => ({ id, email })) : [], isAdmin: isAdmin(req.user), model: EMBEDDING_MODEL, visionModel: VISION_MODEL, limits: { maxFileMB: KNOWLEDGE_MAX_FILE_BYTES / 1024 / 1024, maxDocuments: 300, maxChunks: 10000 } })
+    const tool = req.query.forTool
+    const published = tool === 'text' || tool === 'image'
+      ? new Set(all('documents').filter((doc) => {
+        if (doc.deletedAt || !doc.publishedVersionId || !canReadMarketingDocument(req.user, doc)) return false
+        const version = get('versions', doc.publishedVersionId)
+        return version?.status === 'ready' && chunksFor(version.id).some((chunk) => chunk.enabled && chunk.text?.trim())
+      }).map((doc) => doc.brandId))
+      : null
+    const brands = all('brands')
+      .filter((b) => (!hiddenBrandNames.has(b.name) || req.user.identity === 'marketing') && level(req.user, b))
+      .filter((b) => !published || published.has(b.id) || (tool === 'image' && generationAssets(req.user, b).length > 0))
+      .map((b) => ({ ...b, permission: level(req.user, b) }))
+    res.json({ brands, groups: isAdmin(req.user) ? all('groups') : [], users: isAdmin(req.user) ? listUsers().map(({ id, email }) => ({ id, email })) : [], isAdmin: isAdmin(req.user), model: EMBEDDING_MODEL, visionModel: VISION_MODEL, limits: { maxFileMB: KNOWLEDGE_MAX_FILE_BYTES / 1024 / 1024, maxDocuments: 300, maxChunks: 10000 } })
   })
   route('post', '/brands', admin, (req, res) => {
     const name = clean(req.body.name, 60); if (!name) fail('请输入品牌名称')
@@ -562,7 +574,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   function generationAssets(user, brand) {
     const docs = all('documents').filter((d) => d.brandId === brand.id && !d.deletedAt && d.publishedVersionId && canReadMarketingDocument(user, d)).flatMap((d) => {
       const v = get('versions', d.publishedVersionId)
-      if (!['.png', '.jpg', '.jpeg', '.webp'].includes(v.ext)) return []
+      if (!v?.file || !['.png', '.jpg', '.jpeg', '.webp'].includes(v.ext)) return []
       const material = MATERIAL_ASSETS.find((a) => a.id === v.provenance?.materialId)
       return [{ id: d.id, title: v.title, kind: v.kind, variant: v.provenance?.variant || null, ipType: v.ipType || (material?.type === 'ip' ? material.group : null), materialId: material?.id || null, origin: 'document', versionId: v.id }]
     })
