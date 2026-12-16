@@ -3,19 +3,29 @@
 .activity-workspace.empty .conversation{display:block;padding-top:36px;padding-bottom:24px}.activity-workspace .text-welcome{margin:0 auto}.activity-workspace .text-orb{width:52px;height:52px;border-radius:18px;margin-bottom:20px}.activity-workspace .text-orb svg{width:26px;height:26px}.activity-workspace .text-welcome h1{font-size:clamp(26px,3vw,36px);line-height:1.4}.activity-workspace .text-composer-wrap{position:relative;left:auto;right:auto;bottom:auto;flex:0 0 auto;width:min(var(--activity-column-width),calc(100% - 2 * var(--activity-gutter)));margin:0 auto;padding:12px 0 16px}.activity-scope input:focus{outline:none;box-shadow:none}.activity-workspace .composer textarea{min-height:50px}@media(max-width:650px){.activity-workspace.empty .conversation{padding-top:22px}.activity-workspace .text-orb{width:42px;height:42px;margin-bottom:16px}.activity-workspace .text-welcome h1{font-size:25px}.activity-workspace .text-welcome>p{font-size:12px}.activity-strategy{margin-top:20px}}
 .compact .activity-actions{margin-bottom:10px}.compact .activity-actions button{padding:8px 10px;font-size:11px}.compact .activity-actions svg{width:14px;height:14px}
 
-.activity-answer { display: grid; gap: 14px; min-width: 0; }
+.activity-answer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; width: 100%; }
 .activity-answer-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 34px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   min-width: 0;
+  width: 100%;
+}
+.activity-answer-layout:has(> .message-copy-button) {
+  grid-template-columns: minmax(0, 1fr) 34px;
 }
 .activity-answer-card {
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
   padding: clamp(14px, 2.4vw, 24px);
   border: 1px solid var(--dp-rule);
   border-radius: 12px;
   background: var(--dp-panel-solid);
+}
+.activity-answer-card .answer-plain {
+  max-width: 100%;
 }
 .activity-answer-header {
   margin: 0 0 14px;
