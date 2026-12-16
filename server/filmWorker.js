@@ -135,6 +135,29 @@ async function generate(p,slot,key,body,file) {
   p.activeJobs ||= [];p.activeJobs.push(job);slot[key+'Error']=null;save(p);
   const isRegeneratedImage = key !== 'video' && (Boolean(slot.billed?.[key]) || (slot.revision || 1) > 1 || Boolean(p.replacement && ['image', 'frame', 'tail'].includes(p.replacement.kind)));
   try {
+    if (key !== 'video' && t.providerId && t.resubmitStaleProvider) {
+      t.resubmitStaleProvider = false;
+      let staleResult = null;
+      try {
+        staleResult = await pollFilmGeneration(t);
+      } catch {
+        staleResult = null;
+      }
+      if (staleResult?.status !== 'succeeded') {
+        t.failedProviderId = t.providerId;
+        t.providerId = null;
+        t.submittedAt = null;
+        t.submitting = false;
+        t.providerStatus = null;
+        if ((slot.revision || 1) === version) {
+          slot[key + 'Task'] = null;
+          slot[key + 'Submitting'] = false;
+          slot[key + 'Status'] = null;
+        }
+        event(p, 'director', id, '原任务超过30分钟仍未完成，已放弃旧任务并重新提交生图', { type: 'recovery' });
+        save(p);
+      }
+    }
     if(!t.providerId) {
       if(t.submitting)throw Object.assign(Error('生成提交结果未知，已停止重复提交，请核对供应商任务'),{code:'INPUT'});
       if ((key === 'video' || !isRegeneratedImage) && p.userId) {
@@ -208,7 +231,7 @@ async function generate(p,slot,key,body,file) {
       if (key !== 'video' && t.providerId &&
           !['succeeded', 'failed'].includes(result.status) &&
           Date.now() - (t.submittedAt || t.startedAt || Date.now()) > 30 * 60 * 1000) {
-        throw Object.assign(Error('供应商生图超过30分钟仍未完成，已停止持续等待并保留原任务编号。可重试查询，或更换生图模型重新生成。'), {code:'INPUT'});
+        throw Object.assign(Error('供应商生图超过30分钟仍未完成，已停止持续等待并保留原任务编号。可点击重试重新生成，或更换生图模型。'), {code:'INPUT'});
       }
       if((slot.revision||1)===version){slot[key+'Status']=result.status;slot[key+'CheckedAt']=Date.now();}save(p);
       if (result.status === 'failed') {

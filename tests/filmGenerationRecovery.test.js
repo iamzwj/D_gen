@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isFilmRateLimit } from '../server/filmGenerationRecovery.js';
+import { isFilmRateLimit, isStaleFilmImageTimeout } from '../server/filmGenerationRecovery.js';
 import { applyCommand } from '../server/filmState.js';
 
 function project(error, providerId) {
@@ -32,4 +32,30 @@ test('classifies only explicit rate limits for automatic resubmission', () => {
   assert.equal(isFilmRateLimit({status: 429}), true);
   assert.equal(isFilmRateLimit({upstreamCode: 429}), true);
   assert.equal(isFilmRateLimit({status: 502, message: 'fetch failed'}), false);
+});
+
+test('retry-shot authorizes resubmission when an image provider task timed out after 30 minutes', () => {
+  const staleError = '供应商生图超过30分钟仍未完成，已停止持续等待并保留原任务编号。可重试查询，或更换生图模型重新生成。';
+  const p = {
+    schemaVersion: 2,
+    status: 'failed',
+    shots: [{ id: 'shot_06', revision: 1, frameError: staleError, frameTask: 'stuck-provider-id' }],
+    tasks: [{
+      id: 'shot_06:frame:v1',
+      status: 'needs-input',
+      providerId: 'stuck-provider-id',
+      providerStatus: 'running',
+      submittedAt: Date.now() - 35 * 60 * 1000,
+      error: staleError,
+    }],
+  };
+  assert.equal(isStaleFilmImageTimeout(p.tasks[0], p.shots[0], 'frame'), true);
+  assert.equal(isStaleFilmImageTimeout(p.tasks[0], p.shots[0], 'video'), false);
+  applyCommand(p, { id: 'retry-stale', type: 'retry-shot', body: { id: 'shot_06', revision: 1, kind: 'frame' } });
+  assert.equal(p.status, 'queued');
+  assert.equal(p.shots[0].frameError, null);
+  assert.equal(p.tasks[0].status, 'waiting');
+  assert.equal(p.tasks[0].providerId, 'stuck-provider-id');
+  assert.equal(p.tasks[0].resubmitStaleProvider, true);
+  assert.equal(p.tasks[0].error, null);
 });

@@ -1,3 +1,5 @@
+export const FILM_IMAGE_STALE_TIMEOUT_MS = 30 * 60 * 1000;
+
 // Only an explicit rejection permits resubmitting without a provider task ID.
 export function isFilmRateLimit(error) {
   return error?.status === 429 || error?.upstreamCode === 429 ||
@@ -8,4 +10,13 @@ export function clearRejectedFilmSubmission(task, slot, kind) {
   if (!task || task.providerId || !isFilmRateLimit({ message: task.error })) return;
   task.submitting = false;
   slot[kind + 'Submitting'] = false;
+}
+
+export function isStaleFilmImageTimeout(task, slot, kind, now = Date.now()) {
+  if (!task || kind === 'video' || !task.providerId) return false;
+  const errorText = String(task.error || slot?.[kind + 'Error'] || '');
+  if (/超过\s*30\s*分钟仍未完成/.test(errorText)) return true;
+  const submittedAt = task.submittedAt || task.startedAt;
+  return Boolean(submittedAt) && !['succeeded', 'failed'].includes(task.providerStatus) &&
+    now - submittedAt > FILM_IMAGE_STALE_TIMEOUT_MS;
 }

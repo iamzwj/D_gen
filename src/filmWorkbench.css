@@ -476,3 +476,54 @@
 
 
 :root .film-studio .fw-review-warning,:root[data-theme='dark'] .film-studio .fw-review-warning { --fw-review-primary:var(--theme-blue); --fw-review-primary-hover:color-mix(in srgb,var(--theme-blue) 80%,#000); --fw-review-primary-ink:#fff; }
+
+/* Fixed-height status line and floating toast prevent vertical layout jumps on actions. */
+.fw-status-slot {
+  min-height: 24px;
+  margin: 8px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fw-status-text {
+  font-size: var(--dp-typography-metadata);
+  line-height: 1.5;
+  color: var(--fw-muted);
+  overflow-wrap: anywhere;
+}
+.fw-status-text.is-error {
+  color: #ffb0be;
+}
+.fw-toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 14px 10px 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dp-panel, #14171d) 92%, #000);
+  border: 1px solid color-mix(in srgb, var(--fw-accent, #3b82f6) 45%, var(--fw-border, #2b313c));
+  color: var(--dp-ink, #f3f5f8);
+  font-size: var(--dp-typography-small);
+  line-height: 1.5;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(10px);
+}
+.film-studio .fw-toast-close {
+  background: transparent;
+  border: 0;
+  color: var(--fw-muted);
+  padding: 0 4px;
+  min-height: auto;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.film-studio .fw-toast-close:hover {
+  color: var(--dp-ink, #fff);
+}

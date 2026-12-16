@@ -65,7 +65,12 @@ export default function FilmWorkbench({project:p,request,onProject,onDownload}) 
       (stage.id === 'editing' && task.stage === 'render')));
   const feed=useRef(null),submitting=useRef(false);const stages=workflowStages(p).filter(s=>!['images','videos','audio'].includes(s.id)).map(s=>s.id==='storyboard'?{...s,done:p.shots.filter(shot=>shot.frame&&shot.video).length,total:p.shots.length,complete:p.shots.length>0&&p.shots.every(shot=>shot.frame&&shot.video),active:['storyboard','images','frames','videos','quality','audio'].includes(p.stage)}:s),complete=stages.filter(s=>s.complete).length;const phaseLabel=({plan:'导演规划',script:'剧本编写',characters:'角色设定',scenes:'场景设定',storyboard:'分镜规划',assets:'角色与场景制作',frames:'分镜图片生成',images:'图片生成',videos:'视频生成',quality:'镜头审核',audio:'声音处理',editing:'成片剪辑',render:'成片合成',done:'已完成'})[p.stage]||'等待调度';const mediaCount=filmMediaIndex(p).length;
   useEffect(()=>{writeWorkspaceStorage(key+':stage',stage);writeWorkspaceStorage(key+':selected',selected);writeWorkspaceStorage(key+':panel',panel);},[key,stage,selected,panel]);
-  async function send(type,body={}) {if(submitting.current)return false;submitting.current=true;setBusy(true);setNotice('');try{const result=await request('/'+p.id+'/commands',{type,body});if(result.project)onProject(result.project);setNotice('操作已保存，后台将在安全点应用；已完成结果会保留。');return true;}catch(e){setNotice(userError(e.message));return false;}finally{submitting.current=false;setBusy(false);}}
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  async function send(type,body={}) {if(submitting.current)return false;submitting.current=true;setBusy(true);try{const result=await request('/'+p.id+'/commands',{type,body});if(result.project)onProject(result.project);setNotice('操作已保存，后台将在安全点应用；已完成结果会保留。');return true;}catch(e){setNotice(userError(e.message));return false;}finally{submitting.current=false;setBusy(false);}}
   function chooseStage(value){setStage(value);setSelected('');setPanel('editor');}
   function chooseTask(target){const task=typeof target==='string'?p.tasks?.find(t=>t.id===target):target;const resourceId=task?.resourceId||task?.id||target;const resource=p.resources?.find(r=>r.id===resourceId);if(resource){setStage(resource.category);setSelected(resource.id);}else if(p.shots?.some(s=>s.id===resourceId)){setStage('storyboard');setSelected(resourceId);}else if(task?.stage){setStage(stages.some(s=>s.id===task.stage)?task.stage:'script');}setPanel('editor');}
   const blockedSettings = p.status === 'needs-input' && p.stage === 'assets' && p.referenceWorkflow
@@ -97,9 +102,17 @@ export default function FilmWorkbench({project:p,request,onProject,onDownload}) 
         </button>
       )}</div>
     </section>}
-    {p.error && !needsSettings && <p className="fw-caption" role="status">{userError(p.error)}</p>}
-    {notice && <div className="fw-notice" role="status">{notice}</div>}
-    {p.pendingChanges?.length>0&&<p className="fw-caption">{p.pendingChanges.length} 项操作已保存，正在等待执行器应用。外部已提交任务不会被当作已取消。</p>}
+    <div className="fw-status-slot" aria-live="polite">
+      {p.error && !needsSettings
+        ? <span className="fw-status-text is-error" role="status">{userError(p.error)}</span>
+        : p.pendingChanges?.length > 0
+          ? <span className="fw-status-text" role="status">{p.pendingChanges.length} 项操作已保存，正在等待执行器应用。</span>
+          : null}
+    </div>
+    {notice && <div className="fw-toast" role="status" aria-live="polite">
+      <span>{notice}</span>
+      <button type="button" className="fw-toast-close" aria-label="关闭提示" onClick={() => setNotice('')}>×</button>
+    </div>}
     <div className="fw-mobile-tabs"><button className={panel==='conversation'?'active':''} onClick={()=>setPanel('conversation')}>制作记录</button><button className={panel==='editor'?'active':''} onClick={()=>setPanel('editor')}>成果与编辑</button></div>
     <div className={`fw-columns show-${panel}`}><nav className="fw-stage-nav" aria-label="制作流程">{stages.map((s,i)=><button key={s.id} className={stage===s.id?'active':''} onClick={()=>chooseStage(s.id)} aria-current={stage===s.id?'step':undefined}><span className="fw-step-marker" aria-hidden="true">{s.complete?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4 10-10"/></svg>:i+1}</span><b>{s.label}</b><small className={s.id === 'storyboard' && hasStarted(s) ? 'fw-storyboard-counts' : undefined}>{p.pausedStages?.[s.id] ? '已暂停' : !hasStarted(s) ? '等待' : s.id === 'storyboard' ? <>
           <span>{p.shots.filter(shot => shot.frame).length}/{p.shots.length}</span><span>图片</span>

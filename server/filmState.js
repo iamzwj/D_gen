@@ -1,4 +1,4 @@
-import { clearRejectedFilmSubmission } from './filmGenerationRecovery.js';
+import { clearRejectedFilmSubmission, isStaleFilmImageTimeout } from './filmGenerationRecovery.js';
 import { normalizeFilmDialogue } from '../shared/filmWorkflow.js';
 import {legacyResourceCategory} from '../shared/filmPresentation.js';
 import fs from 'node:fs';
@@ -118,6 +118,7 @@ export function applyCommand(p,c) {
     }
     const task = p.tasks.find(t => t.id === taskId(target.id, kind, revision));
     clearRejectedFilmSubmission(task, target, kind);
+    const staleTimeout = isStaleFilmImageTimeout(task, target, kind);
     if ((!task?.providerId && (task?.submitting || target[kind + 'Submitting'])) ||
         p.activeJobs?.some(job => job.id === task?.id)) {
       throw Error('任务正在运行或提交结果未知，暂时无法重试');
@@ -127,6 +128,10 @@ export function applyCommand(p,c) {
     if (task) {
       task.status = 'waiting';
       task.automaticRetries = 0;
+      if (staleTimeout) {
+        task.resubmitStaleProvider = true;
+        task.error = null;
+      }
     }
     p.error = null;
     p.nextRunAt = 0;
