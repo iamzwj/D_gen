@@ -29,6 +29,7 @@ import { promisify } from "node:util";
 import { StateGraph, Annotation, START, END } from "@langchain/langgraph";
 const exec = promisify(execFile),
   root = process.env.FILM_ROOT,
+  reservedCreditsByUser = new Map(),
   base = (process.env.GRSAI_BASE_URL || "https://grsaiapi.com").replace(
     /\/$/,
     "",
@@ -134,8 +135,10 @@ async function generate(p,slot,key,body,file) {
   const job={id,stage:jobStage,message:`正在制作${slot.name||('镜头 '+slot.id)}${key==='video'?'视频':key==='frame'?'首帧':''}`,startedAt:t.startedAt||Date.now(),resourceId:slot.id,version};
   p.activeJobs ||= [];p.activeJobs.push(job);slot[key+'Error']=null;save(p);
   const isRegeneratedImage = key !== 'video' && (Boolean(slot.billed?.[key]) || (slot.revision || 1) > 1 || Boolean(p.replacement && ['image', 'frame', 'tail'].includes(p.replacement.kind)));
+  const isAutoRepairFreeVideo = key === 'video' && Boolean(slot.autoRepairVideoNoExtraCharge && slot.billed?.video);
+  let reservedAmount = 0;
   try {
-    if (key !== 'video' && t.providerId && t.resubmitStaleProvider) {
+    if (t.providerId && t.resubmitStaleProvider) {
       t.resubmitStaleProvider = false;
       let staleResult = null;
       try {
@@ -154,20 +157,23 @@ async function generate(p,slot,key,body,file) {
           slot[key + 'Submitting'] = false;
           slot[key + 'Status'] = null;
         }
-        event(p, 'director', id, '原任务超过30分钟仍未完成，已放弃旧任务并重新提交生图', { type: 'recovery' });
+        event(p, 'director', id, `原任务超过30分钟仍未完成，已放弃旧任务并重新提交${key === 'video' ? '视频' : '生图'}`, { type: 'recovery' });
         save(p);
       }
     }
     if(!t.providerId) {
       if(t.submitting)throw Object.assign(Error('生成提交结果未知，已停止重复提交，请核对供应商任务'),{code:'INPUT'});
-      if ((key === 'video' || !isRegeneratedImage) && p.userId) {
+      if (((key === 'video' && !isAutoRepairFreeVideo) || !isRegeneratedImage) && p.userId) {
         const needed = key === 'video'
           ? videoCreditCost(body.model, body.resolution, Math.max(1, Math.round(Number(body.duration) || 1)))
           : imageCreditCost(body.model, 1);
         const { remaining } = await requestParentCredits('check-credits', { userId: p.userId });
-        if (remaining < needed) {
+        const inFlight = reservedCreditsByUser.get(p.userId) || 0;
+        if (remaining - inFlight < needed) {
           throw Object.assign(Error(`积分不足（当前剩余 ${remaining} 分，本步骤约需 ${needed} 分），已暂停制作，充值积分后可继续`), { code: 'INPUT' });
         }
+        reservedAmount = needed;
+        reservedCreditsByUser.set(p.userId, inFlight + needed);
       }
       const style = p.settings?.style?.trim() || '';
       t.requestBody = {
@@ -201,6 +207,11 @@ async function generate(p,slot,key,body,file) {
           slot[key + 'Submitting'] = false;
           throw Object.assign(Error('供应商请求频率受限，稍后自动重试'), { code: 'RATE_LIMIT' });
         }
+        if (Number(error?.status) >= 400) {
+          t.submitting = false;
+          t.explicitRejection = true;
+          slot[key + 'Submitting'] = false;
+        }
         throw Object.assign(Error('生成提交未确认：' + error.message), { code: 'INPUT' });
       }
       if(!response.id)throw Object.assign(Error('生成服务未返回任务编号，禁止重复扣费提交'),{code:'INPUT'});
@@ -228,10 +239,10 @@ async function generate(p,slot,key,body,file) {
         continue;
       }
       t.providerStatus=result.status;t.updatedAt=Date.now();
-      if (key !== 'video' && t.providerId &&
+      if (t.providerId &&
           !['succeeded', 'failed'].includes(result.status) &&
           Date.now() - (t.submittedAt || t.startedAt || Date.now()) > 30 * 60 * 1000) {
-        throw Object.assign(Error('供应商生图超过30分钟仍未完成，已停止持续等待并保留原任务编号。可点击重试重新生成，或更换生图模型。'), {code:'INPUT'});
+        throw Object.assign(Error(`供应商${key === 'video' ? '视频生成' : '生图'}超过30分钟仍未完成，已停止持续等待并保留原任务编号。可点击重试重新生成。`), {code:'INPUT'});
       }
       if((slot.revision||1)===version){slot[key+'Status']=result.status;slot[key+'CheckedAt']=Date.now();}save(p);
       if (result.status === 'failed') {
@@ -254,10 +265,16 @@ async function generate(p,slot,key,body,file) {
         else {const image=sharp(bytes,{limitInputPixels:50000000});const meta=await image.metadata();if(!meta.width||!meta.height)throw Error('生成图片无法解码');await image.rotate().png().toFile(path.join(root,p.id,actual));if(meta.format!=='png')fs.writeFileSync(path.join(root,p.id,actual.replace(/\.png$/,`.original.${meta.format==='jpeg'?'jpg':meta.format}`)),bytes);}
         if (p.userId) {
           if (key === 'video') {
-            const amount = videoCreditCost(body.model, body.resolution, actualVideoSeconds);
-            if (amount > 0) {
-              const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
-              p.creditsUsed = (p.creditsUsed || 0) + (billing.charged || 0);
+            if (isAutoRepairFreeVideo) {
+              slot.autoRepairVideoNoExtraCharge = false;
+            } else {
+              slot.billed ||= {};
+              slot.billed.video = true;
+              const amount = videoCreditCost(body.model, body.resolution, actualVideoSeconds);
+              if (amount > 0) {
+                const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
+                p.creditsUsed = (p.creditsUsed || 0) + (billing.charged || 0);
+              }
             }
           } else if (!isRegeneratedImage) {
             slot.billed ||= {};
@@ -287,10 +304,24 @@ async function generate(p,slot,key,body,file) {
       save(p);
       throw error;
     }
+    if (error.code === 'PAUSED') {
+      t.status = 'paused';
+      t.error = null;
+      if ((slot.revision || 1) === version) slot[key + 'Error'] = null;
+      save(p);
+      throw error;
+    }
     finishTask(p,t,null,error);t.status=error.code==='INPUT'?'needs-input':'failed';
     if((slot.revision||1)===version)slot[key+'Error']=error.message;
     throw error;
-  } finally {p.activeJobs=p.activeJobs.filter(j=>j.id!==id);save(p);}
+  } finally {
+    if (reservedAmount > 0 && p.userId) {
+      const nextReserved = Math.max(0, (reservedCreditsByUser.get(p.userId) || 0) - reservedAmount);
+      if (nextReserved > 0) reservedCreditsByUser.set(p.userId, nextReserved);
+      else reservedCreditsByUser.delete(p.userId);
+    }
+    p.activeJobs=p.activeJobs.filter(j=>j.id!==id);save(p);
+  }
 }
 async function plan(p) {
   if (p.plan) return;
@@ -559,7 +590,7 @@ async function quality(p, onlyShot) {
         {file:path.join(dir,reviewFrame)},
         {file:image},
         ...images.map(reference => ({file:path.join(dir,reference.file),maxEdge:768})),
-      ], {timeout:120_000,budget:240_000});
+      ], {timeout:45_000,budget:90_000});
       reviewResult = {
         file: reviewVideo,
         policy: 3,
@@ -885,10 +916,7 @@ async function referenceAssets(p, onlyResource) {
           const previous = correction && landscape
             ? r.history?.findLast(item => item.version === r.revision - 1)?.value.output
             : null;
-          const finalRepair = previous && r.qualityRepairAttempts >= 2;
-          const model = finalRepair
-            ? p.imageModel.startsWith('nano-') ? 'gpt-image-2.5' : 'nano-banana-2.1'
-            : p.imageModel;
+          const model = p.imageModel;
           const nano = model.startsWith('nano-');
           const wide = landscape || characterSheet;
           const aspectRatio = nano ? (wide ? '16:9' : '1:1') : (wide ? '1536x1024' : '1024x1024');
@@ -916,7 +944,7 @@ async function referenceAssets(p, onlyResource) {
         const review=r.assetReview;
         const attempts = r.qualityRepairAttempts ?? Number(Boolean(r.qualityRetryUsed));
         if(review?.version!==r.revision || review.status!=='repair')return;
-        if(r.locked || attempts>=2) {
+        if(r.locked || attempts>=1) {
           event(p,'director',r.id,'保留当前设定图继续制作：'+review.summary,{type:'decision'});
           return;
         }
@@ -1005,16 +1033,18 @@ async function shotImage(p, shot, index, kind) {
   if (kind === 'tail') {
     return generateShot(p, shot, kind, {model:p.imageModel, prompt:shot.tailFramePrompt + "。" + filmScalePrompt, images:[referenceImage(p,shot.frame)], aspectRatio}, `frame-tail-${shot.id}-v${shot.revision}.png`);
   }
-  const framing = JSON.stringify({
-    shotSize:shot.shotSize, angle:shot.angle, composition:shot.composition,
-    action:shot.action, storyBeat:shot.storyBeat, emotion:shot.emotion,
-  });
-  const adjacent = p.shots.slice(Math.max(0,index-1),index+2).filter(item=>item.id!==shot.id)
-    .map(item=>({id:item.id,action:item.action,firstFramePrompt:item.firstFramePrompt}));
+  const framingParts = [
+    shot.shotSize && `景别：${shot.shotSize}`,
+    shot.angle && `机位：${shot.angle}`,
+    shot.composition && `构图：${shot.composition}`,
+    shot.action && `动作：${shot.action}`,
+    shot.emotion && `情绪：${shot.emotion}`,
+    shot.continuity && `衔接：${shot.continuity}`,
+  ].filter(Boolean).join('；');
   shot.referenceVersions = refs.map(r => ({id:r.id, version:r.revision, file:r.output.file}));
   return generateShot(p, shot, kind, {
     model:p.imageModel,
-    prompt:`${shot.time}；电影分镜首帧，严格保持参考图身份、服装、环境布局一致。角色造型和空间细节以当前设定图版本为准。根据镜头时间与天气选取场景参考中的对应状态，只生成一幅电影画面，不复制参考板拼版。场景参考仅提供空间和光照，禁止复制其中的人物。人物数量严格按本镜头要求，只使用本镜头角色身份，禁止重复人物或额外路人。${filmConsistencyPrompt(p,shot)}；${shot.firstFramePrompt||shot.prompt}；本镜头的景别、机位、构图及叙事动作：${framing}。以本镜头独立构图为准，参考图只约束身份与空间。相邻镜头：${JSON.stringify(adjacent)}。沿动作进展呈现本镜头独有的静态起点，已完成的递物、擦汗等动作不得在告别等后续镜头重新起手。相邻镜头表达不同事件时，人物姿态、视线或景别必须反映事件差异。`,
+    prompt:`${shot.time}；单幅电影分镜首帧，禁止多视图拼版。严格保持参考图的人物身份、服装与空间布局一致，按本镜头时间和光线呈现环境，场景参考中不要额外复制路人。${filmConsistencyPrompt(p,shot)}；画面主体与起势：${shot.firstFramePrompt||shot.prompt}；${framingParts}`,
     images:refs.map(r=>referenceImage(p,r.output)),
     aspectRatio,
     ...(nano ? {imageSize:'1K'} : {quality:'auto'}),
@@ -1045,6 +1075,10 @@ async function directorReview(p) {
   const repairable=pending.filter(s=>!s.locked && !s.paused && (s.repairAttempts||0)<2);
   const issues=p.editorialWorkflow ? repairable.filter(s=>s.review?.issues?.some(issue=>issue.confidence==='high' && issue.evidence)) : repairable;
   p.reviewWarning=pending.length+unresolvedSettings.length+filmLocationReviewTargets(p).length+Number(p.continuityReview?.status==='manual');
+  if (p.simpleFilmWorkflow) {
+    if (p.reviewWarning) event(p, 'director', 'quality-handoff', '已完成画面检查，保留审核建议并继续合成成片；可在分镜中单独重做任意镜头。', { type: 'decision' });
+    return;
+  }
   if(!issues.length&&!assetIssues.length){
     if(p.reviewWarning)event(p,'director','quality-handoff','审核意见已保留，使用当前成果继续剪辑。',{type:'decision'});
     return;
@@ -1060,7 +1094,7 @@ async function directorReview(p) {
       if(!Array.isArray(decision.repairs)||!decision.repairs.length)throw Error('未给出可执行修复计划');
       for(const fix of decision.repairs) {
         const shot=issues.find(s=>s.id===fix.id)||assetIssues.find(r=>r.id===fix.id);if(!shot||shot.locked||(shot.repairAttempts||0)>=2||!['frame','video','image'].includes(fix.action)||typeof fix.prompt!=='string'||!fix.prompt.trim()||fix.prompt===shot.prompt)continue;
-        if(fix.action==='video'){applyCommand(p,{id:`repair:${id}:${shot.id}`,type:'regenerate',body:{id:shot.id,videoOnly:true}});shot.prompt=fix.prompt;}else applyCommand(p,{id:`repair:${id}:${shot.id}`,type:'edit',body:{id:shot.id,patch:{prompt:fix.prompt}}});shot.repairAttempts=(shot.repairAttempts||0)+1;repaired=true;
+        if(fix.action==='video'){shot.autoRepairVideoNoExtraCharge=true;applyCommand(p,{id:`repair:${id}:${shot.id}`,type:'regenerate',body:{id:shot.id,videoOnly:true}});shot.prompt=fix.prompt;}else applyCommand(p,{id:`repair:${id}:${shot.id}`,type:'edit',body:{id:shot.id,patch:{prompt:fix.prompt}}});shot.repairAttempts=(shot.repairAttempts||0)+1;repaired=true;
       }
       if(repaired)p.status='queued';
       else event(p,'director',id,'保留当前镜头，继续剪辑。',{type:'decision'});
@@ -1166,34 +1200,42 @@ const graph = new StateGraph(State)
   .addNode('final_render',stage(async p=>{if(p.output){p.status='succeeded';p.stage='done';save(p);return;}if(p.schemaVersion===2 || p.useTimeline)await renderFilmTimeline(p,{root,save,check});else await render(p);}))
   .addEdge(START,'director').addEdge('director','screenwriter').addEdge('screenwriter','character_scene').addEdge('character_scene','reference_assets').addEdge('reference_assets','storyboard').addEdge('storyboard','visual_assets').addEdge('visual_assets','video_shots').addEdge('video_shots','visual_review').addEdge('visual_review','audio').addEdge('audio','final_render').addEdge('final_render',END).compile();
 const runReplacement = stage(async p => {
-  const {id,kind} = p.replacement;
-  if(kind==='export') {
-    await renderFilmTimeline(p,{root,save,check});
-    p.replacementReady=false;
-  } else {
-    const target = [...p.resources,...p.shots].find(item=>item.id===id);
-    if(kind==='image') await referenceAssets(p,id);
-    const index = p.shots.findIndex(shot => shot.id === id);
-    if((kind==='frame' || kind==='tail') && index>=0 && !p.pausedStages?.images) {
-      p.stage='images';
-      await shotImage(p,target,index,kind);
+  try {
+    const {id,kind} = p.replacement;
+    if(kind==='export') {
+      await renderFilmTimeline(p,{root,save,check});
+      p.replacementReady=false;
+    } else {
+      const target = [...p.resources,...p.shots].find(item=>item.id===id);
+      if(kind==='image') await referenceAssets(p,id);
+      const index = p.shots.findIndex(shot => shot.id === id);
+      if((kind==='frame' || kind==='tail') && index>=0 && !p.pausedStages?.images) {
+        p.stage='images';
+        await shotImage(p,target,index,kind);
+      }
+      if(kind==='video') {
+        if(index<0 || !target.frame || p.pausedStages?.videos)
+          throw Object.assign(Error('镜头缺少首帧或视频阶段已暂停。'),{code:'INPUT'});
+        p.stage='videos';
+        await videoShot(p,target,index);
+        await quality(p,id);
+      }
+      if(kind==='audio' || kind==='video') await prepareFilmAudio(p,{root,api,save,check,onlyShot:id});
+      check(p);
+      const result = kind==='image' ? target?.output : target?.[kind];
+      if(!result) throw Object.assign(Error('所选素材尚未生成，请检查该素材的阶段是否暂停。'),{code:'INPUT'});
+      if(p.output && ['video','audio'].includes(kind))p.replacementReady=true;
     }
-    if(kind==='video') {
-      if(index<0 || !target.frame || p.pausedStages?.videos)
-        throw Object.assign(Error('镜头缺少首帧或视频阶段已暂停。'),{code:'INPUT'});
-      p.stage='videos';
-      await videoShot(p,target,index);
-      await quality(p,id);
+    p.replacement=null;
+    p.status=p.output?'succeeded':'queued';
+    if(p.output)p.stage='done';
+  } catch (error) {
+    if (!['PAUSED', 'PROVIDER_PENDING', 'RATE_LIMIT'].includes(error?.code)) {
+      p.replacement = null;
+      save(p);
     }
-    if(kind==='audio' || kind==='video') await prepareFilmAudio(p,{root,api,save,check,onlyShot:id});
-    check(p);
-    const result = kind==='image' ? target?.output : target?.[kind];
-    if(!result) throw Object.assign(Error('所选素材尚未生成，请检查该素材的阶段是否暂停。'),{code:'INPUT'});
-    if(p.output && ['video','audio'].includes(kind))p.replacementReady=true;
+    throw error;
   }
-  p.replacement=null;
-  p.status=p.output?'succeeded':'queued';
-  if(p.output)p.stage='done';
 },true);
 // Each project owns one asynchronous execution. Waiting for a provider in one
 // project must not block another project, or start a second writer for itself.
@@ -1221,7 +1263,9 @@ function resumeReviewBlockedProject(p) {
   p.error=null;
 }
 const dispatch = createFilmDispatcher(async p => {
-  drainFilmCommands(root,p);resumeReviewBlockedProject(p);save(p);
+  drainFilmCommands(root,p);resumeReviewBlockedProject(p);
+  if (!p.schedulingPaused && p.status === 'queued') fs.rmSync(path.join(root, p.id, 'cancel'), { force: true });
+  save(p);
   if(p.schedulingPaused){await recoverDetached(p);p.status='paused';save(p);return;}
   if(!['queued','running'].includes(p.status)){await recoverDetached(p);return;}
   if(p.replacement)await runReplacement({id:p.id});

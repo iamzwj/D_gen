@@ -70,5 +70,59 @@
 .film-studio .film-video-tools > button { min-height: 30px; padding: 5px 10px; font-size: 12px; }
 .film-video-time { margin-bottom: 16px; }
 
-.film-timeline-preview { max-width: 360px; margin: 0 auto 12px; }
-.film-timeline-preview video { display: block; max-height: 180px; width: 100%; object-fit: contain; background: #111; }
+.film-timeline-preview { position: relative; max-width: 520px; margin: 0 auto 14px; }
+.film-timeline-preview video { display: block; max-height: 260px; width: 100%; object-fit: contain; background: #111; }
+.film-timeline-subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+.film-video-tools output.is-over-limit {
+  color: #f87171;
+  font-weight: 600;
+}
+.film-track-zoom {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--dp-secondary);
+}
+.film-track-zoom button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dp-ink);
+  cursor: pointer;
+}
+.film-track-zoom button:disabled { opacity: 0.4; cursor: not-allowed; }
+.film-track-add-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.film-track-add-bar select {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dp-ink);
+  font-size: 12px;
+}

@@ -549,3 +549,6 @@
 .film-restoring h2{font-size:14px;font-weight:400;margin:0}
 :root[data-theme="dark"] .film-stage-track .working .film-stage-dot,:root[data-theme="dark"] .film-stage-track .current .film-stage-dot { background:var(--theme-blue); border-color:var(--theme-blue); color:#fff; }
 .film-stage-track .complete .film-stage-dot { background:var(--dp-selected); }
+.film-create-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.film-story-count { font-size: 12px; color: var(--dp-secondary); font-variant-numeric: tabular-nums; }
+.film-preset-hint { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: var(--dp-secondary); }

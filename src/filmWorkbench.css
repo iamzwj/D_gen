@@ -527,3 +527,233 @@
 .film-studio .fw-toast-close:hover {
   color: var(--dp-ink, #fff);
 }
+
+/* === Story Film Layout, Responsive Grid & Wide Edit Drawer Overhaul === */
+.film-workbench .fw-columns.no-activity {
+  grid-template-columns: 112px minmax(0, 1fr) !important;
+}
+.film-workbench .fw-columns.no-activity .fw-conversation {
+  display: none;
+}
+@media (max-width: 950px) {
+  .film-workbench .fw-columns.no-activity {
+    grid-template-columns: 1fr !important;
+  }
+  .film-workbench .fw-columns.show-conversation .fw-conversation {
+    display: flex;
+  }
+}
+
+.fw-activity-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fw-activity-toggle.active {
+  border-color: var(--theme-blue, #3b82f6) !important;
+  color: var(--dp-highlight, #60a5fa) !important;
+}
+.fw-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--theme-blue, #3b82f6);
+  display: inline-block;
+  box-shadow: 0 0 8px var(--theme-blue, #3b82f6);
+}
+.fw-panel-close {
+  padding: 4px 8px !important;
+  min-height: 26px !important;
+  font-size: 12px !important;
+}
+.fw-notice-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Replace JS absolute-position 290px columns with fluid responsive CSS Grid */
+.film-workbench .fw-asset-grid,
+.film-workbench .fw-storyboard-grid {
+  position: static !important;
+  height: auto !important;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)) !important;
+  gap: 16px !important;
+  align-items: start;
+}
+.film-workbench .fw-asset-grid > article,
+.film-workbench .fw-storyboard-grid > article {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+/* Wide slide-over edit drawer */
+.fw-drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  background: rgba(8, 10, 14, 0.62);
+  backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: flex-end;
+}
+.fw-edit-drawer {
+  width: min(520px, 94vw);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--dp-panel-solid, #14161c);
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: -18px 0 48px rgba(0, 0, 0, 0.48);
+  color: var(--dp-ink, #f4f5f8);
+}
+.fw-edit-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex: 0 0 auto;
+}
+.fw-edit-drawer-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.fw-edit-drawer-header small {
+  color: var(--dp-secondary, #a1a1aa);
+  font-size: 12px;
+}
+.fw-edit-drawer-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fw-edit-drawer-nav button,
+.fw-drawer-close {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dp-ink, #f4f5f8);
+  font-size: 12px;
+  cursor: pointer;
+}
+.fw-edit-drawer-nav button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.fw-drawer-close {
+  width: 32px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+}
+.fw-edit-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 20px 32px;
+}
+.fw-edit-drawer .fw-editor-form {
+  display: grid;
+  gap: 14px;
+}
+.fw-edit-drawer .fw-editor-form textarea,
+.fw-edit-drawer .fw-editor-form input[type="text"],
+.fw-edit-drawer .fw-editor-form input[type="number"],
+.fw-edit-drawer .fw-editor-form input:not([type]) {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dp-ink, #f4f5f8);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.fw-subtitle-quickbox {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid rgba(59, 130, 246, 0.24);
+  border-radius: 10px;
+  background: rgba(59, 130, 246, 0.07);
+}
+.fw-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fw-editing-workspace {
+  display: grid;
+  gap: 18px;
+}
+.fw-inline-settings {
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  gap: 12px;
+}
+.fw-settings-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fw-settings-head h3 { margin: 0; font-size: 15px; }
+.fw-settings-head small { color: var(--dp-secondary, #a1a1aa); font-size: 12px; }
+.fw-settings-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.fw-script-dialogues {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.fw-script-dialogue-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.fw-timeline-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.fw-timeline-heading > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.fw-shot-retries {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+}
+.fw-shot-retry-item {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(184, 63, 77, 0.14);
+  border: 1px solid rgba(222, 86, 101, 0.25);
+  display: grid;
+  gap: 6px;
+}
+.fw-shot-retry-item p {
+  margin: 0;
+  font-size: 12px;
+  color: #f4a4b0;
+}

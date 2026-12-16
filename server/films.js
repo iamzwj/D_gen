@@ -145,7 +145,8 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
       return res.status(400).json({ error: "不支持的叙事风格" });
     }
     const resolution = filmVideoResolution(b.videoModel, b.videoResolution);
-    const minEstimate = 4 * imageCreditCost(b.imageModel, 1) + 15 * videoCreditsPerSecond(b.videoModel, resolution);
+    const estimateSeconds = Math.max(15, Number(b.duration) || 15);
+    const minEstimate = 4 * imageCreditCost(b.imageModel, 1) + estimateSeconds * videoCreditsPerSecond(b.videoModel, resolution);
     if ((req.user.credits ?? 0) < minEstimate)
       return res.status(402).json({ error: `积分不足，当前剩余 ${req.user.credits ?? 0} 分，至少需要约 ${minEstimate} 分` });
     const context=await prepareContext(req.user,b);
@@ -183,7 +184,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     res.status(202).json({ project: p });
   });
   const brandIPs = IP_ASSETS.filter((asset) => asset.file)
-    .map(({ id, name, file }) => ({ id, name, file, source: "brand" }));
+    .map(({ id, name, file, brand }) => ({ id, name, file, brand, source: "brand" }));
   const brandPath = (asset) => fileURLToPath(new URL("../public" + asset.file, import.meta.url));
   const library = (req) => path.join(root, "characters", createHash("sha256").update(String(req.user.id)).digest("hex"));
   const readCharacter = (req, id) => {
@@ -283,7 +284,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     }
     if(type==='edit' && body.patch?.resourceIds && (!Array.isArray(body.patch.resourceIds)||body.patch.resourceIds.some(id=>!p.resources.some(r=>r.id===id))))throw Error('参考素材无效');
     const preview=clone(p);for(const c of pendingCommands(root,p))applyCommand(preview,c);
-    if(type==='upload' && !preview.uploads?.some(u=>u.file===body.file && u.kind===(preview.shots.some(s=>s.id===body.id)?'video':'image')))throw Error('上传成果不存在或类型无效');
+    if(type==='upload' && !preview.uploads?.some(u=>u.file===body.file && (preview.shots.some(s=>s.id===body.id) ? ['video','image'].includes(u.kind) : u.kind==='image')))throw Error('上传成果不存在或类型无效');
     if(type==='script' && (!Array.isArray(body.script.scenes)||!body.script.scenes.length||body.script.scenes.some(s=>!s.id||!s.time||!s.action)))throw Error('剧本场次无效');
     applyCommand(preview,{id:randomUUID(),type,body});
   };
@@ -295,7 +296,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
       const project = read(req.body.projectId);
       const asset = project?.resources?.find((item) => item.id === req.body.assetId);
       const file = (asset?.output || asset?.image)?.file;
-      if (project?.userId !== req.user.id || asset?.type !== "face" ||
+      if (project?.userId !== req.user.id || !["face", "wardrobe"].includes(asset?.type) ||
           !/^asset-[a-zA-Z0-9_-]+\.png$/.test(file || ""))
         return res.status(404).json({ error: "角色图片不可用" });
       const dir = library(req);
@@ -365,13 +366,15 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     validateCommand(p, "character-reference", body);
     fs.writeFileSync(path.join(root, p.id, file), bytes);
     const cmd = queueFilmCommand(root, p.id, "character-reference", body);
-    res.status(202).json({ commandId: cmd.id });
+    const pending = pendingCommands(root, p).map((item) => ({ id: item.id, type: item.type, target: item.body?.id }));
+    res.status(202).json({ commandId: cmd.id, project: { ...p, pendingChanges: pending } });
   }));
   app.post('/api/films/:id/commands',requireAuth,commandRoute((req,res)=>{
     const p=owned(req,res);if(!p)return;
     const {type,body={}}=req.body;if(type==="character-reference")throw Error("请使用角色图片入口");if(JSON.stringify(body).length>120000)throw Error('操作内容超过上限');validateCommand(p,type,body);
     const cmd=queueFilmCommand(root,p.id,type,body);
-    res.status(202).json({project:{...p,pendingChanges:[{id:cmd.id,type,target:body.id}]},commandId:cmd.id});
+    const pending=pendingCommands(root,p).map((item)=>({id:item.id,type:item.type,target:item.body?.id}));
+    res.status(202).json({project:{...p,pendingChanges:pending},commandId:cmd.id});
   }));
   app.post('/api/films/:id/upload',requireAuth,commandRoute(async(req,res)=>{
     const p=owned(req,res);if(!p)return;
@@ -497,6 +500,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     const p = owned(req, res);
     if (!p) return;
     fs.writeFileSync(path.join(root, p.id, "cancel"), "1");
+    if (p.schemaVersion === 2) queueFilmCommand(root, p.id, "pause", {});
     res.json({ ok: true });
   });
   // The native player can seek without first downloading a complete video Blob.

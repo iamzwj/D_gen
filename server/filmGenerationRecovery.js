@@ -1,4 +1,5 @@
 export const FILM_IMAGE_STALE_TIMEOUT_MS = 30 * 60 * 1000;
+export const FILM_VIDEO_STALE_TIMEOUT_MS = 30 * 60 * 1000;
 
 // Only an explicit rejection permits resubmitting without a provider task ID.
 export function isFilmRateLimit(error) {
@@ -7,16 +8,23 @@ export function isFilmRateLimit(error) {
 }
 
 export function clearRejectedFilmSubmission(task, slot, kind) {
-  if (!task || task.providerId || !isFilmRateLimit({ message: task.error })) return;
+  if (!task || task.providerId) return;
+  if (!task.explicitRejection && !isFilmRateLimit({ message: task.error })) return;
   task.submitting = false;
   slot[kind + 'Submitting'] = false;
 }
 
-export function isStaleFilmImageTimeout(task, slot, kind, now = Date.now()) {
-  if (!task || kind === 'video' || !task.providerId) return false;
+export function isStaleFilmTimeout(task, slot, kind, now = Date.now()) {
+  if (!task || !task.providerId) return false;
   const errorText = String(task.error || slot?.[kind + 'Error'] || '');
   if (/超过\s*30\s*分钟仍未完成/.test(errorText)) return true;
   const submittedAt = task.submittedAt || task.startedAt;
+  const limit = kind === 'video' ? FILM_VIDEO_STALE_TIMEOUT_MS : FILM_IMAGE_STALE_TIMEOUT_MS;
   return Boolean(submittedAt) && !['succeeded', 'failed'].includes(task.providerStatus) &&
-    now - submittedAt > FILM_IMAGE_STALE_TIMEOUT_MS;
+    now - submittedAt > limit;
+}
+
+export function isStaleFilmImageTimeout(task, slot, kind, now = Date.now()) {
+  if (kind === 'video') return false;
+  return isStaleFilmTimeout(task, slot, kind, now);
 }

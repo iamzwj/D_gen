@@ -8,7 +8,17 @@ import { beginTask, finishTask, event, taskId, applyCommand } from './filmState.
 const narrationDirection = '全片旁白与角色对白使用中国大陆标准普通话（zh-CN）。先锁定旁白声线：原稿明确指定独立旁白时用 independent 并指定性别与年龄感；否则用 protagonist，绑定主角角色ID，沿用主角性别与年龄感。中文姓名不能单独作为性别依据；选角确定后，填写角色性别与年龄感，承担旁白的声线不得写未知。保持原稿叙述人称，旁白只作画外音。';
 const castingDirection = '所有出镜人物均设定为中国人，包括临时角色和群像；在角色和画面提示词中明确写出中国人，并保持参考身份一致。';
 const shotSpeechDirection = '按镜头划分发声：每镜只能是角色对白镜头、画外旁白镜头或无语音镜头。角色对白只填台词原句至 dialogue，并以 speakerId 指定一个出镜角色，narration 留空；画外旁白只填 narration，dialogue 和 speakerId 留空，画面人物不做说话口型；两者都需要时拆成不同镜头，避免重复讲同一事实。医生报告的诊断归医生对白，旁白不得复述。群聊文字是道具，不能当作角色口播。videoPrompt 只写画面动作、运镜和非人声环境声，不写任何朗读文本。';
-const json = text => JSON.parse(String(text).trim().replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,''));
+const json = (text) => {
+  const cleaned = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try {
+    return JSON.parse(cleaned);
+  } catch (error) {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start >= 0 && end > start) return JSON.parse(cleaned.slice(start, end + 1));
+    throw error;
+  }
+};
 const validId = id => typeof id==='string' && /^[a-zA-Z0-9_-]{1,60}$/.test(id);
 export const timePrefix = value => /^(时间[:：\s]*)?(白天|夜晚|清晨|早晨|上午|中午|下午|傍晚|黄昏|深夜|凌晨|日间|夜间|\d{1,2}[:：时点])/.test(String(value).trim());
 export function normalizeFilmTime(value) {
@@ -143,7 +153,7 @@ export function createFilmAgents({api,save,check}) {
     }
     const t=beginTask(p,id,stage,agent,{name:key,...input},key==='director-plan'?[]:[taskId('script','writer',version)]);save(p);
     const structured=new RunnableLambda({func:async()=>{
-      let failure = new Error('所有语言模型均在故障冷却中，请稍后重试');
+      let failure = null;
       for(const model of availableLanguageModels().slice(0,options.maxModels || undefined)) {
         check(p);
         try {
@@ -151,7 +161,7 @@ export function createFilmAgents({api,save,check}) {
           const result=json(response.choices?.[0]?.message?.content);t.lastStructuredOutput=result;validate(result);t.model=model;return result;
         } catch(e) {failure=e;event(p,'director',id,`${model} 未完成该任务：${e.message}`,{type:'recovery'});save(p);}
       }
-      throw failure;
+      throw failure || new Error('所有语言模型均在故障冷却中，请稍后重试');
     }});
     try {const result=await structured.invoke({});save(p);finishTask(p,t,result);if((p.scriptRevision||1)===version)commit(result);else t.status='superseded';save(p);}
     catch(error){finishTask(p,t,null,error);save(p);throw error;}

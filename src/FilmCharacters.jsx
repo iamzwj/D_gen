@@ -43,7 +43,7 @@ export function CharacterLibrary({ request, onClose, onSelect, roleName }) {
   const [editing, setEditing] = useState(null);
   const [name, setName] = useState("");
   useEffect(() => {
-    dialog.current.showModal();
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
   useEffect(() => {
     let active = true;
@@ -105,7 +105,7 @@ export function CharacterLibrary({ request, onClose, onSelect, roleName }) {
   </dialog>;
 }
 
-export function CharacterDecision({ project, request, send, busy }) {
+export function CharacterDecision({ project, request, send, busy, onProject }) {
   const [selected, setSelected] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -115,6 +115,7 @@ export function CharacterDecision({ project, request, send, busy }) {
   const disabled = busy || uploading || Boolean(pending);
   async function reference(id, body) {
     const result = await request("/" + project.id + "/character-reference", { id, ...body });
+    if (result?.project) onProject?.(result.project);
     setWaiting(result.commandId);
   }
   async function choose(body) {

@@ -10,7 +10,7 @@ import { BUILTIN_SKILLS } from './builtinSkills.js'
 import { cleanChromaPixels } from './chromaMatte.js'
 import { collectMaiziStream } from './maiziStream.js'
 import { isImageToPptSkill, reconstructPpt } from './pptReconstruction.js'
-import { LANGUAGE_MODELS, languageImageParts, requestLanguageModel } from './languageModels.js'
+import { LANGUAGE_MODELS, availableLanguageModels, languageImageParts, requestLanguageModel } from './languageModels.js'
 import { validateFilmDurationAnalysis } from './filmDurationAnalysis.js'
 import { parseCustomImageSize, validateCustomImageSize } from '../shared/customImageSize.js'
 import { installFilms } from './films.js'
@@ -2232,10 +2232,10 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
 installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })
 installFilms(app, { dataDir: waterfallDataDir, requireAuth, chargeAvailableCredits, getUserCredits, analyzeStory: async (story) => {
   let lastError;
-  for (const model of LANGUAGE_MODELS) {
+  for (const model of availableLanguageModels()) {
     try {
       const result = await requestUpstream('/v1/chat/completions', { model, response_format: { type: 'json_object' }, messages: [
-        { role: 'system', content: '你是影视分镜和剪辑导演。先把故事中不可省略的关键事件、每句出声对白及必要人物反应拆为按时间排列的 beats，每个beat有唯一id、description、dialogue（没有对白填空字符串，原话逐字保留）。不可把多个不同地点或因果事件合并成一个beat，重复搬运可用蒙太奇但保留路径、寒冷与出汗细节、结尾情绪。分别为紧凑、正常、缓慢三版编排完整短片，每版必须逐项覆盖所有beat，给每个beat分配现实可表演的整数秒数。考虑人物进入画面、反应、对白语速、动作起落、走位、转场及余韵，动作和对白仅在能实际同时发生时并行。紧凑不是快进，三版同一句对白必须使用相同自然语速。包含对白的每一事件，紧凑版分场秒数不得少于正常版。每秒最多说三个汉字，还要给必要停顿留时间。通过减少无对白的空镜和重复动作调整节奏，不得加快说话。必须叙事完整、因果清晰、空间位置和动作衔接合理，不得压缩为预告片或省略关键情节，不得为缩短时长牺牲正常对白、必要反应或转场。复杂动作、两句交互对白及重要反应需要充足时间。每版给具体分场依据，不能按固定比例换算。只返回JSON：{beats:[{id,description,dialogue}],options:[{pace:"compact",segments:[{beatId,seconds}],reason},{pace:"normal",segments:[{beatId,seconds}],reason},{pace:"slow",segments:[{beatId,seconds}],reason}]}。每版按事件顺序列全所有beat，三个版本时长递增，范围15至600秒。' },
+        { role: 'system', content: '你是影视分镜和剪辑导演。先把故事中不可省略的关键事件、每句出声对白及必要人物反应拆为按时间排列的 beats，每个beat有唯一id、description、dialogue（没有对白填空字符串，原话逐字保留）。分别为紧凑、正常、缓慢三版编排完整短片，每版必须逐项覆盖所有beat，给每个beat分配现实可表演的整数秒数。每秒最多说三个汉字，紧凑版含对白事件秒数不得少于正常版。只返回JSON：{beats:[{id,description,dialogue}],options:[{pace:"compact",segments:[{beatId,seconds}],reason},{pace:"normal",segments:[{beatId,seconds}],reason},{pace:"slow",segments:[{beatId,seconds}],reason}]}。三个版本总时长严格递增，且均控制在 15 至 60 秒之间。' },
         { role: 'user', content: story },
       ] }, undefined, 90000);
       const content = result.choices?.[0]?.message?.content;

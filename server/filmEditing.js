@@ -1,5 +1,6 @@
 import { requestLanguageModel } from './languageModels.js';
 import { filmOutputDimensions } from '../shared/filmVideoModels.js';
+import { filmPool } from './filmPool.js';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';import path from 'node:path';import {execFile} from 'node:child_process';import {promisify} from 'node:util';
 import {beginTask,finishTask,event,taskId} from './filmState.js';
@@ -17,25 +18,28 @@ export function repeatedFilmSpeech(shots) {
     return false;
   }));
 }
+const escapeSubtitlesPath = (filePath) => String(filePath).replace(/\\/g, '/').replace(/([:'[\],;])/g, '\\$1');
 export async function prepareFilmAudio(p,{root,api,save,check,onlyShot}) {
   p.stage='audio';save(p);const dir=path.join(root,p.id);
-  for(const shot of p.shots.filter(s=>(!onlyShot || s.id===onlyShot) && s.video && !s.stale && !s.paused)) {
-    check(p);if(shot.audio?.source===shot.video.file)continue;
+  const targets = p.shots.filter(s=>(!onlyShot || s.id===onlyShot) && s.video && !s.stale && !s.paused && s.audio?.source!==s.video.file);
+  await filmPool(targets, 3, async (shot) => {
+    check(p);if(shot.audio?.source===shot.video.file)return;
     const version=shot.revision,id=taskId(shot.id,'audio',version),t=beginTask(p,id,'audio','audio',{name:`镜头 ${shot.id} 声音与字幕`,version},[taskId(shot.id,'video',version)]);save(p);
     try {
       const meta=await probe(path.join(dir,shot.video.file));const hasAudio=meta.streams.some(s=>s.codec_type==='audio');
       const audio={source:shot.video.file,hasAudio,duration:Number(meta.format.duration),alignment:'none'};
+      const hasScriptedSpeech = Boolean(String(shot.dialogue || '').trim() || String(shot.narration || '').trim());
       if(hasAudio) {
         audio.file=`audio-${shot.id}-v${version}.m4a`;
         await exec('ffmpeg',['-v','error','-y','-i',path.join(dir,shot.video.file),'-vn','-c:a','aac',path.join(dir,audio.file)],{timeout:120000});
-        if(shot.dialogue || p.simpleFilmWorkflow) {
+        if(hasScriptedSpeech) {
           try {
             const wav = await exec('ffmpeg', ['-v', 'error', '-i', path.join(dir, audio.file), '-ac', '1', '-ar', '16000', '-f', 'wav', 'pipe:1'], { timeout: 120000, encoding: 'buffer', maxBuffer: 20e6 });
             const bytes = wav.stdout; if (bytes.length > 20e6) throw Error('音轨超过对齐预算');
             const r = await requestLanguageModel(api, { messages: [{ role: 'user', content: [
               { type: 'text', text: '按实际音频转录中文语音，返回JSON {segments:[{start:秒,end:秒,text:实际听到的话}]}。没有听到的对白不得补写。时间必须在音频范围内。' },
               { type: 'input_audio', input_audio: { data: bytes.toString('base64'), format: 'wav' } },
-            ] }], response_format: { type: 'json_object' }, temperature: 0.1 });
+            ] }], response_format: { type: 'json_object' }, temperature: 0.1 }, { timeout: 60_000 });
             const raw = r.choices?.[0]?.message?.content || '';
             const d = JSON.parse(raw.replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, ''));
             if(!Array.isArray(d.segments)||(!p.simpleFilmWorkflow && !d.segments.length)||d.segments.some(s=>!Number.isFinite(s.start)||!Number.isFinite(s.end)||s.start<0||s.end<=s.start||s.end>audio.duration+.2||typeof s.text!=='string'))throw Error('实际语音对齐未得到有效结果');
@@ -45,7 +49,7 @@ export async function prepareFilmAudio(p,{root,api,save,check,onlyShot}) {
       } else if(shot.dialogue && !p.settings.allowSilent && !p.timeline.tracks.some(t=>t.kind==='voice')) throw Object.assign(Error(`镜头 ${shot.id} 没有生成语音，请上传配音、重做视频，或在设置中明确允许静音`),{code:'INPUT'});
       save(p);if(shot.revision===version)shot.audio=audio;finishTask(p,t,audio);save(p);
     }catch(e){finishTask(p,t,null,e);save(p);throw e;}
-  }
+  });
   p.audioReady=p.shots.every(s=>s.audio&&s.video?.file===s.audio.source);save(p);
 }
 export function automaticFilmClip(project, shot) {
@@ -69,8 +73,11 @@ export async function renderFilmTimeline(p,{root,save,check}) {
   check(p);p.stage='editing';const id=taskId('timeline-'+createHash('sha256').update(JSON.stringify({shots:p.shots.map(s=>[s.id,s.revision,s.video?.file]),timeline:p.timeline,settings:p.settings})).digest('hex').slice(0,12),'editor',p.timeline.revision||1),t=beginTask(p,id,'editing','editor',{name:'自动剪辑与成片导出',timeline:p.timeline},p.shots.map(s=>taskId(s.id,'audio',s.revision)));save(p);
   const dir=path.join(root,p.id),renderId=Date.now(),work=path.join(dir,`render-${renderId}`);fs.mkdirSync(work,{recursive:true});
   const [w, h] = filmOutputDimensions(p);
-  const clips=p.timeline.clips.length?p.timeline.clips:p.shots.map(shot=>automaticFilmClip(p,shot));
-  p.timeline.clips=clips;
+  const manualTimeline = Boolean(p.timeline.revision);
+  const clips = manualTimeline && p.timeline.clips.length
+    ? p.timeline.clips.map(clip => ({ ...clip }))
+    : p.shots.map(shot => automaticFilmClip(p, shot));
+  p.timeline.clips = clips;
   const signature=()=>JSON.stringify({shots:p.shots.map(s=>[s.id,s.revision,s.video?.file]),clips:p.timeline.clips,tracks:p.timeline.tracks,revision:p.timeline.revision,settings:p.settings});
   const inputSignature=signature();
   const captions=[];let cursor=0;
@@ -79,13 +86,22 @@ export async function renderFilmTimeline(p,{root,save,check}) {
     for(let i=0;i<clips.length;i++) {
       check(p);const clip=clips[i],shot=p.shots.find(s=>s.id===clip.shotId);if(!shot?.video)throw Error('时间线引用了不存在的片段');
       const source=path.join(dir,shot.video.file),meta=await probe(source),duration=Number(meta.format.duration);
-      if(clip.trimIn+clip.duration>duration+.3)throw Object.assign(Error(`镜头 ${shot.id} 实际仅${duration.toFixed(1)}秒，不能静默补帧成${clip.duration}秒，请调整时间线或重做`),{code:'INPUT'});
+      if(clip.trimIn+clip.duration>duration+.3) {
+        if(!manualTimeline) {
+          clip.trimIn = Math.min(clip.trimIn, Math.max(0, duration - 0.5));
+          clip.duration = Math.max(0.2, Number((duration - clip.trimIn).toFixed(2)));
+        } else {
+          throw Object.assign(Error(`镜头 ${shot.id} 实际仅${duration.toFixed(1)}秒，不能静默补帧成${clip.duration}秒，请调整时间线或重做`),{code:'INPUT'});
+        }
+      }
       const hasAudio=meta.streams.some(s=>s.codec_type==='audio');
       const fade=p.settings.transition==='fade'?`,fade=t=in:st=0:d=0.2,fade=t=out:st=${Math.max(0,clip.duration-.2)}:d=0.2`:'';
       const muted = (duplicates[i] || []).map(segment => ({start:Math.max(0,segment.start-clip.trimIn),end:Math.min(clip.duration,segment.end-clip.trimIn)})).filter(segment=>segment.end>segment.start);
       const muteFilters = muted.map(segment=>`volume=0:enable='between(t,${segment.start},${segment.end})'`).join(',');
       await exec('ffmpeg',['-v','error','-y','-ss',String(clip.trimIn),'-i',source,...(hasAudio?[]:['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']),'-map','0:v:0','-map',hasAudio?'0:a:0':'1:a:0','-vf',`scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24${fade}`,'-af',`volume=${p.settings.sourceVolume??1}${muteFilters ? ','+muteFilters : ''},apad`,'-t',String(clip.duration),'-c:v','libx264','-preset','fast','-crf','21','-c:a','aac','-ar','48000','-ac','2',path.join(work,`clip-${i}.mp4`)],{timeout:300000});
-      const segments=shot.audio?.segments || (!p.simpleFilmWorkflow && shot.dialogue?[{start:0,end:shot.duration,text:shot.subtitleText||shot.dialogue}]:[]);
+      const segments = shot.subtitleText
+        ? [{ start: 0, end: clip.duration, text: shot.subtitleText }]
+        : (shot.audio?.segments || (!p.simpleFilmWorkflow && shot.dialogue ? [{ start: 0, end: shot.duration, text: shot.dialogue }] : []));
       for(const s of segments) {if((duplicates[i] || []).includes(s))continue;const start=Math.max(0,s.start-clip.trimIn),end=Math.min(clip.duration,s.end-clip.trimIn);if(end>start)captions.push({start:cursor+start,end:cursor+end,text:s.text,source:shot.audio?.alignment||'shot-estimate'});}
       cursor+=clip.duration;
     }
@@ -106,7 +122,7 @@ export async function renderFilmTimeline(p,{root,save,check}) {
     const output=`film-${renderId}.mp4`;
     if(srt && p.settings.subtitles!==false) {
       const filters=(await exec('ffmpeg',['-filters'])).stdout;
-      if(filters.includes(' subtitles ')) {p.subtitleMode='burned';await exec('ffmpeg',['-v','error','-y','-i',input,'-vf',`subtitles=${path.join(dir,subtitleFile)}`,'-c:v','libx264','-preset','fast','-c:a','copy','-movflags','+faststart',path.join(dir,output)],{timeout:300000});}
+      if(filters.includes(' subtitles ')) {p.subtitleMode='burned';await exec('ffmpeg',['-v','error','-y','-i',input,'-vf',`subtitles='${escapeSubtitlesPath(path.join(dir,subtitleFile))}'`,'-c:v','libx264','-preset','fast','-crf','21','-c:a','copy','-movflags','+faststart',path.join(dir,output)],{timeout:300000});}
       else {p.subtitleMode='embedded';await exec('ffmpeg',['-v','error','-y','-i',input,'-i',path.join(dir,subtitleFile),'-map','0','-map','1','-c','copy','-c:s','mov_text','-movflags','+faststart',path.join(dir,output)],{timeout:300000});}
     }else fs.copyFileSync(input,path.join(dir,output));
     const result=await probe(path.join(dir,output));if(!result.streams.some(s=>s.codec_type==='video')||Math.abs(Number(result.format.duration)-cursor)>.5)throw Error('成片解码或总时长校验失败');
@@ -116,4 +132,5 @@ export async function renderFilmTimeline(p,{root,save,check}) {
     p.exportFiles={timeline:`timeline-${renderId}.json`,subtitles:subtitleFile};fs.writeFileSync(path.join(dir,p.exportFiles.timeline),JSON.stringify(p.timeline,null,2));
     finishTask(p,t,{file:output,duration:cursor});event(p,'director',t.id,'自动剪辑完成，MP4、原始镜头、音轨、字幕和时间线均已保存',{type:'delivery'});save(p);
   }catch(e){finishTask(p,t,null,e);save(p);throw e;}
+  finally { fs.rmSync(work, { recursive: true, force: true }); }
 }

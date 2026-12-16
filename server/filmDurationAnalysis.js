@@ -16,7 +16,7 @@ export function validateFilmDurationAnalysis(parsed) {
       if (matches.length !== 1 || !Number.isInteger(seconds) || seconds < Math.max(3, Math.ceil(speechCharacters / 3))) throw Error('分场时长无法容纳动作或对白')
       duration += seconds
     }
-    if (duration < 15 || duration > 600) throw Error('总时长超出支持范围')
+    if (duration < 15 || duration > 60) throw Error('总时长超出支持范围（15–60 秒）')
     return { pace, duration, reason: option.reason.trim().slice(0, 300), segments: option.segments }
   })
   for (const beat of beats.filter((item) => item.dialogue.trim())) {

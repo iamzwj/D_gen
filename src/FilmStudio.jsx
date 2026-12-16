@@ -1,5 +1,5 @@
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
-import { FILM_VIDEO_MODELS, filmVideoResolution, filmVideoResolutions } from '../shared/filmVideoModels.js';
+import { filmVideoResolution, filmVideoResolutions } from '../shared/filmVideoModels.js';
 import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js';
 import { imageCreditCost, videoCreditsPerSecond } from '../shared/modelCredits.js';
 import { userError, localizeErrors } from './userErrors.js'
@@ -50,7 +50,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     if (!cacheKey) return null;
     try {
       const cached = JSON.parse(readWorkspaceStorage(cacheKey));
-      return cached?.id === projectId && cached?.userId === user.id ? cached : null;
+      return cached?.id === projectId && cached?.userId === user.id && Array.isArray(cached?.shots) ? cached : null;
     } catch {
       return null;
     }
@@ -59,10 +59,10 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     [form, setForm] = useState(() => {
       const defaults = {
         story: "",
-        duration: 30,
         ratio: "16:9",
         imageModel: NANO_BANANA_3_MODEL,
         videoModel: "minimax-h3",
+        videoResolution: "768p",
         style: "",
         narrativeStyleId: "",
       };
@@ -80,6 +80,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     }),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
+    [downloading, setDownloading] = useState(false),
     [lastSynced, setLastSynced] = useState(0);
   const p = project?.id === id ? project : null;
   const selectedImageModel = ["gpt-image-2.5", NANO_BANANA_3_MODEL].includes(form.imageModel) ? form.imageModel : NANO_BANANA_3_MODEL;
@@ -99,7 +100,17 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
   useEffect(() => {
     if (!user?.id || !project?.id || project.userId !== user.id) return;
     try {
-      writeWorkspaceStorage(`dgen-film-project-${user.id}-${project.id}`, JSON.stringify(project));
+      const compact = {
+        ...project,
+        tasks: (project.tasks || []).slice(-20).map(({ input: _in, output: _out, lastStructuredOutput: _raw, ...rest }) => rest),
+        events: (project.events || []).slice(-60),
+        retiredResources: undefined,
+        scriptHistory: undefined,
+        timelineHistory: undefined,
+        resources: (project.resources || []).map(({ history: _h, ...r }) => r),
+        shots: (project.shots || []).map(({ history: _h, ...s }) => s),
+      };
+      writeWorkspaceStorage(`dgen-film-project-${user.id}-${project.id}`, JSON.stringify(compact));
     } catch {
       // A full browser store must not stop the server-backed project from working.
     }
@@ -119,6 +130,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
       request("/" + encodeURIComponent(id), undefined, { signal: controller.signal }).then(({ project }) => {
         if (live) {
           setProject(project);
+          setError("");
           setLastSynced(Date.now());
           setLoaded(true);
         }
@@ -177,6 +189,8 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
     await action("", { ...filmSettings, videoModel: selectedVideoModel, videoResolution, requestId: crypto.randomUUID() });
   }
   async function download() {
+    if (downloading || !p?.output) return;
+    setDownloading(true);
     try {
       const r = await fetch(base() + `/api/films/${p.id}/files/${p.output}`, {
         headers: { Authorization: `Bearer ${getAuthToken()}` },
@@ -187,9 +201,11 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
       a.href = url;
       a.download = filmTaskName(p) + ".mp4";
       a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e) {
       setError(userError(e.message));
+    } finally {
+      setDownloading(false);
     }
   }
   if (!user)
@@ -231,7 +247,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
                   <h1>故事成片</h1>
                   <label htmlFor="film-story">故事梗概</label>
                 </div>
-
+                <span className="film-story-count">{form.story.length} / 12000 字</span>
               </header>
               <textarea
                 id="film-story"
@@ -261,16 +277,21 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
               <section className="film-narrative-field" aria-labelledby="film-narrative-label">
                 <label id="film-narrative-label">叙事风格</label>
                 <div className="film-style-presets" role="group" aria-label="叙事风格预设">
-                  <button type="button" aria-pressed={!form.narrativeStyleId} onClick={() => field("narrativeStyleId", "")}><img src="/film-presets/regular-narrative-v2.webp" alt="" /><span>常规</span></button>
+                  <button type="button" className={!form.narrativeStyleId ? "active" : undefined} aria-pressed={!form.narrativeStyleId} onClick={() => field("narrativeStyleId", "")}><img src="/film-presets/regular-narrative-v2.webp" alt="" /><span>常规</span></button>
                   {filmNarrativePresets.map((preset) => (
                     <button key={preset.id} type="button"
+                      className={form.narrativeStyleId === preset.id ? "active" : undefined}
                       aria-pressed={form.narrativeStyleId === preset.id}
+                      title={preset.summary}
                       onClick={() => field("narrativeStyleId", form.narrativeStyleId === preset.id ? "" : preset.id)}>
                       <img src={`/film-presets/${preset.id}.webp`} alt="" />
                       <span>{preset.label}</span>
                     </button>
                   ))}
                 </div>
+                <p className="film-preset-hint">
+                  {filmNarrativePresets.find((preset) => preset.id === form.narrativeStyleId)?.summary || "按故事自然时间顺序展开，适合大多数常规短片。"}
+                </p>
               </section>
               <div className="film-create-settings">
                 <div className="film-setting">
@@ -300,24 +321,10 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
                   />
                 </div>
                 <div className="film-setting">
-                  <span className="film-setting-label" aria-hidden="true">视频模型</span>
+                  <span className="film-setting-label" aria-hidden="true">视频清晰度（MiniMax H3）</span>
                   <ComposerSelect
                     portal
-                    label="视频模型"
-                    value={selectedVideoModel}
-                    options={FILM_VIDEO_MODELS.filter((option) => option.value === "minimax-h3")}
-                    onChange={(videoModel) => setForm((current) => ({
-                      ...current,
-                      videoModel,
-                      videoResolution: filmVideoResolution(videoModel, current.videoResolution),
-                    }))}
-                  />
-                </div>
-                <div className="film-setting">
-                  <span className="film-setting-label" aria-hidden="true">视频分辨率</span>
-                  <ComposerSelect
-                    portal
-                    label="视频分辨率"
+                    label="视频清晰度"
                     value={videoResolution}
                     options={filmVideoResolutions(selectedVideoModel).map((value) => ({ value, label: value === '4k' ? '4K' : value }))}
                     onChange={(value) => field("videoResolution", value)}
@@ -342,7 +349,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
               </div>
             </form>
           ) : (
-            <FilmWorkbench key={p.id} project={p} lastSynced={lastSynced} request={request} onDownload={download} onProject={setProject}/>
+            <FilmWorkbench key={p.id} project={p} lastSynced={lastSynced} downloading={downloading} request={request} onDownload={download} onProject={setProject}/>
 
           )}
         </main>

@@ -1,4 +1,4 @@
-import { clearRejectedFilmSubmission, isStaleFilmImageTimeout } from './filmGenerationRecovery.js';
+import { clearRejectedFilmSubmission, isStaleFilmTimeout } from './filmGenerationRecovery.js';
 import { normalizeFilmDialogue } from '../shared/filmWorkflow.js';
 import {legacyResourceCategory} from '../shared/filmPresentation.js';
 import fs from 'node:fs';
@@ -72,7 +72,7 @@ export function applyCommand(p,c) {
     if(!body.custom){p.awaitingCharacters=false;p.status='queued';}
   }
   else if(type==='character-reference') {
-    if(target?.type!=='face')throw Error('当前角色参考设置无效');
+    if(!['face','wardrobe'].includes(target?.type))throw Error('当前角色参考设置无效');
     if(p.referenceWorkflow) {
       applyCommand(p,{...c,type:'upload',body:{id:body.id,file:body.file,locked:false}});
       target.output={file:body.file};target.image=target.output;target.approvedVersion=target.revision;
@@ -86,6 +86,7 @@ export function applyCommand(p,c) {
     if(p.awaitingCharacters && p.characterMode!=='custom')throw Error('请先选择是否自定义角色，当前恢复操作无效');
     p.awaitingCharacters=false;
     p.schedulingPaused=false;
+    if (p.replacement && p.status !== 'running') p.replacement = null;
     p.nextRunAt=0;
     p.status='queued';
     p.error=null;
@@ -96,13 +97,21 @@ export function applyCommand(p,c) {
         if (shot[kind] || !shot[kind + 'Error'] ||
             p.pausedStages?.[kind === 'video' ? 'videos' : 'images']) continue;
         const task = p.tasks.find(t => t.id === taskId(shot.id, kind, shot.revision || 1));
-        if (task?.status !== 'failed' || task.providerStatus !== 'failed' ||
-            task.providerId || task.submitting || shot[kind + 'Submitting'] ||
-            p.activeJobs?.some(job => job.id === task.id)) continue;
+        clearRejectedFilmSubmission(task, shot, kind);
+        const staleTimeout = isStaleFilmTimeout(task, shot, kind);
+        if ((!task?.providerId && (task?.submitting || shot[kind + 'Submitting'])) ||
+            p.activeJobs?.some(job => job.id === task?.id)) continue;
+        if (task && !staleTimeout && task.status !== 'failed' && task.status !== 'needs-input') continue;
         shot[kind + 'Error'] = null;
         shot[kind + 'Retry'] = (shot[kind + 'Retry'] || 0) + 1;
-        task.status = 'waiting';
-        task.providerTimeoutRetries = 0;
+        if (task) {
+          task.status = 'waiting';
+          task.providerTimeoutRetries = 0;
+          if (staleTimeout) {
+            task.resubmitStaleProvider = true;
+            task.error = null;
+          }
+        }
       }
     }
   }
@@ -118,7 +127,7 @@ export function applyCommand(p,c) {
     }
     const task = p.tasks.find(t => t.id === taskId(target.id, kind, revision));
     clearRejectedFilmSubmission(task, target, kind);
-    const staleTimeout = isStaleFilmImageTimeout(task, target, kind);
+    const staleTimeout = isStaleFilmTimeout(task, target, kind);
     if ((!task?.providerId && (task?.submitting || target[kind + 'Submitting'])) ||
         p.activeJobs?.some(job => job.id === task?.id)) {
       throw Error('任务正在运行或提交结果未知，暂时无法重试');
@@ -191,6 +200,18 @@ export function applyCommand(p,c) {
     mutable();
     const changed=type==='edit'?Object.keys(body.patch||{}).filter(key=>JSON.stringify(target[key])!==JSON.stringify(body.patch[key])):[];
     if(type==='edit'&&!changed.length){p.appliedCommands.push(c.id);event(p,'user',target.id,'内容未变化，复用已有成果');return;}
+    const subtitleOnlyEdit = isShot && type === 'edit' && changed.every(key => key === 'subtitleText');
+    if (subtitleOnlyEdit) {
+      archive(target);
+      target.subtitleText = clone(body.patch.subtitleText);
+      target.updatedAt = Date.now();
+      p.output = null;
+      p.error = null;
+      p.status = p.schedulingPaused ? 'paused' : 'queued';
+      p.appliedCommands.push(c.id);
+      event(p, 'user', target.id, '更新镜头字幕文本，保留已生成视频并重新导出', { type: 'command', commandId: c.id });
+      return;
+    }
     const previousVersion=target.revision;
     if(isShot) {
       if((type==='regenerate' && body.videoOnly) || type==='upload' || (type==='edit'&&changed.every(key=>['dialogue','duration','subtitleText'].includes(key)))) {
@@ -203,11 +224,20 @@ export function applyCommand(p,c) {
       const currentHistory=target.history, revision=target.revision;
       Object.assign(target,clone(old.value),{history:currentHistory,revision,locked:false,stale:false});
     } else if(type==='upload') {
+      const uploadEntry = p.uploads?.find(u => u.file === body.file);
+      const isImageUpload = body.kind === 'image' || uploadEntry?.kind === 'image' || /\.(png|jpe?g|webp)$/i.test(String(body.file || ''));
       if(target.type==='face' && p.schemaVersion===2) {
         const sourceId=`${target.sourceId}-source-${c.id.slice(0,8)}`;
         p.resources.push({id:sourceId,sourceId:target.sourceId,name:`${target.name} · 原始参考图`,category:'characters',type:'reference-original',agent:'character',output:{file:body.file},image:{file:body.file},prompt:'用户原始人物参考，未经解锁不可替换',locked:true,revision:1,history:[]});
         target.dependencies=[sourceId];target.originalReferences=[...(target.originalReferences||[]),sourceId];target.locked=false;
-      }else {target.output={file:body.file};target.image=target.output;target.locked=body.locked!==false;if(isShot){target.video=target.output;target.output=null;}}
+      } else if (isShot && isImageUpload) {
+        target.frame = { file: body.file };
+        target.frameError = null;
+        target.frameTask = null;
+        target.frameSubmitting = false;
+        target.frameIntegrity = { file: body.file, status: 'pass', scaleChecked: true, manual: true, summary: '用户上传自定义首帧。' };
+        target.locked = body.locked === true;
+      } else {target.output={file:body.file};target.image=target.output;target.locked=body.locked!==false;if(isShot){target.video=target.output;target.output=null;}}
     }
     else if(type==='edit') {
       const allowed=isShot?['prompt','dialogue','duration','time','sceneId','characterIds','outfitIds','resourceIds','firstFramePrompt','tailFramePrompt','camera','action','continuity','subtitleText']:['prompt','name','attributes'];
@@ -229,8 +259,10 @@ export function applyCommand(p,c) {
   else if(type==='add-outfit') {
     requireTarget();const sourceId=target.sourceId;
     if(!sourceId || !p.characters?.some(c=>c.id===sourceId))throw Error('角色不存在');
+    const faceId = `${sourceId}-face`;
+    const hasFace = p.resources.some(r => r.id === faceId);
     const outfitId='outfit-'+c.id.slice(0,8),id=`${sourceId}-look-${outfitId}`;
-    p.resources.push({id,sourceId,outfitId,category:'characters',type:'wardrobe',agent:'character',dependencies:[`${sourceId}-face`],name:body.name||'新服装',prompt:body.prompt||'保持同一人物面部身份，展示全身穿搭',revision:1,history:[]});
+    p.resources.push({id,sourceId,outfitId,category:'characters',type:'wardrobe',agent:'character',dependencies:hasFace?[faceId]:[],name:body.name||'新服装',prompt:body.prompt||'保持同一人物面部身份，展示全身穿搭',revision:1,history:[]});
     p.characters.find(c=>c.id===sourceId).outfits.push({id:outfitId,name:body.name||'新服装',prompt:body.prompt||''});p.status=p.schedulingPaused?'paused':'queued';
   }
   else if(type==='script') {
