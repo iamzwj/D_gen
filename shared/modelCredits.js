@@ -11,6 +11,7 @@ const imageRates = new Map([
 const videoRates = {
   'minimax-h3': { '480p': 1000, '768p': 1400, '1080p': 3000 },
   'wan-3.0': { '480p': 2700, '720p': 5400, '1080p': 10800 },
+  'happywan': { '480p': 5100, '720p': 10200, '1080p': 20400 },
 }
 
 export function imageCreditCost(model, count = 1) {

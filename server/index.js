@@ -790,14 +790,18 @@ function upstreamError(result) {
   return typeof value === 'string' ? value : value?.message || ''
 }
 
-function minimaxVideoState(result) {
+function grsaiVideoState(result, modelLabel = 'MiniMax H3') {
   const state = upstreamStatus(result)
   const videoUrl = upstreamResultUrl(result) || ''
   if (succeededUpstreamStatuses.has(state)) {
-    return videoUrl ? { status: 'COMPLETED', videoUrl, error: '' } : { status: 'FAILED', videoUrl: '', error: 'MiniMax H3 已结束但未返回视频结果' }
+    return videoUrl ? { status: 'COMPLETED', videoUrl, error: '' } : { status: 'FAILED', videoUrl: '', error: `${modelLabel} 已结束但未返回视频结果` }
   }
   if (!state || pendingUpstreamStatuses.has(state)) return { status: 'RUNNING', videoUrl: '', error: '' }
-  return { status: 'FAILED', videoUrl: '', error: upstreamError(result) || (state === 'violation' ? 'MiniMax H3 内容审核未通过，请调整提示词或参考图' : 'MiniMax H3 生成失败，请稍后重试') }
+  return { status: 'FAILED', videoUrl: '', error: upstreamError(result) || (state === 'violation' ? `${modelLabel} 内容审核未通过，请调整提示词或参考图` : `${modelLabel} 生成失败，请稍后重试`) }
+}
+
+function minimaxVideoState(result) {
+  return grsaiVideoState(result, 'MiniMax H3')
 }
 
 function waitForPoll(milliseconds, signal) {
@@ -1857,6 +1861,67 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
       chargedCredits = 0
       return res.status(status === 'COMPLETED' ? 200 : 202).json({ taskId: record.id, status: record.status, videoUrl: record.videoUrl, error: record.error, user: refundCredits(req.user.id, 0) || chargedUser })
     }
+    if (model === 'happywan') {
+      if (!String(prompt || '').trim()) return res.status(400).json({ error: '视频提示词不能为空' })
+      if (!['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'adaptive'].includes(aspectRatio)) return res.status(400).json({ error: 'HappyWan 画幅参数不支持' })
+      if (!['480p', '720p', '1080p'].includes(resolution)) return res.status(400).json({ error: 'HappyWan 仅支持 480p、720p 或 1080p' })
+      const seconds = Number(durationSeconds)
+      if (!Number.isInteger(seconds) || seconds < 2 || seconds > 45) return res.status(400).json({ error: 'HappyWan 时长应为 2–45 秒' })
+      if (!['text', 'image', 'frames', 'reference'].includes(referenceMode)) return res.status(400).json({ error: 'HappyWan 目前支持纯文本、首尾帧和多模态参考' })
+      if (!Array.isArray(referenceImageUrls) || referenceImageUrls.length > 50) return res.status(400).json({ error: 'HappyWan 最多支持 50 张参考图' })
+      if (!Array.isArray(referenceVideoUrls) || referenceVideoUrls.length > 10) return res.status(400).json({ error: 'HappyWan 最多支持 10 段参考视频' })
+      if (referenceMode === 'image' && !imageUrl) return res.status(400).json({ error: '请添加一张首帧图片' })
+      if (referenceMode === 'frames' && !firstFrameImageUrl) return res.status(400).json({ error: '首尾帧模式至少需要一张首帧图片' })
+      let refVideoSeconds = 0
+      const activeReferenceVideos = ['text', 'reference'].includes(referenceMode) ? referenceVideoUrls : []
+      if (activeReferenceVideos.length) {
+        const publicOrigin = new URL(publicVideoUrl('/')).origin
+        for (const videoUrl of activeReferenceVideos) {
+          let source
+          try { source = new URL(videoUrl) } catch { return res.status(400).json({ error: '请重新上传参考视频' }) }
+          const match = source.origin === publicOrigin && /^\/api\/video\/assets\/([a-f0-9-]+\.(?:mp4|mov|webm))$/i.exec(source.pathname)
+          if (!match) return res.status(400).json({ error: '请重新上传参考视频后计费' })
+          const metadata = await probeFilmMedia(path.join(videoAssetsDir, match[1]))
+          const durationSec = Number(metadata.format?.duration)
+          if (!Number.isFinite(durationSec) || durationSec <= 0) return res.status(400).json({ error: '无法读取参考视频时长，请重新上传' })
+          refVideoSeconds += durationSec
+        }
+        if (refVideoSeconds > 45) return res.status(400).json({ error: 'HappyWan 参考视频总时长不能超过 45 秒' })
+      }
+      const billableSeconds = seconds + Math.ceil(refVideoSeconds)
+      const cost = videoCreditCost(model, resolution, billableSeconds)
+      const chargedUser = spendCredits(req.user.id, cost, creditReceipt)
+      chargedCredits = cost
+      const upstreamPayload = {
+        model: 'happywan',
+        prompt: String(prompt).trim().slice(0, 30_000),
+        resolution,
+        duration: seconds,
+        seed: -1,
+        replyType: 'async',
+        ...(aspectRatio !== 'adaptive' ? { aspectRatio } : {}),
+      }
+      // Grsai HappyWan firstFrame/lastFrame cannot be combined with images/videos/audios.
+      if (referenceMode === 'image') {
+        upstreamPayload.firstFrame = imageUrl
+      } else if (referenceMode === 'frames') {
+        upstreamPayload.firstFrame = firstFrameImageUrl
+        if (lastFrameImageUrl) upstreamPayload.lastFrame = lastFrameImageUrl
+      } else {
+        if (referenceImageUrls.length) upstreamPayload.images = referenceImageUrls
+        if (activeReferenceVideos.length) upstreamPayload.videos = activeReferenceVideos.map((url) => ({ url }))
+      }
+      const generated = await requestUpstream('/v1/api/generate', upstreamPayload)
+      const id = upstreamId(generated)
+      if (!id) throw new Error(upstreamError(generated) || 'HappyWan 未返回任务 ID')
+      const state = grsaiVideoState(generated, 'HappyWan')
+      const savedImages = referenceMode === 'image' ? [imageUrl] : referenceMode === 'frames' ? [firstFrameImageUrl, lastFrameImageUrl].filter(Boolean) : referenceImageUrls
+      const record = { id, userId: req.user.id, provider: 'grsai', skillSnapshot: req.skillSnapshot, prompt: String(req.skillUserPrompt || prompt).trim().slice(0, 30_000), model, resolution, durationSeconds: seconds, chargedCredits, creditReceipt, aspectRatio, referenceMode, referenceImages: savedImages, referenceVideos: activeReferenceVideos, ...state, createdAt: Date.now() }
+      videoTasks.set(record.id, record); saveVideoTasks()
+      if (state.status === 'FAILED') { record.refunded = true; refundCredits(req.user.id, chargedCredits, creditReceipt); saveVideoTasks() }
+      chargedCredits = 0
+      return res.status(state.status === 'COMPLETED' ? 200 : 202).json({ taskId: record.id, status: record.status, videoUrl: record.videoUrl, error: record.error, user: refundCredits(req.user.id, 0) || chargedUser })
+    }
     const modelInfo = {
       'doubao-seedance-2-0-fast-260128': { resolutions: ['480p', '720p'], maximum: 15 },
       'doubao-seedance-2-0-260128': { resolutions: ['480p', '720p', '1080p', '4k'], maximum: 15 },
@@ -1940,11 +2005,12 @@ app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
   try {
     const localTask = videoTasks.get(req.params.id)
     if (!localTask || localTask.userId !== req.user.id) return res.status(404).json({ error: '视频任务不存在或无权访问' })
-    if (localTask.provider === 'minimax') {
+    if (localTask.provider === 'minimax' || localTask.provider === 'grsai') {
       if (['PENDING', 'RUNNING'].includes(localTask.status)) {
         // Query the saved provider ID; never resubmit a generation on refresh.
         const result = await requestUpstreamResult(localTask.id)
-        const nextTask = { ...localTask, ...minimaxVideoState(result) }
+        const modelLabel = localTask.model === 'happywan' ? 'HappyWan' : 'MiniMax H3'
+        const nextTask = { ...localTask, ...grsaiVideoState(result, modelLabel) }
         if (nextTask.status === 'FAILED') nextTask.refunded = refundFailedVideo(localTask)
         videoTasks.set(localTask.id, nextTask); saveVideoTasks()
         return res.json({ ...nextTask, taskId: localTask.id, ...(nextTask.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
@@ -2153,6 +2219,7 @@ const modelMarket = createModelMarket({
     ...[...imageModels].filter((model) => !VIBBIT_IMAGE_MODELS.has(model)).map((model) => ({ provider: maiziWaterfallModels.has(model) ? 'MAIzi' : 'GRSAI', category: 'image', model })),
     ...FILM_VIDEO_MODELS.filter(({ value }) => !SEEDANCE_MODELS.some((item) => item.value === value))
       .map(({ value, label }) => ({ provider: 'GRSAI', category: 'video', model: value, label })),
+    { provider: 'GRSAI', category: 'video', model: 'happywan', label: 'HappyWan' },
     ...TEXT_MODEL_OPTIONS.map(({ value, label }) => ({ provider: maiziTextModels.has(value) ? 'MAIzi' : 'GRSAI', category: 'text', model: value, label })),
   ],
   async probe({ category, model }) {
