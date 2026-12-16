@@ -16,6 +16,7 @@ import { createEmbedder, EMBEDDING_MODEL } from './embedding.js'
 import { parseDocument, splitSections } from './parse.js'
 import { reviewLogo } from './logoReview.js'
 import { composeBrandLogo } from './compose.js'
+import { compressReferenceImage, toImageDataUrl } from '../imageCompression.js'
 import { analyzePage, extractPages, cropRectangle, VISION_MODEL } from './vision.js'
 
 const roles = { view: 1, edit: 2, publish: 3 }
@@ -714,8 +715,9 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
       const candidate = available.find((a) => a.id === key)
       if (!candidate) fail('所选素材不可用', 403)
       const v = candidate.origin === 'material-library' ? snapshotMaterial(brand, candidate) : get('versions', candidate.versionId)
-      const buffer = await sharp(path.join(originals, v.file)).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()
-      images.push(`data:image/png;base64,${buffer.toString('base64')}`)
+      const rawBuffer = await fs.promises.readFile(path.join(originals, v.file))
+      const prepared = await compressReferenceImage(rawBuffer, v.ext === '.jpg' || v.ext === '.jpeg' ? 'image/jpeg' : v.ext === '.webp' ? 'image/webp' : 'image/png', { maxEdge: 1600 })
+      images.push(toImageDataUrl(prepared.buffer, prepared.mimeType))
       assets.push({ documentId: v.documentId, versionId: v.id, version: v.number, title: v.title, kind: v.kind, ipType: candidate.ipType, sha256: v.sha256, provenance: v.provenance || null })
     }
     if (tool === 'image' && selection.overlayLogo !== false && assets.filter((a) => a.kind === 'logo').length > 1) fail('原图叠加仅支持一个正式Logo，请选择本次使用的版本')
@@ -738,8 +740,9 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     if (!trace) fail('品牌图片调用快照不存在', 404)
     return Promise.all(trace.assets.filter((a) => !forGeneration || !trace.overlayLogo || a.kind !== 'logo').map(async (a) => {
       const v = assetVersion(a.versionId)
-      const buffer = await sharp(path.join(originals, v.file)).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()
-      return `data:image/png;base64,${buffer.toString('base64')}`
+      const rawBuffer = await fs.promises.readFile(path.join(originals, v.file))
+      const prepared = await compressReferenceImage(rawBuffer, v.ext === '.jpg' || v.ext === '.jpeg' ? 'image/jpeg' : v.ext === '.webp' ? 'image/webp' : 'image/png', { maxEdge: 1600 })
+      return toImageDataUrl(prepared.buffer, prepared.mimeType)
     }))
   }
   async function compose(traceId, image, outputKey, { signal } = {}) {

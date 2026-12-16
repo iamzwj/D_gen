@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getAuthToken, fileToDataUrl } from './api.js'
+import { compressImageForUpload } from './imageUpload.js'
 import { knowledgeRequest } from './knowledgeApi.js'
 import { userError } from './userErrors.js'
 import './videoCharacterPicker.css'
@@ -47,7 +48,13 @@ export default function VideoCharacterPicker({ onClose, onLocal, onSelect }) {
   }, [section])
   async function choose(item) {
     setBusy(true); setError('')
-    try { const blob = await readAsset(item.path); await onSelect({ name: item.name, src: await fileToDataUrl(blob), kind: 'image' }); onClose() }
+    try {
+      const blob = await readAsset(item.path)
+      const file = new File([blob], `${item.name || 'character'}.${blob.type?.includes('webp') ? 'webp' : blob.type?.includes('jpeg') ? 'jpg' : 'png'}`, { type: blob.type || 'image/png' })
+      const prepared = await compressImageForUpload(file)
+      await onSelect({ name: item.name, src: await fileToDataUrl(prepared), kind: 'image' })
+      onClose()
+    }
     catch (err) { setError(userError(err.message)) }
     finally { setBusy(false) }
   }

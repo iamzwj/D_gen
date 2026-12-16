@@ -59,7 +59,7 @@ import './complianceBrand.css'
 import { retryWaterfallLogo } from './logoRepair.js'
 import ImageSettings from './ImageSettings.jsx'
 import { MAIZI_GROK_MODEL, MAIZI_SR_MODEL, MAIZI_SUNBURST_MODEL, DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_QUALITY, DEFAULT_IMAGE_RESOLUTION, IMAGE_MODEL_OPTIONS, availableImageModel, imageQualityForModel, supportsImageRatio, supportsImageResolution, imageCreditCost, imageResolutionForModel } from './imageModels.js'
-import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
+import { compressImageForUpload, isSupportedImageFile, MAX_UPLOAD_RAW_IMAGE_BYTES } from './imageUpload.js'
 
 const MODULES = [
   { id: 'chat', label: '新聊天', caption: '提问与日常创作', icon: 'chat' },
@@ -1813,9 +1813,10 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const limit = type === 'chat' ? 6 : 4
     const files = Array.from(fileList || []).slice(0, limit - attachments.length)
     if (!files.length && fileList?.length) { setAttachmentError(`最多上传 ${limit} 张图片或文件`); return }
-    if (type === 'chat' && files.some((file) => (file.type.startsWith('image/') && !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) || file.size > (isChatHtmlFile(file) ? 12 : 10) * 1024 * 1024)) { setAttachmentError('请选择 10MB 以内的图片或 12MB 以内的文件'); return }
-    const invalid = files.find(file => file.size > 12 * 1024 * 1024 || (!(type === 'chat' && isChatHtmlFile(file)) && !complianceFileKind(file)))
-    if (invalid) { setAttachmentError(`${invalid.name} 不支持或超过 12MB`); return }
+    const isImageAttachment = (file) => isSupportedImageFile(file) && (!file.type || file.type.startsWith('image/'))
+    if (type === 'chat' && files.some((file) => isImageAttachment(file) ? file.size > MAX_UPLOAD_RAW_IMAGE_BYTES : file.size > 12 * 1024 * 1024)) { setAttachmentError('请选择 30MB 以内的图片或 12MB 以内的文件'); return }
+    const invalid = files.find(file => isImageAttachment(file) ? file.size > MAX_UPLOAD_RAW_IMAGE_BYTES : (file.size > 12 * 1024 * 1024 || (!(type === 'chat' && isChatHtmlFile(file)) && !complianceFileKind(file))))
+    if (invalid) { setAttachmentError(`${invalid.name} 不支持或超过大小限制`); return }
     try {
       const encoded = await Promise.all(files.map(async (file) => {
         if (type === 'chat' && isChatHtmlFile(file)) {
@@ -1825,9 +1826,10 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           if (content.length > MAX_CHAT_HTML_CHARACTERS) throw new Error(`${file.name} 的正文超过 200,000 字符，请拆分后上传`)
           return { name: file.name, kind: 'text', mime: 'text/html', content }
         }
-        if (file.type.startsWith('image/')) {
-          const prepared = type === 'chat' ? await compressImageForUpload(file) : file
-          return { name: file.name, kind: 'image', mime: prepared.type, src: await fileToDataUrl(prepared) }
+        if (isImageAttachment(file)) {
+          const prepared = await compressImageForUpload(file)
+          if (prepared.size > 10 * 1024 * 1024) throw new Error(`${file.name} 压缩后仍超过 10MB，请换一张图片`)
+          return { name: prepared.name || file.name, kind: 'image', mime: prepared.type || file.type, src: await fileToDataUrl(prepared) }
         }
         const content = await extractComplianceText(file)
         if (!plainText(content)) throw new Error(`${file.name} 未提取到可审核的文字内容`)

@@ -17,6 +17,7 @@ import { installFilms } from './films.js'
 import { installConversationHistory } from './conversationHistory.js'
 import { probe as probeFilmMedia } from './filmEditing.js'
 import { installExternalSkills } from './externalSkills.js'
+import { compressImageDataUrl, compressReferenceImage, compressVisionImage, toImageDataUrl } from './imageCompression.js'
 import { isMaiziImageModel, createMaiziImageClient } from './maiziImages.js'
 import { VIBBIT_IMAGE_MODELS, canonicalImageModel } from '../shared/vibbitImageModels.js'
 import { vibbitApi, submitVibbitImage, pollVibbitImage } from './vibbitImages.js'
@@ -623,6 +624,12 @@ async function saveVideoReference(source) {
   }
   const sizeLimit = kind === 'video' ? 200 : 30
   if (!buffer.length || buffer.length > sizeLimit * 1024 * 1024) throw Object.assign(new Error(`${kind === 'video' ? '参考视频' : '参考图'}必须小于 ${sizeLimit}MB`), { status: 413 })
+  if (kind === 'image') {
+    const sourceMime = dataMatch ? dataMatch[1].toLowerCase() : imageMimeFromFileName(`file.${extension}`)
+    const compressed = await compressReferenceImage(buffer, sourceMime, { allowWebp: false })
+    buffer = compressed.buffer
+    extension = imageExtension(compressed.mimeType)
+  }
   const fileName = `${randomUUID()}.${extension}`
   await fs.promises.writeFile(path.join(videoAssetsDir, fileName), buffer)
   return `/api/video/assets/${fileName}`
@@ -720,9 +727,10 @@ async function vibbitImageReference(source) {
   const { mimeType, buffer } = await imageSourceToData(source)
   if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mimeType)) throw new Error('Vibbit 参考图需为 PNG、JPG、WebP 或 GIF')
   if (!buffer.length || buffer.length > 30 * 1024 * 1024) throw new Error('单张参考图必须小于 30MB')
-  const name = `${randomUUID()}.${imageExtension(mimeType)}`
+  const prepared = await compressReferenceImage(buffer, mimeType)
+  const name = `${randomUUID()}.${imageExtension(prepared.mimeType)}`
   const file = path.join(vibbitReferenceDir, name)
-  await fs.promises.writeFile(file, buffer)
+  await fs.promises.writeFile(file, prepared.buffer)
   setTimeout(() => { void fs.promises.unlink(file).catch(() => {}) }, vibbitReferenceLifetime).unref()
   return url + name
 }
@@ -730,9 +738,10 @@ async function vibbitImageReference(source) {
 async function generateImage(config, { signal, sync = false } = {}) {
   const model = upstreamImageModel(config.model)
   const prompt = imagePromptWithCurrentDate(config.prompt).slice(0, 30_000)
-  if (maiziWaterfallModels.has(model)) return maiziImages().generate({ model, prompt, images: config.images, ratio: config.ratio || config.aspectRatio, resolution: config.resolution, quality: config.quality }, { signal, sync })
+  const compressedImages = await Promise.all((config.images || []).map((source) => compressImageDataUrl(source, 'reference')))
+  if (maiziWaterfallModels.has(model)) return maiziImages().generate({ model, prompt, images: compressedImages, ratio: config.ratio || config.aspectRatio, resolution: config.resolution, quality: config.quality }, { signal, sync })
   if (VIBBIT_IMAGE_MODELS.has(model)) {
-    const images = await Promise.all(config.images.map(vibbitImageReference))
+    const images = await Promise.all(compressedImages.map(vibbitImageReference))
     let result = await submitVibbitImage({ model, prompt, size: config.size, images }, signal)
     if (sync) {
       const deadline = Date.now() + 300_000
@@ -745,7 +754,7 @@ async function generateImage(config, { signal, sync = false } = {}) {
     return result
   }
   return requestUpstream('/v1/api/generate', {
-    model, prompt, images: config.images,
+    model, prompt, images: compressedImages,
     ...imageModelInput({ ...config, model }),
     replyType: sync ? 'json' : 'async',
   }, signal, sync ? undefined : 45_000)
@@ -943,25 +952,28 @@ async function persistWaterfallReference(source, taskId, index, userId) {
     }
   }
   const { mimeType, buffer } = await imageSourceToData(source)
-  const fileName = `${taskId}-reference-${index}.${imageExtension(mimeType)}`
-  await fs.promises.writeFile(path.join(waterfallAssetsDir, fileName), buffer)
+  const prepared = await compressReferenceImage(buffer, mimeType)
+  const fileName = `${taskId}-reference-${index}.${imageExtension(prepared.mimeType)}`
+  await fs.promises.writeFile(path.join(waterfallAssetsDir, fileName), prepared.buffer)
   return `/api/waterfall/assets/${fileName}`
 }
 
 async function persistUploadedImage(source, name = 'upload') {
   const { mimeType, buffer } = await imageSourceToData(source)
+  const prepared = await compressReferenceImage(buffer, mimeType)
   const safeName = String(name || 'upload').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'upload'
-  const fileName = `${safeName}-${Date.now()}-${randomUUID()}.${imageExtension(mimeType)}`
-  await fs.promises.writeFile(path.join(waterfallAssetsDir, fileName), buffer)
+  const fileName = `${safeName}-${Date.now()}-${randomUUID()}.${imageExtension(prepared.mimeType)}`
+  await fs.promises.writeFile(path.join(waterfallAssetsDir, fileName), prepared.buffer)
   return `/api/waterfall/assets/${fileName}`
 }
 
 async function waterfallReferenceForUpstream(source) {
-  if (!source.startsWith('/api/waterfall/assets/')) return source
+  if (!source.startsWith('/api/waterfall/assets/')) return compressImageDataUrl(source, 'reference')
   const fileName = path.basename(new URL(source, 'http://localhost').pathname)
   const filePath = path.join(waterfallAssetsDir, fileName)
   const buffer = await fs.promises.readFile(filePath)
-  return `data:${imageMimeFromFileName(fileName)};base64,${buffer.toString('base64')}`
+  const prepared = await compressReferenceImage(buffer, imageMimeFromFileName(fileName))
+  return toImageDataUrl(prepared.buffer, prepared.mimeType)
 }
 
 function finishWaterfallTaskIfReady(taskId) {
@@ -1195,31 +1207,8 @@ async function imageSourceToBuffer(source) {
 }
 
 async function prepareVisionImage(image) {
-  const maxBytes = 350 * 1024
-  const maxEdge = 1600
-  try {
-    const meta = await sharp(image.buffer, { failOn: 'none', limitInputPixels: 64_000_000 }).metadata()
-    const needsResize = (meta.width || 0) > maxEdge || (meta.height || 0) > maxEdge
-    if (!needsResize && image.buffer.length <= maxBytes) return image
-    const background = meta.hasAlpha ? '#cbd5e1' : '#ffffff'
-    let buffer = await sharp(image.buffer, { failOn: 'none', limitInputPixels: 64_000_000 })
-      .rotate()
-      .resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
-      .flatten({ background })
-      .jpeg({ quality: 85, mozjpeg: true })
-      .toBuffer()
-    if (buffer.length > 500 * 1024) {
-      buffer = await sharp(image.buffer, { failOn: 'none', limitInputPixels: 64_000_000 })
-        .rotate()
-        .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
-        .flatten({ background })
-        .jpeg({ quality: 78, mozjpeg: true })
-        .toBuffer()
-    }
-    return { mimeType: 'image/jpeg', buffer }
-  } catch {
-    return image
-  }
+  const prepared = await compressVisionImage(image.buffer, image.mimeType)
+  return { mimeType: prepared.mimeType, buffer: prepared.buffer }
 }
 
 async function analyzeImageLayout(sources, question = '') {
@@ -1482,13 +1471,18 @@ async function handleTextCompletion(req, res, next) {
         if (message.role !== 'user' || !Array.isArray(message.content)) return normalizeTextMessage(message, req.body.imageAnalysisMode === 'general')
         const parts = await Promise.all(message.content.map(async (part) => {
           const source = part?.image_url?.url
-          if (part?.type !== 'image_url' || !/^\/api\/chat-images\/[a-f0-9-]{36}\.png$/i.test(source || '')) return part
+          if (part?.type !== 'image_url' || typeof source !== 'string') return part
+          if (/^data:image\//i.test(source)) {
+            return { ...part, image_url: { ...part.image_url, url: await compressImageDataUrl(source, 'vision') } }
+          }
+          if (!/^\/api\/chat-images\/[a-f0-9-]{36}\.png$/i.test(source)) return part
           const id = path.basename(source, '.png'), directory = path.join(waterfallDataDir, 'chat-images')
           const owner = await fs.promises.readFile(path.join(directory, `${id}.json`), 'utf8').then(JSON.parse).catch(() => null)
           if (!owner || owner.userId !== req.user?.id) throw Object.assign(new Error('附件图片已不可用，请重新上传后发送'), { status: 404 })
           const buffer = await fs.promises.readFile(path.join(directory, `${id}.png`)).catch(() => null)
           if (!buffer) throw Object.assign(new Error('附件图片已不可用，请重新上传后发送'), { status: 404 })
-          return { ...part, image_url: { ...part.image_url, url: `data:image/png;base64,${buffer.toString('base64')}` } }
+          const prepared = await compressVisionImage(buffer, 'image/png')
+          return { ...part, image_url: { ...part.image_url, url: toImageDataUrl(prepared.buffer, prepared.mimeType) } }
         }))
         return normalizeTextMessage({ ...message, content: parts }, req.body.imageAnalysisMode === 'general')
       })))
@@ -1692,7 +1686,11 @@ app.post('/api/chat-images', requireAuth, async (req, res, next) => {
     if (!/^data:image\/(jpeg|png|webp|gif);base64,/i.test(String(req.body?.source || ''))) return res.status(400).json({ error: '请上传有效的图片文件' })
     const { mimeType, buffer } = await imageSourceToData(req.body.source)
     if (!/^image\/(jpeg|png|webp|gif)$/i.test(mimeType) || !buffer.length || buffer.length > 10 * 1024 * 1024) return res.status(400).json({ error: '请上传不超过 10MB 的图片' })
-    const normalized = await sharp(buffer, { limitInputPixels: 40_000_000 }).rotate().png().toBuffer()
+    const normalized = await sharp(buffer, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true })
+      .png({ compressionLevel: 9 })
+      .toBuffer()
     const directory = path.join(waterfallDataDir, 'chat-images'), id = randomUUID()
     await fs.promises.mkdir(directory, { recursive: true, mode: 0o700 })
     await fs.promises.writeFile(path.join(directory, `${id}.png`), normalized, { mode: 0o600 })
@@ -1743,9 +1741,10 @@ app.post('/api/compliance/uploads', async (req, res, next) => {
     const { mimeType, buffer } = await imageSourceToData(source)
     if (!/^image\/(jpeg|png|webp|gif)$/i.test(mimeType)) return res.status(400).json({ error: '仅支持 JPG、PNG、WebP 或 GIF 图片' })
     if (!buffer.length || buffer.length > 12 * 1024 * 1024) return res.status(413).json({ error: '图片不能超过 12MB' })
+    const prepared = await compressReferenceImage(buffer, mimeType)
     const safeName = String(name || 'upload').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'upload'
-    const fileName = `${safeName}-${Date.now()}-${randomUUID()}.${imageExtension(mimeType)}`
-    await fs.promises.writeFile(path.join(waterfallAssetsDir, fileName), buffer)
+    const fileName = `${safeName}-${Date.now()}-${randomUUID()}.${imageExtension(prepared.mimeType)}`
+    await fs.promises.writeFile(path.join(waterfallAssetsDir, fileName), prepared.buffer)
     res.status(201).json({ url: `/api/waterfall/assets/${fileName}` })
   } catch (error) { next(error) }
 })

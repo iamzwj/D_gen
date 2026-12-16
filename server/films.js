@@ -200,7 +200,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
       throw Error("图片格式无效，请上传 10 MB 以内的 PNG、JPEG 或 WebP");
     try {
       return await sharp(Buffer.from(data.split(",")[1], "base64"), { limitInputPixels: 40_000_000 })
-        .rotate().resize(2048, 2048, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+        .rotate().resize(2048, 2048, { fit: "inside", withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
     } catch {
       throw Error("图片无效或无法解码");
     }
@@ -381,7 +381,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     if(!bytes.length||bytes.length>25*1024*1024)throw Error('上传文件上限25MB');
     if((p.uploads?.length||0)+pendingCommands(root,p).filter(c=>c.type==='inventory').length>=80)throw Error('每个项目上传文件上限80个');
     const id=randomUUID();let file;
-    if(kind==='image') {file=`asset-upload-${id}.png`;await sharp(bytes,{limitInputPixels:25000000}).rotate().png().toFile(path.join(root,p.id,file));}
+    if(kind==='image') {file=`asset-upload-${id}.png`;await sharp(bytes,{limitInputPixels:25000000}).rotate().resize(2048,2048,{fit:'inside',withoutEnlargement:true}).png({compressionLevel:9}).toFile(path.join(root,p.id,file));}
     else {const ext=kind==='video'?'mp4':/\.(wav|mp3|m4a|aac|ogg)$/i.exec(name||'')?.[1]?.toLowerCase();if(!ext)throw Error('音频格式无效');file=`upload-${id}.${ext}`;fs.writeFileSync(path.join(root,p.id,file),bytes);try{const meta=await probe(path.join(root,p.id,file));if(!meta.streams.some(s=>s.codec_type===kind))throw Error('类型不符');}catch{fs.rmSync(path.join(root,p.id,file),{force:true});throw Error('上传媒体文件无法解码或类型无效');}}
     // Upload inventory is a command too: only the worker writes project snapshots.
     queueFilmCommand(root,p.id,'inventory',{file,kind,name:String(name||file).slice(0,150)});
