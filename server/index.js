@@ -869,7 +869,7 @@ async function persistWaterfallImage(sourceUrl, taskId, slotIndex, expectedRatio
     await fs.promises.writeFile(path.join(waterfallAssetsDir, `${taskId}-${slotIndex}.before-logo.png`), await sharp(imageBuffer).png().toBuffer())
     updateWaterfallTask(taskId, (current) => ({ ...current, slots: current.slots.map((slot, index) => index === slotIndex ? { ...slot, phase: 'brand-logo', lastEvent: '检查已有Logo并合成正式原图' } : slot) }))
     try {
-      const logoSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(110_000)]) : AbortSignal.timeout(110_000)
+      const logoSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(80_000)]) : AbortSignal.timeout(80_000)
       const composed = await knowledge.compose(knowledgeTraceId, imageBuffer, `${taskId}-${slotIndex}`, { signal: logoSignal })
       if (composed) { imageBuffer = composed; logoApplied = true; metadata = await sharp(imageBuffer).metadata() }
     } catch (error) { brandWarning = `Logo未合成：${String(error.message).slice(0, 240)}` }

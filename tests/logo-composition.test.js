@@ -90,6 +90,9 @@ test('Logo review respects filtered candidate models instead of retrying cooled-
     models: ['gemini-3.7-flash', 'gemini-4-hydrogen'],
     request: async (body) => {
       tried.push(body.model)
+      const imgs = body.messages[0].content.filter((part) => part.type === 'image_url')
+      assert.equal(imgs.length, 3)
+      assert.ok(imgs.every((part) => part.image_url.url.startsWith('data:image/jpeg;base64,')))
       return { choices: [{ message: { content: JSON.stringify({ boxes: [], uncertain: false }) } }] }
     },
   })
