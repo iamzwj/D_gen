@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { complianceConversationTitle, runComplianceConversation } from '../src/complianceConversation.js'
+import { complianceConversationTitle, runComplianceConversation, shouldContinueComplianceConversation } from '../src/complianceConversation.js'
 
 test('review titles use selected project, input kind and Shanghai calendar date', () => {
   const date = new Date('2026-11-01T16:30:00Z')
@@ -57,5 +57,43 @@ test('a follow-up reuses its review and sends earlier business context and image
     },
   })
   assert.ok(saves.every((save) => save.id === 'existing-review' && !save.openNew && !save.title))
+  assert.equal(saves.at(-1).messages.length, 4)
+})
+
+test('same-brand submissions stay in the current compliance conversation even with new images', async () => {
+  assert.equal(shouldContinueComplianceConversation({ conversation: { id: 'rev-1', brand: 'yanxuanjia' }, brand: 'yanxuanjia' }), true)
+  assert.equal(shouldContinueComplianceConversation({ conversation: null, brand: 'yanxuanjia' }), false)
+  assert.equal(shouldContinueComplianceConversation({ conversation: { id: 'rev-1', brand: 'yanxuanjia' }, brand: 'pulin' }), false)
+  assert.equal(shouldContinueComplianceConversation({ conversation: { id: 'rev-1', brand: 'yanxuanjia' }, brand: 'yanxuanjia', redo: true }), false)
+
+  const saves = []
+  const firstTurn = { role: 'user', content: '请审核我上传的文件。', attachments: [{ kind: 'image', src: '/api/waterfall/assets/poster-v1.png' }] }
+  const firstReply = { role: 'assistant', content: '硬性问题：Logo 旋转了。' }
+  const runtime = { messages: { current: [firstTurn, firstReply] }, active: new Map() }
+  await runComplianceConversation({
+    brand: 'yanxuanjia',
+    content: '已修改 Logo，请重新审核。',
+    attachments: [{ kind: 'image', src: '/api/waterfall/assets/poster-v2.png' }],
+    startedAt: '2026-12-16T03:25:00Z',
+    requestId: 'recheck',
+    conversationId: 'rev-1',
+    history: [firstTurn, firstReply],
+  }, {
+    onSave: (value) => saves.push(structuredClone(value)),
+    createRuntime(id) { assert.equal(id, 'rev-1'); return runtime },
+    basePrompt: '审核',
+    async generate(kind, id, payload) {
+      assert.equal(kind, 'compliance')
+      assert.equal(id, 'recheck')
+      assert.equal(payload.messages.length, 3)
+      // Earlier turn keeps text context without re-sending the old image.
+      assert.equal(payload.messages[0].content.length, 1)
+      assert.deepEqual(payload.messages[1], firstReply)
+      // Latest turn sends the newly uploaded image for vision review.
+      assert.equal(payload.messages[2].content[1].image_url.url, '/api/waterfall/assets/poster-v2.png')
+      return { content: '复审通过。' }
+    },
+  })
+  assert.ok(saves.every((save) => save.id === 'rev-1' && !save.openNew && !save.title))
   assert.equal(saves.at(-1).messages.length, 4)
 })

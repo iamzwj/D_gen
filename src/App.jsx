@@ -32,7 +32,7 @@ import dgenWordmark from './dgen-wordmark.svg?raw'
 import FilmStudio, { filmRequest } from './FilmStudio.jsx'
 import { formatComplianceReport } from './complianceReport.js'
 import ComplianceReport from './ComplianceReport.jsx'
-import { runComplianceConversation } from './complianceConversation.js'
+import { runComplianceConversation, shouldContinueComplianceConversation } from './complianceConversation.js'
 import { generatePersistentText, textTaskRuntime, waitForTextTask } from './textTasks.js'
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { cancelWaterfallTask, clearAuthToken, createConversationImageTask, createWaterfallTask, fileToDataUrl, getAuthToken, getCurrentAccount, listWaterfallTasks, loginAccount, logoutAccount, reconnectGoogleDrive, requestLoginCode, saveAuthToken, uploadComplianceImage, uploadChatImage, uploadGoogleDriveImage, waitForConversationImageTask, waterfallReferenceForRequest } from './api.js'
@@ -2035,16 +2035,20 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         setUploadingImages(false)
         finishTask(requestId)
       }
-      // New material starts a separate review. Text follow-ups stay with the selected review.
-      if (uploadedAttachments) await runComplianceConversation(
-        {
-          brand, content, attachments: uploadedAttachments, startedAt, requestId,
-          ...(!redo && !uploadedAttachments.length && conversation?.id && conversation.brand === brand && {
-            conversationId: conversation.id, history: messagesRef.current,
-          }),
-        },
-        { onSave, createRuntime: textTaskRuntime, generate: generatePersistentText, basePrompt: copy.systemPrompt },
-      )
+      // Same-brand follow-ups (including revised images/files) stay in the selected review.
+      if (uploadedAttachments) {
+        const continueCurrent = shouldContinueComplianceConversation({ conversation, brand, redo })
+        if (continueCurrent) scrollToLatestResult()
+        await runComplianceConversation(
+          {
+            brand, content, attachments: uploadedAttachments, startedAt, requestId,
+            ...(continueCurrent && {
+              conversationId: conversation.id, history: messagesRef.current,
+            }),
+          },
+          { onSave, createRuntime: textTaskRuntime, generate: generatePersistentText, basePrompt: copy.systemPrompt },
+        )
+      }
       return
     }
     let completed = false

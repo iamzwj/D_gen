@@ -7,6 +7,10 @@ export function complianceConversationTitle(brand, attachments, date = new Date(
   return `${name}${kind} ${day}`
 }
 
+export function shouldContinueComplianceConversation({ conversation, brand, redo = false }) {
+  return Boolean(!redo && conversation?.id && conversation.brand === brand)
+}
+
 // Each submission owns its messages, task ID and runtime. Completion must never
 // append to whichever conversation happens to be open later.
 export async function runComplianceConversation({ brand, content, attachments, startedAt, requestId, conversationId, history = [] }, { onSave, createRuntime, generate, basePrompt }) {
