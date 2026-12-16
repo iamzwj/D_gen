@@ -81,3 +81,18 @@ test('repositioning never covers text at the equal-margin anchor', async () => {
   const source = await sharp({ create: { width: 1000, height: 1800, channels: 3, background: '#ddd' } }).composite([{ input: logo, left: 55, top: 60 }, { input: await sharp(logo).resize(150, 45).png().toBuffer(), left: old.left, top: old.top }]).png().toBuffer()
   await assert.rejects(composeBrandLogo(source, logo, { boxes: [old] }), /等距Logo位置包含文字/)
 })
+
+test('Logo review respects filtered candidate models instead of retrying cooled-down primary models', async () => {
+  const image = await sharp({ create: { width: 400, height: 400, channels: 3, background: '#ddd' } }).png().toBuffer()
+  const patterned = await sharp(image).composite([{ input: await sharp({ create: { width: 40, height: 20, channels: 3, background: 'black' } }).png().toBuffer(), left: 20, top: 20 }]).png().toBuffer()
+  const tried = []
+  const review = await reviewLogo(patterned, image, '测试品牌', {
+    models: ['gemini-3.7-flash', 'gemini-4-hydrogen'],
+    request: async (body) => {
+      tried.push(body.model)
+      return { choices: [{ message: { content: JSON.stringify({ boxes: [], uncertain: false }) } }] }
+    },
+  })
+  assert.deepEqual(tried, ['gemini-3.7-flash'])
+  assert.equal(review.model, 'gemini-3.7-flash')
+})

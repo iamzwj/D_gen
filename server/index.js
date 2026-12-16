@@ -792,12 +792,17 @@ function minimaxVideoState(result) {
 }
 
 function waitForPoll(milliseconds, signal) {
+  if (signal?.aborted) return Promise.reject(new DOMException('任务已停止', 'AbortError'))
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, milliseconds)
-    signal?.addEventListener('abort', () => {
+    const onAbort = () => {
       clearTimeout(timer)
       reject(new DOMException('任务已停止', 'AbortError'))
-    }, { once: true })
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, milliseconds)
+    signal?.addEventListener('abort', onAbort, { once: true })
   })
 }
 
@@ -864,7 +869,8 @@ async function persistWaterfallImage(sourceUrl, taskId, slotIndex, expectedRatio
     await fs.promises.writeFile(path.join(waterfallAssetsDir, `${taskId}-${slotIndex}.before-logo.png`), await sharp(imageBuffer).png().toBuffer())
     updateWaterfallTask(taskId, (current) => ({ ...current, slots: current.slots.map((slot, index) => index === slotIndex ? { ...slot, phase: 'brand-logo', lastEvent: '检查已有Logo并合成正式原图' } : slot) }))
     try {
-      const composed = await knowledge.compose(knowledgeTraceId, imageBuffer, `${taskId}-${slotIndex}`, { signal })
+      const logoSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(110_000)]) : AbortSignal.timeout(110_000)
+      const composed = await knowledge.compose(knowledgeTraceId, imageBuffer, `${taskId}-${slotIndex}`, { signal: logoSignal })
       if (composed) { imageBuffer = composed; logoApplied = true; metadata = await sharp(imageBuffer).metadata() }
     } catch (error) { brandWarning = `Logo未合成：${String(error.message).slice(0, 240)}` }
   }
