@@ -35,14 +35,17 @@
 
 .review-logo-assets { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--review-line); }
 .review-logo-assets > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; font-size: var(--dp-typography-small); }
-.review-logo-assets a { color: var(--review-accent); text-decoration: none; font-size: var(--dp-typography-small); }
-.review-logo-assets a:hover { text-decoration: underline; }
-.review-logo-assets a:focus-visible { outline: 2px solid var(--review-accent); outline-offset: 4px; border-radius: 3px; }
+.review-logo-assets a, .review-logo-assets .review-logo-download { border: 0; background: transparent; padding: 0; color: var(--review-accent); text-decoration: none; font-size: var(--dp-typography-small); font-family: inherit; cursor: pointer; }
+.review-logo-assets a:hover, .review-logo-assets .review-logo-download:hover:not(:disabled) { text-decoration: underline; }
+.review-logo-assets .review-logo-download:disabled { opacity: .6; cursor: wait; }
+.review-logo-assets a:focus-visible, .review-logo-assets .review-logo-download:focus-visible { outline: 2px solid var(--review-accent); outline-offset: 4px; border-radius: 3px; }
 .review-logo-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .review-logo-grid > article { min-width: 0; border: 1px solid var(--review-line); border-radius: 10px; overflow: hidden; }
 .review-logo-preview { height: 94px; padding: 18px; display: flex; align-items: center; justify-content: center; background: #fcfcfd; }
 .review-logo-preview.is-reversed { background: #363d49; }
 .review-logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.review-logo-preview .review-logo-fallback { color: #5b6472; font-size: var(--dp-typography-label); }
+.review-logo-preview.is-reversed .review-logo-fallback { color: #cbd5e1; }
 .review-logo-grid > article > div:last-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
 .review-logo-grid span { color: var(--review-muted); font-size: var(--dp-typography-small); }
 @media(max-width:600px) { .review-logo-grid { grid-template-columns: 1fr; } }

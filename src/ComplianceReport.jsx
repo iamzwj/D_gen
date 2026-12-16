@@ -1,6 +1,59 @@
+import { useEffect, useState } from 'react'
 import { reviewLogoAssets } from './complianceLogoAssets.js'
 import { parseComplianceReport } from './complianceReport.js'
+import { knowledgeDownload } from './knowledgeApi.js'
+import { getAuthToken } from './api.js'
 import './complianceReport.css'
+
+function ReviewLogoCard({ asset }) {
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const materialPath = `/material-library/${encodeURIComponent(asset.id)}`
+
+  useEffect(() => {
+    if (!getAuthToken()) {
+      setPreviewUrl('')
+      setFailed(true)
+      return undefined
+    }
+    const controller = new AbortController()
+    let objectUrl = ''
+    setFailed(false)
+    knowledgeDownload(`${materialPath}?thumb=1`, '', true, { signal: controller.signal })
+      .then((url) => {
+        if (controller.signal.aborted) { URL.revokeObjectURL(url); return }
+        objectUrl = url
+        setPreviewUrl(url)
+      })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [materialPath])
+
+  async function handleDownload() {
+    if (downloading) return
+    setDownloading(true)
+    try { await knowledgeDownload(materialPath, `${asset.name}.png`) }
+    catch { setFailed(true) }
+    finally { setDownloading(false) }
+  }
+
+  return <article>
+    <div className={`review-logo-preview${asset.variant === '反白' ? ' is-reversed' : ''}`}>
+      {previewUrl ? <img src={previewUrl} alt={asset.name} decoding="async"/>
+        : <span className="review-logo-fallback">{failed ? (getAuthToken() ? 'Logo 预览暂不可用' : '登录后查看标准 Logo') : '加载中…'}</span>}
+    </div>
+    <div>
+      <span>{asset.variant} · 透明底 PNG</span>
+      <button type="button" className="review-logo-download" disabled={downloading} onClick={() => void handleDownload()}>
+        {downloading ? '下载中…' : `下载${asset.variant} Logo`}
+      </button>
+    </div>
+  </article>
+}
 
 function Finding({ item, pending, brand }) {
   const logos = pending ? [] : reviewLogoAssets(brand, item)
@@ -12,10 +65,7 @@ function Finding({ item, pending, brand }) {
     {item.fix && <div className="review-finding-row review-fix"><b>{pending ? '需确认' : '怎么改'}</b><p>{item.fix}</p></div>}
     {logos.length > 0 && <section className="review-logo-assets" aria-label="标准 Logo 下载">
       <header><b>{logos[0].brand}标准 Logo</b><a href={`?module=assets&type=logo&brand=${encodeURIComponent(logos[0].brand)}`} target="_blank" rel="noopener noreferrer">前往素材库 ↗</a></header>
-      <div className="review-logo-grid">{logos.map((asset) => <article key={asset.id}>
-        <div className={`review-logo-preview${asset.variant === '反白' ? ' is-reversed' : ''}`}><img src={asset.file} alt={asset.name} loading="lazy"/></div>
-        <div><span>{asset.variant} · 透明底 PNG</span><a href={asset.file} download={`${asset.name}.png`}>下载{asset.variant} Logo</a></div>
-      </article>)}</div>
+      <div className="review-logo-grid">{logos.map((asset) => <ReviewLogoCard asset={asset} key={asset.id}/>)}</div>
     </section>}
     {item.extra.map((line, i) => <p className="review-extra" key={i}>{line}</p>)}
     {item.basis.length > 0 && <details className="review-evidence"><summary>查看依据</summary>{item.basis.map((line, i) => <p key={i}>{line}</p>)}</details>}
