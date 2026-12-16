@@ -305,7 +305,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
       const versionId = isAdmin(req.user) ? doc.latestVersionId : doc.publishedVersionId
       return versionId && get('versions', versionId)
     }).map((doc) => doc.brandId)) : null
-    const published = tool === 'text' || tool === 'image'
+    const published = tool === 'text'
       ? new Set(visibleDocuments.filter((doc) => {
         if (!doc.publishedVersionId) return false
         const version = get('versions', doc.publishedVersionId)
@@ -314,7 +314,12 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
       : null
     const brands = all('brands')
       .filter((b) => (!hiddenBrandNames.has(b.name) || req.user.identity === 'marketing') && level(req.user, b))
-      .filter((b) => !published || published.has(b.id) || (tool === 'image' && generationAssets(req.user, b).length > 0))
+      .filter((b) => !published || published.has(b.id))
+      .filter((b) => tool !== 'image' || (
+        b.id !== 'marketing-activities' && b.name !== '营销活动' && b.name !== '营销知识库' &&
+        colorSources(req.user, b.id).length > 0 &&
+        generationAssets(req.user, b).some((asset) => asset.kind === 'logo' || asset.ipType)
+      ))
       .map((b) => ({ ...b, permission: level(req.user, b), ...(browse ? { hasDocuments: browse.has(b.id) } : {}) }))
     res.json({ brands, groups: isAdmin(req.user) ? all('groups') : [], users: isAdmin(req.user) ? listUsers().map(({ id, email }) => ({ id, email })) : [], isAdmin: isAdmin(req.user), model: EMBEDDING_MODEL, visionModel: VISION_MODEL, limits: { maxFileMB: KNOWLEDGE_MAX_FILE_BYTES / 1024 / 1024, maxDocuments: 300, maxChunks: 10000 } })
   })
@@ -567,7 +572,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
   function colorSources(user, brandId) {
     return all('documents').filter((d) => d.brandId === brandId && !d.deletedAt && d.publishedVersionId && canReadMarketingDocument(user, d)).flatMap((d) => {
       const v = get('versions', d.publishedVersionId)
-      if (!['document', 'rule', 'palette'].includes(v.kind)) return []
+      if (!['document', 'rule', 'palette'].includes(v?.kind)) return []
       return chunksFor(v.id).filter((c) => c.enabled && colorPattern.test(c.text)).map((c) => ({ documentId: d.id, versionId: v.id, version: v.number, chunkId: c.id, title: v.title, source: c.source, text: c.text, kind: v.kind, fixedColor: true }))
     })
   }
