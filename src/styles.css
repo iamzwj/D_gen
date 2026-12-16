@@ -1062,3 +1062,15 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 .auth-disclaimer { max-height: min(35dvh, 260px); overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 12px; color: var(--mid); font-size: .875rem; line-height: 1.6; }
 .auth-disclaimer h3, .auth-disclaimer p { margin: 0; }
 .auth-disclaimer section + section, .auth-disclaimer > p { margin-top: 10px; }
+
+.waterfall-prompt-line button.prompt-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 7px;
+  font-size: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+}

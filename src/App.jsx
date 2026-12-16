@@ -453,23 +453,43 @@ async function copyToClipboard(text) {
   textarea.style.opacity = '0'
   document.body.append(textarea)
   textarea.select()
-  document.execCommand('copy')
-  textarea.remove()
+  try {
+    if (!document.execCommand('copy')) throw new Error('复制失败')
+  } finally {
+    textarea.remove()
+  }
 }
 
-function MessageCopyButton({ content, label = false, copyLabel = '复制全文' }) {
-  const [copied, setCopied] = useState(false)
+function MessageCopyButton({ content, label = false, copyLabel = '复制全文', promptButton = false }) {
+  const [feedback, setFeedback] = useState('')
+  const timer = useRef()
+  const attempt = useRef(0)
+  useEffect(() => () => {
+    attempt.current++
+    window.clearTimeout(timer.current)
+  }, [])
 
   async function copyMessage() {
+    const id = ++attempt.current
+    window.clearTimeout(timer.current)
+    let result = '已复制'
     try {
       await copyToClipboard(content || '')
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1800)
-    } catch { /* Clipboard permission can be unavailable in embedded browsers. */ }
+    } catch {
+      result = '复制失败'
+    }
+    if (id !== attempt.current) return
+    setFeedback(result)
+    timer.current = window.setTimeout(() => setFeedback(''), 1800)
   }
 
-  return <button className={`message-copy-button ${label ? 'with-label' : ''} ${copied ? 'is-copied' : ''}`} type="button" onClick={copyMessage} aria-label={copied ? '已复制' : copyLabel} title={copied ? '已复制' : copyLabel}>
-    <Icon name={copied ? 'check' : 'copy'} size={14}/>{label && <span>{copied ? '已复制' : copyLabel}</span>}
+  const copied = feedback === '已复制'
+  const text = feedback || copyLabel
+  const className = promptButton ? (feedback ? 'prompt-feedback' : '') :
+    `message-copy-button ${label ? 'with-label' : ''} ${copied ? 'is-copied' : ''}`
+  return <button className={className} type="button" onClick={copyMessage} aria-label={text} title={text}>
+    <Icon name={copied ? 'check' : 'copy'} size={14}/>
+    {promptButton ? <span role="status">{feedback}</span> : label && <span>{text}</span>}
   </button>
 }
 
@@ -1389,7 +1409,7 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
           const visibleSlots = (task.slots || []).filter((slot) => slot.status === 'running' || slot.status === 'succeeded')
           const referenceThumbnails = referenceImages.map(waterfallThumbnailUrl)
           return <article className="waterfall-task" key={task.id}>
-          <header><div className="waterfall-task-leading">{referenceImages.length > 0 && <div className="waterfall-reference-summary"><button type="button" onClick={() => toggleTaskReferences(task.id)} aria-expanded={referencesExpanded} aria-label={`${referencesExpanded ? '收起' : '展开'}参考图`} title={`${referencesExpanded ? '收起' : '展开'}参考图`}><span className="waterfall-reference-stack" aria-hidden="true">{referenceThumbnails.slice(0, 3).map((url, index) => <QuietReferenceImage src={url} key={`${url}-${index}`}/>)}</span></button>{referencesExpanded && <div className="waterfall-reference-list">{referenceImages.map((url, index) => <button type="button" key={`${url}-${index}`} onClick={() => setPreviewImage({ url: referenceThumbnails[index], prompt: task.prompt })} aria-label={`预览参考图 ${index + 1}`}><QuietReferenceImage src={referenceThumbnails[index]}/></button>)}</div>}</div>}<div className="waterfall-task-info"><div className="waterfall-prompt-line"><b>{task.restoredHistory ? "已恢复的生图记录" : task.prompt}</b>{!task.restoredHistory && <button type="button" aria-label="复制提示词" title="复制提示词" onClick={() => { void navigator.clipboard?.writeText(task.prompt).catch(() => {}) }}><Icon name="copy" size={14}/></button>}</div><small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{new Date(task.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.restoredHistory ? "原提示词和生成参数缺失" : `${imageModelLabel(task.model)} · ${task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO} · ${waterfallPixelSize(task)}`}</small></div></div>{task.restoredHistory ? null : task.status === 'running' ? !task.optimistic && <div className="waterfall-task-actions"><button type="button" onClick={() => editTask(task)}>编辑</button><button className="stop" type="button" onClick={() => stopTask(task.id)}>停止</button></div> : <div className="waterfall-task-actions">{isFailedWaterfallTask(task) && <span className="waterfall-task-status failed" title={task.error || task.slots?.find((slot) => slot.error)?.error || '生成失败'}>生图失败</span>}{task.status === 'cancelled' && <span className="waterfall-task-status cancelled">已取消任务</span>}<button type="button" onClick={() => editTask(task)}>重新编辑</button><button type="button" onClick={() => generateAgain(task)}>再次生成{IMAGE_MODEL_OPTIONS.some(({ value }) => value === canonicalImageModel(task.model || DEFAULT_IMAGE_MODEL)) ? ` · ${imageCreditCost(task.model || DEFAULT_IMAGE_MODEL, task.count || 2)} 分` : ''}</button></div>}</header>
+          <header><div className="waterfall-task-leading">{referenceImages.length > 0 && <div className="waterfall-reference-summary"><button type="button" onClick={() => toggleTaskReferences(task.id)} aria-expanded={referencesExpanded} aria-label={`${referencesExpanded ? '收起' : '展开'}参考图`} title={`${referencesExpanded ? '收起' : '展开'}参考图`}><span className="waterfall-reference-stack" aria-hidden="true">{referenceThumbnails.slice(0, 3).map((url, index) => <QuietReferenceImage src={url} key={`${url}-${index}`}/>)}</span></button>{referencesExpanded && <div className="waterfall-reference-list">{referenceImages.map((url, index) => <button type="button" key={`${url}-${index}`} onClick={() => setPreviewImage({ url: referenceThumbnails[index], prompt: task.prompt })} aria-label={`预览参考图 ${index + 1}`}><QuietReferenceImage src={referenceThumbnails[index]}/></button>)}</div>}</div>}<div className="waterfall-task-info"><div className="waterfall-prompt-line"><b>{task.restoredHistory ? "已恢复的生图记录" : task.prompt}</b>{!task.restoredHistory && <MessageCopyButton content={task.prompt} copyLabel="复制提示词" promptButton/>}</div><small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{new Date(task.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.restoredHistory ? "原提示词和生成参数缺失" : `${imageModelLabel(task.model)} · ${task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO} · ${waterfallPixelSize(task)}`}</small></div></div>{task.restoredHistory ? null : task.status === 'running' ? !task.optimistic && <div className="waterfall-task-actions"><button type="button" onClick={() => editTask(task)}>编辑</button><button className="stop" type="button" onClick={() => stopTask(task.id)}>停止</button></div> : <div className="waterfall-task-actions">{isFailedWaterfallTask(task) && <span className="waterfall-task-status failed" title={task.error || task.slots?.find((slot) => slot.error)?.error || '生成失败'}>生图失败</span>}{task.status === 'cancelled' && <span className="waterfall-task-status cancelled">已取消任务</span>}<button type="button" onClick={() => editTask(task)}>重新编辑</button><button type="button" onClick={() => generateAgain(task)}>再次生成{IMAGE_MODEL_OPTIONS.some(({ value }) => value === canonicalImageModel(task.model || DEFAULT_IMAGE_MODEL)) ? ` · ${imageCreditCost(task.model || DEFAULT_IMAGE_MODEL, task.count || 2)} 分` : ''}</button></div>}</header>
           {visibleSlots.length > 0 && <div className={`waterfall-grid count-${visibleSlots.length}`}>{visibleSlots.map((slot) => <div className={`waterfall-slot ${slot.status}`} style={{ aspectRatio: (task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO).replace(/[:x]/, ' / ') }} key={slot.index}>
             {slot.status === 'running' && slot.phase === 'needs-local-skill' && <div className="waterfall-brand-progress" role="status">等待本机 Skill 文件，请在发现 Skill → 已安装中重新下载</div>}{slot.status === 'running' && slot.phase === 'brand-logo' && <div className="waterfall-brand-progress" role="status">检查Logo并合成原图…</div>}{slot.status === 'succeeded' && slot.url ? <WaterfallResultImage slot={slot} prompt={task.prompt} urls={visibleSlots.filter((item) => item.status === 'succeeded' && item.url).map((item) => waterfallThumbnailUrl(item.url))} thumbnails={Object.fromEntries(visibleSlots.filter(item => item.status === 'succeeded' && item.url).map(item => [waterfallThumbnailUrl(item.url), waterfallDisplayUrl(item)]))} onPreview={setPreviewImage} onRetryLogo={async () => { try { await retryWaterfallLogo(task.id, slot.index); setRefreshToken((v) => v + 1) } catch (err) { setError(userError(err.message)) } }}/> : <div className="bubble-loader" aria-label="生成中"><i/><i/><i/></div>}
           </div>)}</div>}
