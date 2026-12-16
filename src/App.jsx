@@ -2278,7 +2278,7 @@ export default function App() {
   const cloudQueue = useRef(new Map())
   const openingConversation = useRef(0)
   const [historyReady, setHistoryReady] = useState(null)
-  useToolZoomLock(active === 'more')
+  useToolZoomLock(true)
   const [activeConversationId, setActiveConversationId] = useState(null)
   const [workspaceToken, setWorkspaceToken] = useState(0)
   const [filmDeepLink, setFilmDeepLink] = useState(() => localPreviewParams.get('module') === 'film' ? localPreviewParams.get('filmProject') : null)

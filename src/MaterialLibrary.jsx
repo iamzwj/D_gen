@@ -1,4 +1,5 @@
 import WorkspaceLoading from './WorkspaceLoading.jsx'
+import usePreviewZoom from './usePreviewZoom.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './icons.jsx'
 import './materialLibrary.css'
@@ -7,7 +8,7 @@ import { knowledgeDownload, knowledgeRequest } from './knowledgeApi.js'
 
 const TYPE_LABELS = { all: '全部素材', ip: 'IP 形象', logo: '品牌 Logo' }
 
-function MaterialImage({ asset, eager = false, thumbnail = false }) {
+function MaterialImage({ asset, eager = false, thumbnail = false, ...imgProps }) {
   const ref = useRef(null)
   const [url, setUrl] = useState('')
   const sourcePath = thumbnail && asset.file ? `${asset.file}?thumb=1` : asset.file
@@ -34,7 +35,7 @@ function MaterialImage({ asset, eager = false, thumbnail = false }) {
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [sourcePath, eager])
-  return <img ref={ref} src={url || undefined} alt={asset.name} decoding="async"/>
+  return <img ref={ref} src={url || undefined} alt={asset.name} decoding="async" {...imgProps}/>
 }
 
 function AssetCard({ asset, onPreview, onDownload }) {
@@ -57,14 +58,22 @@ function AssetCard({ asset, onPreview, onDownload }) {
 }
 
 function MaterialPreview({ asset, onClose, onDownload }) {
+  const previewZoom = usePreviewZoom(asset.id, { keyboard: true })
   useEffect(() => {
     const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [onClose])
-  return <div className="material-preview" role="dialog" aria-modal="true" aria-label={`${asset.name} 预览`} onClick={onClose}>
+  return <div className="material-preview" role="dialog" aria-modal="true" aria-label={`${asset.name} 预览`} onClick={() => { if (!previewZoom.shouldIgnoreBackdropClick()) onClose() }}>
     <div className="material-preview-panel" onClick={(event) => event.stopPropagation()}>
-      <div className={`material-preview-image${asset.variant === '反白' ? ' is-reversed' : ''}`}><MaterialImage asset={asset} eager/></div>
+      <div ref={previewZoom.containerRef} className={`material-preview-image${asset.variant === '反白' ? ' is-reversed' : ''}`}>
+        <MaterialImage asset={asset} eager style={previewZoom.imageStyle} {...previewZoom.imageHandlers}/>
+        <div className="material-preview-zoom" onClick={(event) => event.stopPropagation()}>
+          <button type="button" aria-label="缩小素材" disabled={!previewZoom.canZoomOut} onClick={previewZoom.zoomOut}>−</button>
+          <button type="button" aria-label="重置素材缩放" onClick={previewZoom.resetZoom}>{Math.round(previewZoom.zoom * 100)}%</button>
+          <button type="button" aria-label="放大素材" disabled={!previewZoom.canZoomIn} onClick={previewZoom.zoomIn}>＋</button>
+        </div>
+      </div>
       <div className="material-preview-meta"><div><span>{asset.kind || asset.variant}</span><h2>{asset.name}</h2><p>{asset.note} · PNG</p></div><div><button type="button" onClick={onClose}>关闭</button><a className="material-link-knowledge" href={`?module=brand-knowledge&material=${encodeURIComponent(asset.id)}`}>关联品牌知识库</a><button className="primary" type="button" onClick={() => onDownload(asset)}><Icon name="download" size={16}/>下载 PNG</button></div></div>
     </div>
   </div>

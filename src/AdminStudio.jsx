@@ -1,4 +1,5 @@
 import { CloudCardAdmin } from './CloudCards.jsx'
+import usePreviewZoom from './usePreviewZoom.js'
 import { ACCOUNT_IDENTITY_LABELS } from '../shared/accountIdentity.js'
 import { userError } from './userErrors.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -38,6 +39,7 @@ function AdminImageGrid({ images, onSelect }) {
 }
 
 function ImageDetails({ item, onClose }) {
+  const previewZoom = usePreviewZoom(item?.url || '', { keyboard: Boolean(item) })
   useEffect(() => {
     if (!item) return undefined
     const onKeyDown = (event) => { if (event.key === 'Escape') onClose() }
@@ -45,10 +47,17 @@ function ImageDetails({ item, onClose }) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [item, onClose])
   if (!item) return null
-  return <div className="admin-image-modal-scrim" role="presentation" onMouseDown={onClose}>
+  return <div className="admin-image-modal-scrim" role="presentation" onMouseDown={() => { if (!previewZoom.shouldIgnoreBackdropClick()) onClose() }}>
     <section className="admin-image-modal glass-strong" role="dialog" aria-modal="true" aria-label="图片详细信息" onMouseDown={(event) => event.stopPropagation()}>
       <button className="admin-modal-close" type="button" onClick={onClose} aria-label="关闭"><Icon name="x" size={18}/></button>
-      <img src={item.url} alt="生成图片"/>
+      <div ref={previewZoom.containerRef} className="admin-image-preview-stage">
+        <img src={item.url} alt="生成图片" style={previewZoom.imageStyle} {...previewZoom.imageHandlers}/>
+        <div className="admin-image-zoom" onClick={(event) => event.stopPropagation()}>
+          <button type="button" aria-label="缩小图片" disabled={!previewZoom.canZoomOut} onClick={previewZoom.zoomOut}>−</button>
+          <button type="button" aria-label="重置图片缩放" onClick={previewZoom.resetZoom}>{Math.round(previewZoom.zoom * 100)}%</button>
+          <button type="button" aria-label="放大图片" disabled={!previewZoom.canZoomIn} onClick={previewZoom.zoomIn}>＋</button>
+        </div>
+      </div>
       <div className="admin-image-details">
         <div><span>生成时间</span><b>{displayTime(item.createdAt)}</b></div>
         <div><span>模型</span><b>{item.model || '—'}</b></div>
