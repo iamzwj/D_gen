@@ -47,6 +47,16 @@ test('uploaded underscore filenames remain readable by persistent compliance rev
     const vision = calls.find((c) => Array.isArray(c.body?.messages?.[0]?.content) && c.body.messages[0].content.some((p) => p.type === 'image_url'))
     assert.ok(vision, 'vision completion request must include uploaded image')
     assert.equal(vision.body.messages[0].content.find((p) => p.type === 'image_url').image_url.url, `data:image/png;base64,${png.toString('base64')}`)
+    // Large high-resolution PNGs must be compressed to JPEG before calling the vision gateway.
+    const bigPng = await sharp({ create: { width: 2200, height: 2200, channels: 3, background: { r: 220, g: 230, b: 240 } } }).png().toBuffer()
+    const bigUpload = await call('/api/compliance/uploads', { name: 'big-poster.png', source: `data:image/png;base64,${bigPng.toString('base64')}` })
+    assert.equal(bigUpload.status, 201)
+    const bigReqId = randomUUID()
+    const bigCreated = await call('/api/compliance/tasks', { requestId: bigReqId, messages: [{ role: 'user', content: [{ type: 'text', text: '审核大图' }, { type: 'image_url', image_url: { url: bigUpload.data.url } }] }] })
+    assert.equal(bigCreated.status, 202)
+    await until(async () => { const { data } = await call(`/api/compliance/tasks/${bigReqId}`); assert.notEqual(data.task.status, 'failed', data.task.error); return data.task.status === 'succeeded' && data.task })
+    const bigVision = calls.findLast((c) => Array.isArray(c.body?.messages?.[0]?.content) && c.body.messages[0].content.some((p) => p.type === 'image_url'))
+    assert.match(bigVision.body.messages[0].content.find((p) => p.type === 'image_url').image_url.url, /^data:image\/jpeg;base64,/)
     for (const source of ['/api/waterfall/assets/../auth.json', '/api/waterfall/assets/%2e%2e%2fauth.json']) {
       const result = await call('/api/compliance/review', { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: source } }] }] })
       assert.equal(result.status, 500); assert.match(result.data.error, /不支持的图片地址/)

@@ -1194,8 +1194,36 @@ async function imageSourceToBuffer(source) {
   return (await imageSourceToData(source)).buffer
 }
 
+async function prepareVisionImage(image) {
+  const maxBytes = 350 * 1024
+  const maxEdge = 1600
+  try {
+    const meta = await sharp(image.buffer, { failOn: 'none', limitInputPixels: 64_000_000 }).metadata()
+    const needsResize = (meta.width || 0) > maxEdge || (meta.height || 0) > maxEdge
+    if (!needsResize && image.buffer.length <= maxBytes) return image
+    const background = meta.hasAlpha ? '#cbd5e1' : '#ffffff'
+    let buffer = await sharp(image.buffer, { failOn: 'none', limitInputPixels: 64_000_000 })
+      .rotate()
+      .resize({ width: maxEdge, height: maxEdge, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background })
+      .jpeg({ quality: 85, mozjpeg: true })
+      .toBuffer()
+    if (buffer.length > 500 * 1024) {
+      buffer = await sharp(image.buffer, { failOn: 'none', limitInputPixels: 64_000_000 })
+        .rotate()
+        .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
+        .flatten({ background })
+        .jpeg({ quality: 78, mozjpeg: true })
+        .toBuffer()
+    }
+    return { mimeType: 'image/jpeg', buffer }
+  } catch {
+    return image
+  }
+}
+
 async function analyzeImageLayout(sources, question = '') {
-  const images = await Promise.all(sources.map(imageSourceToData))
+  const images = await Promise.all(sources.map(async (source) => prepareVisionImage(await imageSourceToData(source))))
   const parts = [{ text: question ? `请逐张查看图片，结合用户的问题描述相关可见内容，准确转录与问题有关的文字；看不清或无法判断的地方明确说明，不要臆测。用户问题：${question.slice(0, 4000)}` : `你是品牌物料和门店店招的视觉检查器。逐张查看图片本身，只输出可直接观察到的事实，不做最终合规结论。
 
 必须检查并清楚描述：
