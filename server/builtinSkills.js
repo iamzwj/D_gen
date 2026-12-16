@@ -15,17 +15,17 @@ export const BUILTIN_SKILLS = [{
   updatedAt: '2026-10-23T00:00:00.000Z', publishedAt: '2026-10-23T00:00:00.000Z',
   markdown: `---\nname: pulin-title\ndescription: "生成朴里节风格的立体中文标题，适用于只制作标题视觉的生图任务。"\n---\n\n# 朴里节风格标题\n\n## 输入\n用户提供准确的主标题、副标题（可不填）和标题行数。\n\n## 视觉规则\n${PULIN_TITLE_RULES}\n\n## 使用方式\n在 D-Gen 生图中选择此 Skill，系统会自动附加标准参考图，占用一个参考图位置。下载的 Markdown 仅包含规则，不包含参考图文件。\n\n## 示例\n主标题两行：万科物业朴里节 羽球联赛赛事预告；副标题：提前了解羽球联赛赛程。\n`,
 }, {
-  id: 'image-to-editable-ppt', title: '图片转可编辑 PPT', summary: '上传一张图片，将文字、基础图形和图片素材重建为可编辑的 PowerPoint。',
+  id: 'image-to-editable-ppt', title: '图片转PPT', summary: '上传一张图片，将文字、基础图形和图片素材重建为可编辑的 PowerPoint。',
   category: '效率工具', author: 'D-Gen 内置', builtIn: true, canEdit: false, targets: ['chat'], referenceCount: 0,
   updatedAt: '2026-11-19T00:00:00.000Z', publishedAt: '2026-11-19T00:00:00.000Z',
-  markdown: `---\nname: image-to-editable-ppt\ndescription: "将单张图片重建为可编辑 PowerPoint。"\n---\n\n# 图片转可编辑 PPT\n\n在对话中上传一张图片并发送，系统识别文字、基础图形和图片素材，生成可下载的 PPTX。复杂视觉元素可能保留为图片，请检查文字与排版。\n`,
+  markdown: `---\nname: image-to-editable-ppt\ndescription: "将单张图片重建为可编辑 PowerPoint。"\n---\n\n# 图片转PPT\n\n在对话中上传一张图片并发送，系统识别文字、基础图形和图片素材，生成可下载的 PPTX。复杂视觉元素可能保留为图片，请检查文字与排版。\n`,
 }, {
   id: 'magazine-editorial-layout', title: '杂志风排版', summary: '将方案、复盘和汇报整理为清晰的杂志风 HTML 报告或演示稿。',
   category: '设计创作', author: 'D-Gen 内置', builtIn: true, canEdit: false, targets: ['chat'], referenceCount: 0,
   updatedAt: '2026-11-24T00:00:00.000Z', publishedAt: '2026-11-24T00:00:00.000Z',
   markdown: `---\nname: magazine-editorial-layout\ndescription: 将用户内容设计成杂志风 HTML 报告与演示稿。\n---\n\n# 杂志风排版\n\n依据用户需求组织真实内容，不编造数据、来源或案例；缺失信息标为待补。以编辑式层级、开放式网格、留白、细分隔线和清晰的标题建立秩序，不使用卡片堆砌、阴影或表情符号。默认冷灰纸面 #F2F5F8、深墨色 #0F172A、钴蓝 #155EEF，辅助翠绿 #008B74；用户给出品牌规范时优先遵循。使用系统字体栈，无外部依赖。图表优先用内联 SVG，标明单位与来源。\n\n## HTML 演示稿\n用户要求演示稿时，先规划逐页内容并等待确认；按内容分成 16:9 页面，每页突出一个结论，适配不同屏幕，提供页码、前后翻页及方向键。仅使用内联 CSS 和必要的内联 JavaScript，不引用外部字体、图片、脚本或网络；不声称已生成 PPTX。保留用户提供的名称、事实和数值。默认输出一份纵向连续滚动的静态 HTML 长页，完整展示所有章节和表格。只有明确要求演示稿、幻灯片或翻页时才采用分页。\n`,
 }, {
-  id: 'community-proposal-generator', title: '品牌社区营销方案生成器',
+  id: 'community-proposal-generator', title: '社区营销方案',
   summary: '按品牌、渠道、周期和产品线制定社区营销方案，梳理执行日历、报价和数据口径。',
   category: '营销策划', author: 'D-Gen 内置', builtIn: true, canEdit: false, targets: ['chat'], referenceCount: 0,
   updatedAt: '2026-12-10T00:00:00.000Z', publishedAt: '2026-12-04T00:00:00.000Z',
