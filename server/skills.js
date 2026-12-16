@@ -78,7 +78,8 @@ export function installSkills(app, { dataDir, requireAuth, complete }) {
   const taskView = ({ id, skillId, mode, status, result, error, model, createdAt }) => ({ id, skillId, mode, status, result, error, model, createdAt })
   const route = (fn) => async (req, res, next) => { try { await fn(req, res) } catch (error) { next(error) } }
   app.get('/api/skills', requireAuth, (req, res) => {
-    const list = [...(req.query.mine === '1' ? [] : BUILTIN_SKILLS), ...store.skills.filter((s) => req.query.mine !== '1' || s.ownerId === req.user.id).map((s) => snapshot(s, req.user, req.query.mine === '1')).filter(Boolean)]
+    const listedBuiltins = BUILTIN_SKILLS.filter((skill) => !['pulin-title', 'magazine-editorial-layout'].includes(skill.id))
+    const list = [...(req.query.mine === '1' ? [] : listedBuiltins), ...store.skills.filter((s) => req.query.mine !== '1' || s.ownerId === req.user.id).map((s) => snapshot(s, req.user, req.query.mine === '1')).filter(Boolean)]
     res.set('Cache-Control', 'no-store').json({ skills: list.filter((s) => !req.query.target || skillTargets(s).includes(req.query.target)) })
   })
   app.post('/api/skills', requireAuth, route((req, res) => {
