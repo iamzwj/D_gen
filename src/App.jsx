@@ -1677,6 +1677,13 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     followLatestResult.current = true
   }
 
+  function followTextAnswer() {
+    const pane = conversationScrollRef.current
+    if (!pane) return
+    const remaining = pane.scrollHeight - pane.scrollTop - pane.clientHeight
+    followLatestResult.current = remaining <= 32 ? 'answer' : false
+  }
+
   function updateMessages(nextMessages) {
     messagesRef.current = nextMessages
     setMessages(nextMessages)
@@ -1723,7 +1730,16 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
 
   useLayoutEffect(() => {
     if (!followLatestResult.current || !conversationScrollRef.current) return
-    conversationScrollRef.current.scrollTop = conversationScrollRef.current.scrollHeight
+    const pane = conversationScrollRef.current
+    const answer = followLatestResult.current === 'answer'
+      ? Array.from(pane.querySelectorAll('.text-list > .has-copy-control')).at(-1)
+      : null
+    if (answer) {
+      const offset = answer.getBoundingClientRect().top - pane.getBoundingClientRect().top
+      pane.scrollTop += offset - 20
+    } else if (followLatestResult.current === true) {
+      pane.scrollTop = pane.scrollHeight
+    }
     followLatestResult.current = false
   }, [messages])
 
@@ -1740,6 +1756,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         void (task.imageTaskId ? imageReply(task.imageTaskId) : waitForTextTask(type === 'compliance' ? 'compliance' : 'text', task.id)).then(async (result) => {
           if (task.htmlConversion && !extractPresentation(result.content)) throw new Error('HTML 生成不完整，请重新生成')
           if (!messagesRef.current.some((message) => message.taskId === task.id)) {
+            if (!task.imageTaskId && (type === 'chat' || type === 'strategy')) followTextAnswer()
             updateMessages([...messagesRef.current, { role: 'assistant', taskId: task.id, htmlConversion: task.htmlConversion, complianceBrand: conversation.brand, content: result.content, urls: result.urls, layoutSkillId: task.layoutSkillId, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(task.startedAt).getTime() }])
           }
           if (!task.htmlConversion && type === 'strategy' && (task.activityContext || conversation.activityContext)?.format === 'content') {
@@ -2077,8 +2094,9 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       const systemPrompt = type === 'compliance' ? buildComplianceSystemPrompt(brand, copy.systemPrompt) : [copy.systemPrompt, type === 'strategy' && ACTIVITY_ANSWER_INSTRUCTIONS].filter(Boolean).join('\n\n')
       const result = await generatePersistentText(type === 'compliance' ? 'compliance' : 'text', requestId, { messages: requestMessages, systemPrompt, webSearch, ...(usesTextModel ? { textModel } : {}), ...(type === 'chat' ? { imageAnalysisMode: 'general', knowledge: chatKnowledge } : {}), ...(selectedChatSkill ? { skillId: selectedChatSkill.id } : {}), searchQuery: type === 'strategy' ? [content, activityContext.identity, activityContext.scope, activityContext.campaign].filter(Boolean).join(' ') : content, ...(type === 'strategy' ? { activityContext, knowledge: {} } : {}), ...(type === 'compliance' ? { complianceBrand: brand } : {}) })
       const completedMessages = messagesRef.current.some((message) => message.taskId === requestId) ? messagesRef.current : [...messagesRef.current, { role: 'assistant', taskId: requestId, content: result.content, layoutSkillId: selectedChatSkill?.id, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(startedAt).getTime() }]
+      if (type === 'chat' || type === 'strategy') followTextAnswer()
+      else scrollToLatestResult()
       updateMessages(completedMessages)
-      scrollToLatestResult()
       if (type === 'strategy') saveTaskState(completedMessages)
       if (type === 'strategy' && activityContext.format === 'content' && !result.content?.startsWith('[HTML演示稿规划]')) {
         const pages = activityContentPages(result.content)
