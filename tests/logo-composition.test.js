@@ -99,3 +99,22 @@ test('Logo review respects filtered candidate models instead of retrying cooled-
   assert.deepEqual(tried, ['gemini-3.7-flash'])
   assert.equal(review.model, 'gemini-3.7-flash')
 })
+
+test('colored logo on same-hue teal/green gradient auto-switches to official white reversed logo cleanly', async () => {
+  const tealSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0ea888"/><stop offset="1" stop-color="#22d3a8"/></linearGradient></defs><rect width="900" height="1200" fill="url(#g)"/></svg>')
+  const tealBg = await sharp(tealSvg).png().toBuffer()
+  const coloredLogo = await sharp({ create: { width: 160, height: 50, channels: 4, background: '#00b38a' } }).png().toBuffer()
+  const whiteLogo = await sharp({ create: { width: 160, height: 50, channels: 4, background: '#ffffff' } }).png().toBuffer()
+  const result = await composeBrandLogo(tealBg, coloredLogo, { boxes: [], alternateLogo: whiteLogo })
+  assert.equal(result.placement.switchedToAlternate, true)
+  assert.equal(result.placement.backdrop, null)
+  const crop = await sharp(result.buffer).extract({ left: result.placement.left + 10, top: result.placement.top + 10, width: 10, height: 10 }).removeAlpha().raw().toBuffer()
+  assert.ok(crop[0] > 240 && crop[1] > 240 && crop[2] > 240, 'switched white logo should be crisp white on teal background')
+})
+
+test('top-left text or pill badge clutter refuses blind logo overlap even when boxes is empty', async () => {
+  const badgeSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#f7f7f5"/><rect x="40" y="40" width="260" height="58" rx="29" fill="#00b38a"/><text x="68" y="78" font-size="30" font-weight="bold" fill="#ffffff">03/05 卫浴局改</text></svg>')
+  const img = await sharp(badgeSvg).png().toBuffer()
+  const logo = await sharp({ create: { width: 160, height: 50, channels: 4, background: '#00b38a' } }).png().toBuffer()
+  await assert.rejects(composeBrandLogo(img, logo, { boxes: [] }), /左上角Logo预留区包含文字或复杂图形/)
+})

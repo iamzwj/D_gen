@@ -29,7 +29,8 @@ export function useActivityImages(conversationId, enabled) {
           write(rows => rows.map(r => r.id === record.id ? { ...r, taskId, status: 'running' } : r))
         }
         const result = await waitForConversationImageTask(taskId)
-        write(rows => rows.map(r => r.id === record.id ? { ...r, taskId, status: 'succeeded', urls: result.urls } : r))
+        const brandWarning = result.task?.slots?.find((slot) => slot.brandWarning)?.brandWarning || ''
+        write(rows => rows.map(r => r.id === record.id ? { ...r, taskId, status: 'succeeded', urls: result.urls, brandWarning } : r))
       } catch (error) { const message = /品牌颜色规范尚未发布/.test(error.message) ? `${error.message} 请在知识库中发布该品牌的标准色后重试。` : error.message; write(rows => rows.map(r => r.id === record.id ? { ...r, status: 'failed', error: message, retryable: Boolean(error.terminal && r.taskId) } : r)) }
     })().finally(() => running.delete(runtimeKey))
     running.set(runtimeKey, operation)
@@ -86,6 +87,7 @@ export function ActivityImageResults({ records, onRetry }) {
       <img src={url} alt={r.prompt}/>
     </button>
     <button type="button" className="activity-image-download" onClick={() => download(url, r.prompt)}>下载图片</button>
+    {r.brandWarning && <small className="activity-brand-warning" role="status">{r.brandWarning}</small>}
   </div>)}</article>)}
     {preview && <ImagePreview {...preview} onClose={() => setPreview(null)}/>}
   </div>
