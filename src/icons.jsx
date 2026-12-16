@@ -1,6 +1,7 @@
 export function Icon({ name, size = 20 }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
   const paths = {
+    redo: <path d="M21 4v6h-6M21 10a9 9 0 1 0-2.3 8.1"/>,
     image: <><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 17 4.8-4.8a2 2 0 0 1 2.8 0L16 16.5"/><path d="m14 14.5 1.2-1.2a2 2 0 0 1 2.8 0l2 2"/></>,
     video: <><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3Z"/><path d="m8.5 10 3 2-3 2Z"/></>,
     chat: <path d="M4 19.5v-3A8.5 8.5 0 1 1 7.5 19H5Z"/>,

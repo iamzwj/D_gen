@@ -1035,7 +1035,8 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 @media (max-width: 540px) { .new-chat-shortcuts { grid-template-columns: 1fr; } }
 
 .chat-reply-actions{display:flex;align-items:center;gap:8px}
-.assistant-turn .chat-reply-actions .message-copy-button.with-label{position:static}
+.assistant-turn .chat-reply-actions .message-copy-button{position:static;margin:0}
+.chat-reply-actions .message-copy-button:not(.with-label) svg{width:16px;height:16px}
 .chat-reply-actions:has(.generate-answer-html) { flex-wrap: wrap; }
 .chat-reply-actions button:disabled{cursor:not-allowed;filter:opacity(.5)}
 

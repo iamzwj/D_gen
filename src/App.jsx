@@ -546,7 +546,7 @@ function AnswerText({ content, trailing, diagrams = true }) {
   })}</div>
 }
 
-export function ActivityAnswer({ content, sources, htmlAction }) {
+export function ActivityAnswer({ content, sources, htmlAction, redoAction }) {
   const { before, title, answer, after } = splitActivityAnswer(activityVisibleText(content))
   const copyContent = [title, answer].filter(Boolean).join('\n\n')
   return <div className="activity-answer">
@@ -563,7 +563,8 @@ export function ActivityAnswer({ content, sources, htmlAction }) {
     {(after || before) && <details className="activity-answer-notes activity-brief"><summary>补充说明</summary><AnswerText content={[before, after].filter(Boolean).join('\n\n')}/></details>}
     {htmlAction && <div className="chat-reply-actions">
       {htmlAction}
-      {copyContent && <MessageCopyButton content={copyContent} label copyLabel="复制正式答案"/>}
+      {copyContent && <MessageCopyButton content={copyContent} copyLabel="复制正式答案"/>}
+      {redoAction}
     </div>}
   </div>
 }
@@ -1982,7 +1983,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     const confirmingPlan = /^(?:确认(?:规划|方案|生成)?|按(?:此|这个|以上)(?:规划|方案)?(?:生成|制作)?|开始生成)[。！!\s]*$/.test(content)
     const pendingSkillId = confirmingPlan && previousReply?.content?.startsWith('[HTML演示稿规划]') ? previousReply.layoutSkillId : null
     const selectedChatSkill = type === 'strategy'
-      ? (pendingSkillId ? activitySkills.find(skill => skill.id === pendingSkillId) : activitySkill.selected)
+      ? ((redo?.skillId || pendingSkillId) ? activitySkills.find(skill => skill.id === (redo?.skillId || pendingSkillId)) : activitySkill.selected)
       : type === 'chat' && (redo?.skillId ? chatSkill.skills.find(skill => skill.id === redo.skillId) : chatSkill.selected
         || (pendingSkillId ? chatSkill.skills.find(skill => skill.id === pendingSkillId) : automaticChatSkill(chatSkill.skills, content, generateImage ? 'image' : 'chat')))
     if ((pendingSkillId || redo?.skillId) && ['chat', 'strategy'].includes(type) && !selectedChatSkill) {
@@ -2179,18 +2180,25 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         const htmlAction = canWriteStrategyHtml(type, message, priorRequest)
           ? <button type="button" className="ppt-download-button generate-answer-html" disabled={!textModel || runningRequests.length > 0} onClick={() => void writeStrategyHtml(message)}>生成 HTML</button>
           : null
+        const redoAction = !message.htmlConversion && messages.slice(0, index).some(item => item.role === 'user') && (
+          <button className={htmlAction ? 'message-copy-button' : 'message-copy-button with-label'} type="button"
+            title="重做" aria-label="重做" disabled={runningRequests.length > 0 || (type === 'strategy' && activityContext.format === 'image')}
+            onClick={() => redoReply(index)}>
+            {htmlAction ? <Icon name="redo" size={16}/> : '重做'}
+          </button>
+        )
         const answerBody = htmlAction ? activityFormalMarkdown(activityVisibleText(displayContent)) : activityVisibleText(displayContent)
         return <div ref={messageRef} className="assistant-turn text-answer has-copy-control" key={index}>
           {message.skillSnapshot?.title && message.skillSnapshot.id !== 'magazine-editorial-layout' && <div className="task-elapsed">使用 Skill · {skillDisplayName(message.skillSnapshot.title)}</div>}
           {message.elapsedMs != null && <div className="task-elapsed">耗时 {formatElapsed(message.elapsedMs)}</div>}
-          {type === 'strategy' ? <ActivityAnswer content={displayContent} sources={message.sources} htmlAction={htmlAction}/> : <>
+          {type === 'strategy' ? <ActivityAnswer content={displayContent} sources={message.sources} htmlAction={htmlAction} redoAction={redoAction}/> : <>
             {type === 'compliance' ? <ComplianceReport content={message.content} brand={message.complianceBrand || conversation?.brand || brand}/> : <AnswerText content={answerBody} trailing={message.pptTaskId ? <span className="ppt-copy-action"><MessageCopyButton content={displayContent}/></span> : null}/>}
             <ActivityHtmlResult content={message.content}/>
             <TextSources sources={message.sources}/>
             {type === 'chat' && !message.pptTaskId ? <div className="chat-reply-actions">
               {htmlAction}
-              {replyHtml ? <button className="message-copy-button with-label" type="button" onClick={() => downloadActivityHtml(replyHtml)}><Icon name="download" size={16}/>下载 HTML</button> : <MessageCopyButton content={htmlAction ? answerBody : message.content} label copyLabel="复制"/>}
-              {!message.htmlConversion && messages.slice(0, index).some(item => item.role === 'user') && <button className="message-copy-button with-label" type="button" disabled={runningRequests.length > 0} onClick={() => redoReply(index)}>重做</button>}
+              {replyHtml ? <button className="message-copy-button with-label" type="button" onClick={() => downloadActivityHtml(replyHtml)}><Icon name="download" size={16}/>下载 HTML</button> : <MessageCopyButton content={htmlAction ? answerBody : message.content} label={!htmlAction} copyLabel="复制"/>}
+              {redoAction}
             </div> : !message.pptTaskId && <MessageCopyButton content={type === 'compliance' ? formatComplianceReport(message.content) : message.content} label={type !== 'compliance'} copyLabel={type === 'chat' ? '复制' : undefined}/>}
           </>}
           {presentationPlan && index === messages.length - 1 && <div className="ppt-result-actions"><button type="button" className="ppt-download-button" onClick={() => submit('确认规划')} disabled={runningRequests.length > 0}>确认规划，生成 HTML</button><span>也可以直接输入修改意见</span></div>}
