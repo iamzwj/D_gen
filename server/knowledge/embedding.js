@@ -15,7 +15,10 @@ export function createEmbedder(cacheDir) {
       if (error) job.reject(new Error(error)); else job.resolve(vectors)
     })
     const fail = (error) => { for (const job of pending.values()) { clearTimeout(job.timer); job.reject(error) }; pending.clear(); if (worker === instance) worker = null }
-    instance.on('error', fail)
+    instance.on('error', (error) => {
+      console.error('knowledge-embedder-worker-error', error?.message || error)
+      fail(new Error('本地向量检索服务初始化失败，请稍后重试'))
+    })
     instance.on('exit', (code) => { if (code) fail(new Error('本地向量模型进程退出，请重试')) })
   }
   function embed(texts) {

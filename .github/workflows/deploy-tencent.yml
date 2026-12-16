@@ -123,10 +123,18 @@ jobs:
               sudo apt-get install -y --no-install-recommends ffmpeg
             fi
             # Reclaim only reproducible package caches, never uploaded user data.
-            npm cache clean --force
             sudo apt-get clean
             df -h .
-            ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
+            # Only run npm ci when dependencies actually changed or node_modules
+            # is missing. Running npm ci unconditionally wipes node_modules for
+            # ~25s while production Node is still serving traffic, breaking
+            # worker_threads (e.g. knowledge vectorWorker) mid-request.
+            if [ ! -d node_modules ] || ! git diff --quiet "$previous_revision" HEAD -- package.json package-lock.json; then
+              npm cache clean --force
+              ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
+            else
+              echo 'Dependencies unchanged: keeping existing node_modules intact.'
+            fi
             # Warm and validate the local multilingual model before restarting production.
             DIEFA_DATA_DIR=/home/ubuntu/17_design/data node server/knowledge/warmModel.js
             # Keep the served directory intact until the replacement is complete.
