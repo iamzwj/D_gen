@@ -48,3 +48,20 @@
 .kb-single-space .kb-actions button { white-space: nowrap; }
 .kb-single-space .kb-tabs > button:not(.active):not(:hover) { background: transparent; }
 .kb-single-space .kb-list-heading p { margin: 0; }
+
+/* Keep the current brand controls visible while the brand list scrolls. */
+.knowledge-picker .composer-select-menu:has(.kb-generation-brand) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.knowledge-picker .composer-select-menu:has(.kb-generation-brand) .composer-select-options {
+  flex: 1 1 auto;
+  min-height: 2.375rem;
+  overflow-y: auto;
+}
+.knowledge-picker .composer-select-footer:has(.kb-generation-brand) {
+  flex: 0 1 auto;
+  max-height: min(285px, calc(55vh - 3.5rem));
+  overflow-y: auto;
+}
