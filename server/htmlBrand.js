@@ -12,7 +12,7 @@ export function htmlBrandPrompt(brand) {
   return [
     '保留当前版式、字体、背景、正文色和组件，只应用以下品牌强调色及正式 Logo。',
     brand.accent && `仅把高亮和强调色设为 var(--dgen-brand-accent, ${brand.accent})，保持其余配色及字面内容。`,
-    brand.logo && `在${brand.topRight ? '封面右上角' : '封面或顶部页眉'}留出空间，输出一次 ${logoMarker}，系统会放入正式 Logo；不要自行绘制、替换或猜测 Logo。`,
+    brand.logo && `在${brand.topRight ? '封面右上角' : '封面或顶部页眉'}留出空间，输出一次 ${logoMarker}，系统会放入正式 Logo；Logo 已含品牌字标，标识区域只保留占位符，禁止在旁边重复排印中英文品牌名或自行绘制 Logo。标题与正文可正常提及品牌。`,
     !brand.logo && '当前没有正式 Logo 素材，省略 Logo。',
   ].filter(Boolean).join('\n')
 }
