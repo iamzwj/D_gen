@@ -81,3 +81,46 @@ test('popular catalog is immediately visible behind login and preview reuses its
     assert.equal(requested.length,1); assert.ok(requested[0].includes(skill.commit)); assert.ok(requested[0].startsWith('https://raw.githubusercontent.com/'))
   } finally { server.closeAllConnections(); await new Promise(r=>server.close(r)); fs.rmSync(dir,{recursive:true,force:true}) }
 })
+
+test('preview falls back to Git smart HTTP and jsDelivr when GitHub REST API is rate limited', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'external-skill-fallback-'))
+  const commit = 'c'.repeat(40)
+  const markdown = '---\nname: image-to-editable-ppt\ndescription: Rebuild slide images into editable PPTX\n---\n\n# Image to Editable PPT'
+  const requested = []
+  const app = express(); app.use(express.json())
+  installExternalSkills(app, {
+    dataDir: dir,
+    requireAuth(req, _res, next) { req.user = { id: 'alice' }; next() },
+    fetchImpl: async (url) => {
+      requested.push(url)
+      if (url.startsWith('https://api.github.com/')) return new Response('API rate limit exceeded', { status: 403 })
+      if (url.includes('/info/refs?service=git-upload-pack')) return new Response(`001e# service=git-upload-pack\n00000159${commit} HEAD\0multi_ack\n`)
+      if (url.startsWith('https://data.jsdelivr.com/v1/packages/gh/')) {
+        return Response.json({ files: [{ name: '/README.md' }, { name: '/skills/image-to-editable-ppt/SKILL.md' }, { name: '/skills/image-to-editable-ppt/scripts/run.py' }] })
+      }
+      if (url.startsWith('https://raw.githubusercontent.com/')) throw new DOMException('timeout', 'TimeoutError')
+      if (url.startsWith('https://cdn.jsdelivr.net/gh/')) return new Response(markdown, { headers: { 'content-type': 'text/plain' } })
+      return new Response('not found', { status: 404 })
+    },
+  })
+  app.use((e, _req, res, _next) => res.status(e.status || 500).json({ error: e.message }))
+  const server = app.listen(0, '127.0.0.1'); await new Promise((r) => server.once('listening', r))
+  const base = `http://127.0.0.1:${server.address().port}/api/skills/external`
+  try {
+    const res = await fetch(`${base}/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'ningzimu/image-to-editable-ppt-skill', name: 'image-to-editable-ppt' }),
+    })
+    assert.equal(res.status, 200)
+    const { preview } = await res.json()
+    assert.equal(preview.commit, commit)
+    assert.equal(preview.path, 'skills/image-to-editable-ppt/SKILL.md')
+    assert.equal(preview.markdown, markdown)
+    assert.equal(preview.compatibility.usable, false)
+    assert.deepEqual(preview.compatibility.dependencies, ['scripts/run.py'])
+    assert.ok(requested.some((u) => u.includes('/info/refs?service=git-upload-pack')))
+    assert.ok(requested.some((u) => u.startsWith('https://data.jsdelivr.com/v1/packages/gh/')))
+    assert.ok(requested.some((u) => u.startsWith('https://cdn.jsdelivr.net/gh/')))
+  } finally { server.closeAllConnections(); await new Promise((r) => server.close(r)); fs.rmSync(dir, { recursive: true, force: true }) }
+})

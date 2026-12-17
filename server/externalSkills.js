@@ -34,9 +34,17 @@ export function installExternalSkills(app, { dataDir, requireAuth, fetchImpl = f
       }
     }
   }
+  let githubApiLimitedUntil = 0
   async function remoteOnce(url, json, limit, timeout = 20000) {
-    const response = await fetchImpl(url, { headers: { Accept: json ? 'application/json' : 'text/plain', 'User-Agent': 'DGen-Skill-Discovery' }, signal: AbortSignal.timeout(timeout) })
-    if (!response.ok) throw fail(response.status === 429 || response.status === 403 ? '来源服务暂时限流，请稍后重试' : `读取 Skill 来源失败（HTTP ${response.status}）`, 502)
+    const githubToken = url.startsWith('https://api.github.com/') ? String(process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '').trim() : ''
+    const headers = { Accept: json ? 'application/json' : 'text/plain', 'User-Agent': 'DGen-Skill-Discovery', ...(githubToken ? { Authorization: `Bearer ${githubToken}` } : {}) }
+    const response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(timeout) })
+    if (!response.ok) {
+      if ((response.status === 429 || response.status === 403) && url.startsWith('https://api.github.com/')) {
+        githubApiLimitedUntil = Date.now() + 10 * 60 * 1000
+      }
+      throw fail(response.status === 429 || response.status === 403 ? '来源服务暂时限流，请稍后重试' : `读取 Skill 来源失败（HTTP ${response.status}）`, 502)
+    }
     if (Number(response.headers.get('content-length')) > limit) throw fail('来源文件过大，无法安全读取', 422)
     const reader = response.body.getReader(), chunks = []; let size = 0
     try { while (true) { const { value, done } = await reader.read(); if (done) break; size += value.byteLength; if (size > limit) { await reader.cancel(); throw fail('来源文件过大，无法安全读取', 422) }; chunks.push(Buffer.from(value)) } } finally { reader.releaseLock() }
@@ -44,26 +52,55 @@ export function installExternalSkills(app, { dataDir, requireAuth, fetchImpl = f
     if (!json) return text
     try { return JSON.parse(text) } catch { throw fail('来源服务返回格式不完整，请重试', 502) }
   }
-  const rawUrl = (r) => `https://raw.githubusercontent.com/${r.source}/${r.commit}/${r.path.split('/').map(encodeURIComponent).join('/')}`
+  const encodedPath = (r) => r.path.split('/').map(encodeURIComponent).join('/')
+  const rawUrl = (r) => `https://raw.githubusercontent.com/${r.source}/${r.commit}/${encodedPath(r)}`
+  const cdnUrl = (r) => `https://cdn.jsdelivr.net/gh/${r.source}@${r.commit}/${encodedPath(r)}`
   async function readMarkdown(record) {
     try { return await remoteOnce(rawUrl(record), false, 240000, 10000) } catch {
-      // GitHub's raw domain can be unreliable on the deployment network.
-      const data = await remote(`https://api.github.com/repos/${record.source}/contents/${record.path.split('/').map(encodeURIComponent).join('/')}?ref=${record.commit}`, true, 400000)
-      if (data.type !== 'file' || data.encoding !== 'base64' || !data.content || data.size > 240000) throw fail('来源 MD 文件格式或大小不支持', 422)
-      const buffer = Buffer.from(data.content, 'base64')
-      if (buffer.length > 240000) throw fail('来源 MD 文件过大', 422)
-      return buffer.toString('utf8')
+      try { return await remoteOnce(cdnUrl(record), false, 240000, 10000) } catch {
+        // GitHub's raw/CDN domains can occasionally fail; fall back to GitHub Contents API.
+        const data = await remote(`https://api.github.com/repos/${record.source}/contents/${encodedPath(record)}?ref=${record.commit}`, true, 400000)
+        if (data.type !== 'file' || data.encoding !== 'base64' || !data.content || data.size > 240000) throw fail('来源 MD 文件格式或大小不支持', 422)
+        const buffer = Buffer.from(data.content, 'base64')
+        if (buffer.length > 240000) throw fail('来源 MD 文件过大', 422)
+        return buffer.toString('utf8')
+      }
+    }
+  }
+  async function resolveHeadCommit(source) {
+    if (Date.now() >= githubApiLimitedUntil) {
+      try {
+        const shaValue = (await remote(`https://api.github.com/repos/${source}/commits/HEAD`, true)).sha
+        if (/^[a-f0-9]{40}$/.test(shaValue)) return shaValue
+      } catch { /* Fall back to Git smart HTTP info/refs which has no REST API rate limit. */ }
+    }
+    const refs = await remoteOnce(`https://github.com/${source}.git/info/refs?service=git-upload-pack`, false, 500_000, 15000)
+    const match = refs.match(/([a-f0-9]{40}) HEAD(?:\0|\s)/)
+    if (!match) throw fail('无法确认来源版本', 502)
+    return match[1]
+  }
+  async function resolveRepoTree(source, commit) {
+    if (Date.now() >= githubApiLimitedUntil) {
+      try {
+        return await remote(`https://api.github.com/repos/${source}/git/trees/${commit}?recursive=1`, true)
+      } catch { /* Fall back to jsDelivr package manifest which has no GitHub REST API rate limit. */ }
+    }
+    const manifest = await remoteOnce(`https://data.jsdelivr.com/v1/packages/gh/${source}@${commit}?structure=flat`, true, 3_000_000, 15000)
+    if (!Array.isArray(manifest?.files)) throw fail('无法读取来源文件列表', 502)
+    return {
+      tree: manifest.files.map((entry) => ({ path: String(entry.name || '').replace(/^\/+/, ''), type: 'blob', mode: '100644' })),
+      truncated: false,
     }
   }
   const sourceTrees = new Map()
   async function sourceTree(source, pinnedCommit) {
     const key = `${source}:${pinnedCommit || 'HEAD'}`
     const cached = sourceTrees.get(key)
-    if (cached && Date.now() - cached.at < 600000) return cached.promise
+    if (cached && Date.now() - cached.at < 1800000) return cached.promise
     const promise = (async () => {
-      const commit = pinnedCommit || (await remote(`https://api.github.com/repos/${source}/commits/HEAD`, true)).sha
+      const commit = pinnedCommit || await resolveHeadCommit(source)
       if (!/^[a-f0-9]{40}$/.test(commit)) throw fail('无法确认来源版本', 502)
-      return { commit, tree: await remote(`https://api.github.com/repos/${source}/git/trees/${commit}?recursive=1`, true) }
+      return { commit, tree: await resolveRepoTree(source, commit) }
     })().catch((error) => { sourceTrees.delete(key); throw error })
     if (sourceTrees.size >= 60) sourceTrees.delete(sourceTrees.keys().next().value)
     sourceTrees.set(key, { at: Date.now(), promise }); return promise
