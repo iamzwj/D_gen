@@ -89,7 +89,7 @@ jobs:
           set -euo pipefail
           scp -i ~/.ssh/id_ed25519 .deployment.env "$SERVER_USER@$SERVER_HOST:$SERVER_APP_DIR/.env.next"
           # Unstick any orphaned git pull left behind by a previously cancelled SSH deploy.
-          ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" 'pkill -f "git pull --ff-only.*origin main" || true'
+          ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" 'pkill -f "[g]it pull --ff-only.*origin main" || true'
           remote_head=$(ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" "cd $SERVER_APP_DIR && git rev-parse HEAD")
           local_head=$(git rev-parse HEAD)
           echo "Remote HEAD: $remote_head -> Local HEAD: $local_head"
