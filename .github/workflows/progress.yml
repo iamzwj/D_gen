@@ -1,0 +1,25 @@
+name: Guide transfer progress
+on:
+  push:
+    branches: [guide-progress-7c7fb68]
+permissions:
+  contents: read
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: public
+          persist-credentials: false
+      - name: Publish verified guide files
+        env:
+          DEPLOY_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
+          ssh ubuntu@49.235.121.231 'find /tmp/tmp.*/ -maxdepth 1 -user ubuntu -name "part-??" -mmin -60 -printf "%f %s\n" 2>/dev/null | sort; stat -c %s /home/ubuntu/17_design/dist/media/dgen-guide-demo.mp4'
