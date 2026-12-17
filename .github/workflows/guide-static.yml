@@ -1,0 +1,38 @@
+name: Publish guide assets
+on:
+  push:
+    branches: [guide-static-7c7fb68]
+permissions:
+  contents: read
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: public
+          persist-credentials: false
+      - name: Publish verified guide files
+        env:
+          DEPLOY_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
+          cd public
+          files="media/dgen-guide-demo.mp4 media/dgen-guide-cover.png dgen-guide.html"
+          sha256sum $files > hashes
+          tar cf - hashes $files | ssh ubuntu@49.235.121.231 'set -eu
+            cd /home/ubuntu/17_design
+            tmp=$(mktemp -d)
+            tar xf - -C "$tmp"
+            (cd "$tmp" && sha256sum -c hashes)
+            test -d dist/media
+            for file in media/dgen-guide-cover.png media/dgen-guide-demo.mp4 dgen-guide.html; do
+              chmod 644 "$tmp/$file"
+              mv "$tmp/$file" "dist/$file"
+            done
+            cd dist && sha256sum -c "$tmp/hashes"'
