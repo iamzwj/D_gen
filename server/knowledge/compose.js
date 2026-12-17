@@ -30,27 +30,6 @@ async function backgroundAt(image, region, base, requireFlat) {
   return { r: rgb[0], g: rgb[1], b: rgb[2] }
 }
 
-// Measure sharp high-contrast edges inside the target anchor so text/pill badges
-// (e.g. "02/05 厨房局改") are caught while smooth color gradients still pass.
-async function anchorSharpEdgeRatio(image, region) {
-  const { data, info } = await sharp(image).extract(region).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-  const { width, height, channels } = info
-  if (width < 2 || height < 2) return 0
-  let sharpEdges = 0
-  const total = (width - 1) * (height - 1)
-  for (let y = 0; y < height - 1; y++) {
-    for (let x = 0; x < width - 1; x++) {
-      const i = (y * width + x) * channels
-      const r = i + channels
-      const d = i + width * channels
-      const dx = Math.max(Math.abs(data[i] - data[r]), Math.abs(data[i + 1] - data[r + 1]), Math.abs(data[i + 2] - data[r + 2]))
-      const dy = Math.max(Math.abs(data[i] - data[d]), Math.abs(data[i + 1] - data[d + 1]), Math.abs(data[i + 2] - data[d + 2]))
-      if (dx >= 36 || dy >= 36) sharpEdges++
-    }
-  }
-  return total > 0 ? sharpEdges / total : 0
-}
-
 // Compute mean RGB over opaque pixels only (avoiding skew from transparent padding).
 async function logoInkRgb(mark) {
   const { data, info } = await sharp(mark).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -115,10 +94,6 @@ export async function composeBrandLogo(image, logo, { boxes = [], alternateLogo 
     // Moving an old mark must not cover a title or subject at the new anchor.
     const area = await sharp(cleaned).extract({ left, top, width: meta.width, height: meta.height }).removeAlpha().stats()
     if (area.channels.slice(0, 3).some((c) => c.max - c.min > 18)) throw new Error('等距Logo位置包含文字或复杂画面，未自动覆盖，请人工核对')
-  } else {
-    // Even when no old logo was detected, refuse to stamp blindly over sharp text/badges in the top-left corner.
-    const edgeRatio = await anchorSharpEdgeRatio(cleaned, { left, top, width: meta.width, height: meta.height })
-    if (edgeRatio > 0.018) throw new Error('左上角Logo预留区包含文字或复杂图形，未强制覆盖，请重生成或调整排版')
   }
   const background = await backgroundAt(cleaned, { left, top, width: meta.width, height: meta.height }, base, false)
   let ink = await logoInkRgb(mark)

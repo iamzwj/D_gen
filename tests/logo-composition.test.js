@@ -112,9 +112,13 @@ test('colored logo on same-hue teal/green gradient auto-switches to official whi
   assert.ok(crop[0] > 240 && crop[1] > 240 && crop[2] > 240, 'switched white logo should be crisp white on teal background')
 })
 
-test('top-left text or pill badge clutter refuses blind logo overlap even when boxes is empty', async () => {
-  const badgeSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#f7f7f5"/><rect x="40" y="40" width="260" height="58" rx="29" fill="#00b38a"/><text x="68" y="78" font-size="30" font-weight="bold" fill="#ffffff">03/05 卫浴局改</text></svg>')
-  const img = await sharp(badgeSvg).png().toBuffer()
+test('natural outdoor foliage or textured top-left background still composites logo cleanly without failing', async () => {
+  const foliageSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#d8efff"/><circle cx="70" cy="60" r="28" fill="#5fb848"/><circle cx="120" cy="75" r="24" fill="#7acc5a"/><circle cx="165" cy="55" r="22" fill="#4aa13a"/></svg>')
+  const img = await sharp(foliageSvg).png().toBuffer()
   const logo = await sharp({ create: { width: 160, height: 50, channels: 4, background: '#00b38a' } }).png().toBuffer()
-  await assert.rejects(composeBrandLogo(img, logo, { boxes: [] }), /左上角Logo预留区包含文字或复杂图形/)
+  const whiteLogo = await sharp({ create: { width: 160, height: 50, channels: 4, background: '#ffffff' } }).png().toBuffer()
+  const result = await composeBrandLogo(img, logo, { boxes: [], alternateLogo: whiteLogo })
+  assert.ok(result.buffer.length > 0)
+  assert.equal(result.placement.left, Math.floor(900 * 0.055))
+  assert.equal(result.placement.top, Math.floor(900 * 0.055))
 })
