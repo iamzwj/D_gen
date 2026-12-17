@@ -7,7 +7,7 @@ permissions:
 jobs:
   guide:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,10 +25,16 @@ jobs:
           cd public
           files="media/dgen-guide-demo.mp4 media/dgen-guide-cover.png dgen-guide.html"
           sha256sum $files > hashes
-          tar cf - hashes $files | ssh ubuntu@49.235.121.231 'set -eu
+          export host=ubuntu@49.235.121.231
+          export stage=$(ssh "$host" 'mktemp -d')
+          [[ "$stage" =~ ^/tmp/tmp[.][a-zA-Z0-9]+$ ]]
+          tar cf - hashes $files | split -b 2M - part-
+          ls part-* | xargs -P 6 -n 1 bash -ec 'for attempt in 1 2 3; do
+            if timeout 300 scp -o ServerAliveInterval=15 "$1" "$host:$stage/$1"; then echo "$1 uploaded"; exit 0; fi
+          done; exit 1' _
+          ssh "$host" "tmp=$stage;"'set -eu
             cd /home/ubuntu/17_design
-            tmp=$(mktemp -d)
-            tar xf - -C "$tmp"
+            cat "$tmp"/part-* | tar xf - -C "$tmp"
             (cd "$tmp" && sha256sum -c hashes)
             test -d dist/media
             for file in media/dgen-guide-cover.png media/dgen-guide-demo.mp4 dgen-guide.html; do
