@@ -85,7 +85,7 @@ jobs:
 
       - name: Update application and restart
         run: |
-          ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" <<'REMOTE'
+          ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=40 -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" <<'REMOTE'
             set -euo pipefail
             # GitHub cancellation only terminates the runner. The remote SSH
             # process can otherwise keep building while the next run starts,
@@ -95,7 +95,7 @@ jobs:
             cd /home/ubuntu/17_design
             mkdir -p data
             previous_revision=$(git rev-parse HEAD)
-            GIT_SSH_COMMAND='ssh -i /home/ubuntu/.ssh/17design_server -o IdentitiesOnly=yes' git pull --ff-only origin main
+            GIT_SSH_COMMAND='ssh -i /home/ubuntu/.ssh/17design_server -o IdentitiesOnly=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=40' git pull --ff-only --progress origin main
 
             # A UI-only deployment must not briefly take the whole site offline.
             # Restart Node when runtime files, imported shared catalogs or configuration change.
