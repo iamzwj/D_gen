@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import { VIBBIT_IMAGE_MODELS } from '../shared/vibbitImageModels.js';
 import { imageCreditCost, videoCreditCost } from '../shared/modelCredits.js';
 import { submitVibbitImage, pollVibbitImage } from './vibbitImages.js';
+import { applyGlobalImagePromptPolicy } from './imagePromptPolicy.js';
 import {prepareFilmAudio,renderFilmTimeline,probe} from './filmEditing.js';
 import { readFilmProject, drainFilmCommands, pendingCommands, beginTask, finishTask, event, taskId, clone, applyCommand } from './filmState.js';
 import { createFilmAgents } from './filmAgents.js';
@@ -197,9 +198,12 @@ async function generate(p,slot,key,body,file) {
         } else if (key !== 'video' && VIBBIT_IMAGE_MODELS.has(body.model)) {
           t.imageProvider = 'vibbit';
           const size = filmVibbitSizes[body.aspectRatio] || filmVibbitSizes['1024x1024'];
-          response = await submitVibbitImage({ ...t.requestBody, size });
+          response = await submitVibbitImage({ ...t.requestBody, prompt: applyGlobalImagePromptPolicy(t.requestBody.prompt, { userPrompt: p.story, includeDate: false }), size });
         } else {
-          response = await api('/v1/api/generate', { ...upstreamBody, replyType: 'async' });
+          const payload = key === 'video'
+            ? { ...upstreamBody, replyType: 'async' }
+            : { ...upstreamBody, prompt: applyGlobalImagePromptPolicy(upstreamBody.prompt, { userPrompt: p.story, includeDate: false }), replyType: 'async' };
+          response = await api('/v1/api/generate', payload);
         }
       } catch (error) {
         if (isFilmRateLimit(error)) {

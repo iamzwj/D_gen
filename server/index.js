@@ -19,6 +19,7 @@ import { probe as probeFilmMedia } from './filmEditing.js'
 import { installExternalSkills } from './externalSkills.js'
 import { compressImageDataUrl, compressReferenceImage, compressVisionImage, toImageDataUrl } from './imageCompression.js'
 import { isMaiziImageModel, createMaiziImageClient } from './maiziImages.js'
+import { applyGlobalImagePromptPolicy } from './imagePromptPolicy.js'
 import { VIBBIT_IMAGE_MODELS, canonicalImageModel } from '../shared/vibbitImageModels.js'
 import { vibbitApi, submitVibbitImage, pollVibbitImage } from './vibbitImages.js'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -118,14 +119,6 @@ function supportsImageRatio(model, resolution, ratio) {
   if (BANANA_IMAGE_MODELS.has(model) || maiziSunburstModels.has(model)) return BANANA_RATIOS.has(ratio)
   if (!extremeImageRatios.has(ratio)) return supportedImageRatios.has(ratio)
   return ['gpt-image-2-vip', 'gpt-image-2.5-sunburst'].includes(upstreamImageModel(model)) && ['2k', '4k'].includes(String(resolution).toLowerCase())
-}
-
-function imagePromptWithCurrentDate(prompt) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(new Date())
-  const date = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, part.value]))
-  return `日期上下文（仅供理解“今天”、天气和近期活动等即时内容；除非用户明确要求，不要把这段说明或日期本身作为画面文字）：当前中国标准日期为 ${date.year}年${date.month}月${date.day}日。若用户未指定年份，不得使用过往年份或默认年份。\n\n${String(prompt || '').trim()}`
 }
 
 function upstreamImageModel(model) {
@@ -737,7 +730,7 @@ async function vibbitImageReference(source) {
 
 async function generateImage(config, { signal, sync = false } = {}) {
   const model = upstreamImageModel(config.model)
-  const prompt = imagePromptWithCurrentDate(config.prompt).slice(0, 30_000)
+  const prompt = applyGlobalImagePromptPolicy(config.prompt, { userPrompt: config.userPrompt ?? config.prompt })
   const compressedImages = await Promise.all((config.images || []).map((source) => compressImageDataUrl(source, 'reference')))
   if (maiziWaterfallModels.has(model)) return maiziImages().generate({ model, prompt, images: compressedImages, ratio: config.ratio || config.aspectRatio, resolution: config.resolution, quality: config.quality }, { signal, sync })
   if (VIBBIT_IMAGE_MODELS.has(model)) {
@@ -1114,6 +1107,7 @@ async function runWaterfallTask(task, images) {
       resolution: task.resolution || '1k',
       ratio: task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO,
       prompt: task.skillSnapshot?.external && localSkillRuntime.has(task.id) ? skillLibrary.prompt(localSkillRuntime.get(task.id), task.effectivePrompt || task.prompt, 'image') : task.effectivePrompt || task.prompt,
+      userPrompt: task.prompt,
       images: [...upstreamImages, ...(task.knowledgeTraceId ? await knowledge.restoreImages(task.knowledgeTraceId, true) : [])],
       aspectRatio: task.generationSize || generationSize(task.model || 'gpt-image-2.5', task.resolution || '2k', task.resolvedAspectRatio || '1:1'),
       quality: task.quality || DEFAULT_IMAGE_QUALITY,
@@ -1777,7 +1771,7 @@ app.post('/api/image', requireAuth, imageSkillMiddleware, knowledgeMiddleware('i
     const upstreamImages = await Promise.all(images.map(waterfallReferenceForUpstream))
     const resolvedAspectRatio = supportsImageRatio(settings.model, settings.resolution, aspectRatio) ? aspectRatio : DEFAULT_IMAGE_ASPECT_RATIO
     const data = await generateImage({
-      ...settings, prompt, images: upstreamImages, ratio: resolvedAspectRatio,
+      ...settings, prompt, userPrompt: String(req.skillUserPrompt || req.body.__userPrompt || prompt), images: upstreamImages, ratio: resolvedAspectRatio,
       size: generationSize(settings.model, settings.resolution, resolvedAspectRatio),
     }, { sync: true })
     const urls = upstreamResultUrls(data)
