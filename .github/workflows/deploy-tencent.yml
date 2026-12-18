@@ -84,24 +84,72 @@ jobs:
             df -h /home/ubuntu/17_design
           REMOTE
 
-      - name: Upload server environment and git bundle
+      - name: Upload server environment and sync workspace
+        id: sync
         run: |
           set -euo pipefail
           scp -i ~/.ssh/id_ed25519 .deployment.env "$SERVER_USER@$SERVER_HOST:$SERVER_APP_DIR/.env.next"
           # Unstick any orphaned git pull left behind by a previously cancelled SSH deploy.
           ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" 'pkill -f "[g]it pull --ff-only.*origin main" || true'
-          remote_head=$(ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" "cd $SERVER_APP_DIR && git rev-parse HEAD")
+          previous_revision=$(ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" "cd $SERVER_APP_DIR && cat .deployed-revision 2>/dev/null || git rev-parse HEAD")
           local_head=$(git rev-parse HEAD)
-          echo "Remote HEAD: $remote_head -> Local HEAD: $local_head"
-          if [ "$remote_head" != "$local_head" ] && git cat-file -e "${remote_head}^{commit}" 2>/dev/null; then
-            git bundle create /tmp/update.bundle "${remote_head}..HEAD"
-            ls -lh /tmp/update.bundle
-            scp -o ServerAliveInterval=30 -o ServerAliveCountMax=40 -i ~/.ssh/id_ed25519 /tmp/update.bundle "$SERVER_USER@$SERVER_HOST:/tmp/17design-update.bundle"
+          echo "Remote revision: $previous_revision -> Local HEAD: $local_head"
+          restart_required=0
+          npm_ci_required=0
+          verify_cloud_batch=0
+          if git cat-file -e "${previous_revision}^{commit}" 2>/dev/null; then
+            if ! git diff --quiet "$previous_revision" HEAD -- server shared package.json package-lock.json .github/workflows/deploy-tencent.yml; then
+              restart_required=1
+            fi
+            if ! git diff --quiet "$previous_revision" HEAD -- package.json package-lock.json; then
+              npm_ci_required=1
+            fi
+            if ! git diff --quiet "$previous_revision" HEAD -- server/cloudBatch20261215.json; then
+              verify_cloud_batch=1
+            fi
+          else
+            restart_required=1
+            npm_ci_required=1
           fi
+          {
+            echo "restart_required=$restart_required"
+            echo "npm_ci_required=$npm_ci_required"
+            echo "verify_cloud_batch=$verify_cloud_batch"
+            echo "local_head=$local_head"
+          } >> "$GITHUB_OUTPUT"
+          # Sync current working tree directly via resumable rsync so obsolete large blobs in git history are never re-transferred.
+          for attempt in 1 2 3 4 5; do
+            if rsync -az --partial --delete --timeout=120 --info=progress2 \
+              -e "ssh -i ~/.ssh/id_ed25519 -o ServerAliveInterval=20 -o ServerAliveCountMax=6" \
+              --exclude='.git' \
+              --exclude='data' \
+              --exclude='.env' \
+              --exclude='.env.next' \
+              --exclude='.deployed-revision' \
+              --exclude='node_modules' \
+              --exclude='dist' \
+              --exclude='dist.next' \
+              --exclude='dist.previous' \
+              ./ "$SERVER_USER@$SERVER_HOST:$SERVER_APP_DIR/"; then
+              break
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "rsync failed after 5 attempts" >&2
+              exit 1
+            fi
+            echo "rsync interrupted on attempt $attempt, resuming..."
+            sleep 3
+          done
 
       - name: Update application and restart
+        env:
+          RESTART_REQUIRED: ${{ steps.sync.outputs.restart_required }}
+          NPM_CI_REQUIRED: ${{ steps.sync.outputs.npm_ci_required }}
+          VERIFY_CLOUD_BATCH: ${{ steps.sync.outputs.verify_cloud_batch }}
+          LOCAL_HEAD: ${{ steps.sync.outputs.local_head }}
         run: |
-          ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=40 -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" <<'REMOTE'
+          ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=40 -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" \
+            "RESTART_REQUIRED='$RESTART_REQUIRED' NPM_CI_REQUIRED='$NPM_CI_REQUIRED' VERIFY_CLOUD_BATCH='$VERIFY_CLOUD_BATCH' LOCAL_HEAD='$LOCAL_HEAD' bash -s" <<'REMOTE'
             set -euo pipefail
             # GitHub cancellation only terminates the runner. The remote SSH
             # process can otherwise keep building while the next run starts,
@@ -110,21 +158,14 @@ jobs:
             flock -x 9
             cd /home/ubuntu/17_design
             mkdir -p data
-            previous_revision=$(git rev-parse HEAD)
-            if [ -f /tmp/17design-update.bundle ]; then
-              git fetch /tmp/17design-update.bundle HEAD
-              git merge --ff-only FETCH_HEAD
-              rm -f /tmp/17design-update.bundle
-            else
-              GIT_SSH_COMMAND='ssh -i /home/ubuntu/.ssh/17design_server -o IdentitiesOnly=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=40' git pull --ff-only --progress origin main
-            fi
+            # Keep local git metadata current (for weeklyReports.js) without downloading large media blobs.
+            GIT_SSH_COMMAND='ssh -i /home/ubuntu/.ssh/17design_server -o IdentitiesOnly=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=6' \
+              timeout 60 git fetch --filter=blob:limit=5m origin main \
+              && git reset --mixed FETCH_HEAD || echo 'Warning: lightweight git metadata sync skipped; continuing with rsync workspace.'
 
             # A UI-only deployment must not briefly take the whole site offline.
             # Restart Node when runtime files, imported shared catalogs or configuration change.
-            restart_required=0
-            if ! git diff --quiet "$previous_revision" HEAD -- server shared package.json package-lock.json .github/workflows/deploy-tencent.yml; then
-              restart_required=1
-            fi
+            restart_required="${RESTART_REQUIRED:-0}"
             if ! cmp -s .env .env.next 2>/dev/null; then
               restart_required=1
             fi
@@ -151,7 +192,7 @@ jobs:
             # is missing. Running npm ci unconditionally wipes node_modules for
             # ~25s while production Node is still serving traffic, breaking
             # worker_threads (e.g. knowledge vectorWorker) mid-request.
-            if [ ! -d node_modules ] || ! git diff --quiet "$previous_revision" HEAD -- package.json package-lock.json; then
+            if [ ! -d node_modules ] || [ "${NPM_CI_REQUIRED:-0}" -eq 1 ]; then
               npm cache clean --force
               ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
             else
@@ -170,6 +211,7 @@ jobs:
             if [ -d dist ]; then mv dist dist.previous; fi
             mv dist.next dist
             rm -rf dist.previous
+            printf '%s\n' "$LOCAL_HEAD" > .deployed-revision
 
             # Emergency rollback for the first static-site attempt. The app
             # directory is not readable by the Nginx worker on this server.
@@ -213,7 +255,7 @@ jobs:
             sudo systemctl reload nginx
             sudo systemctl is-active --quiet nginx
             ACTIVITY_LIVE_VERIFY=1 node --env-file=.env scripts/verify-activity.mjs
-            if ! git diff --quiet "$previous_revision" HEAD -- server/cloudBatch20261215.json; then
+            if [ "${VERIFY_CLOUD_BATCH:-0}" -eq 1 ]; then
               node --env-file=.env -e '
                 const fs = require("node:fs")
                 const data = JSON.parse(fs.readFileSync((process.env.DIEFA_DATA_DIR || "data") + "/auth.json"))
