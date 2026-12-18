@@ -152,6 +152,7 @@ export default function AdminStudio() {
   const metrics = overview?.metrics || {}
   const number = (value) => value == null ? '—' : new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(value)
   const percent = (value) => value == null ? '—' : `${value.toFixed(2)}%`
+  const yuan = (value) => value == null ? '—' : `¥${Number(value).toFixed(2)}`
   const metricGroups = [
     { title: '用户活跃', metrics: [
       ['今日活跃', number(metrics.dailyActive)], ['本月活跃', number(metrics.monthlyActive)],
@@ -164,6 +165,9 @@ export default function AdminStudio() {
     { title: '图片生成', metrics: [
       ['累计生图', number(metrics.totalImages)], ['注册用户使用率', percent(metrics.usageRate)],
     ], note: '使用率为活跃用户占注册用户的比例。' },
+    { title: '积分消耗', metrics: [
+      ['总消耗积分', number(metrics.totalSpentCredits)], ['粗略成本', yuan(metrics.estimatedCostYuan)],
+    ], note: '按 1 积分 = 0.03 元粗略估算（含生图、视频与成片）。' },
   ]
 
   return <section className="workspace admin-workspace">

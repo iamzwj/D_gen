@@ -144,7 +144,7 @@ export function installAuth(app, { dataDir }) {
     if (user && refreshDailyCredits(user)) save()
     return user ? { session, user } : null
   }
-  function publicUser(user) { return { id: user.id, email: user.email, identity: identityFor(user.email), hideIdentityLabel: UNASSIGNED_MARKETING_ACCOUNTS.has(user.email), credits: user.credits + (user.permanentCredits || 0), permanentCredits: user.permanentCredits || 0, createdAt: user.createdAt } }
+  function publicUser(user) { return { id: user.id, email: user.email, identity: identityFor(user.email), hideIdentityLabel: UNASSIGNED_MARKETING_ACCOUNTS.has(user.email), credits: user.credits + (user.permanentCredits || 0), permanentCredits: user.permanentCredits || 0, spentCredits: user.spentCredits || 0, createdAt: user.createdAt } }
   function listUsers() {
     let changed = false
     for (const user of store.users) if (refreshDailyCredits(user)) changed = true
@@ -156,6 +156,30 @@ export function installAuth(app, { dataDir }) {
       const error = new Error('没有权限，请联系管理员zhangwj159')
       error.status = 403
       throw error
+    }
+  }
+  function recordSpent(user, delta) {
+    if (!delta) return
+    if (delta > 0) {
+      user.spentCredits = (user.spentCredits || 0) + delta
+      store.totalSpentCredits = (store.totalSpentCredits || 0) + delta
+    } else {
+      const refunded = -delta
+      user.spentCredits = Math.max(0, (user.spentCredits || 0) - refunded)
+      store.totalSpentCredits = Math.max(0, (store.totalSpentCredits || 0) - refunded)
+    }
+  }
+  function seedTotalSpentCredits(amount) {
+    if (store.totalSpentCredits != null) return store.totalSpentCredits
+    store.totalSpentCredits = Math.max(0, Math.round(Number(amount) || 0))
+    save()
+    return store.totalSpentCredits
+  }
+  function getCreditSummary() {
+    const totalSpentCredits = Math.max(0, Number(store.totalSpentCredits) || 0)
+    return {
+      totalSpentCredits,
+      estimatedCostYuan: Number((totalSpentCredits * 0.03).toFixed(2)),
     }
   }
   function spendCredits(userId, amount, receipt = {}) {
@@ -176,6 +200,7 @@ export function installAuth(app, { dataDir }) {
     Object.assign(receipt, { day: currentCreditDay(), permanent })
     user.credits -= daily
     user.permanentCredits = (user.permanentCredits || 0) - permanent
+    recordSpent(user, amount)
     save()
     return publicUser(user)
   }
@@ -189,6 +214,7 @@ export function installAuth(app, { dataDir }) {
       if (!receipt || receipt.day === currentCreditDay()) {
         user.credits = Math.min(dailyCreditLimit(user.email), user.credits + amount - permanent)
       }
+      recordSpent(user, -amount)
       save()
     }
     return publicUser(user)
@@ -210,6 +236,7 @@ export function installAuth(app, { dataDir }) {
       const permanent = charge - daily
       user.credits -= daily
       user.permanentCredits = (user.permanentCredits || 0) - permanent
+      recordSpent(user, charge)
       save()
     }
     const remaining = user.credits + (user.permanentCredits || 0)
@@ -473,5 +500,5 @@ export function installAuth(app, { dataDir }) {
     res.json({ count: added.length, replaced: replace })
   })
 
-  return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits }
+  return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary }
 }

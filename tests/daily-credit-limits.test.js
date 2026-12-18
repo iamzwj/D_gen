@@ -16,3 +16,19 @@ test('daily limits migrate existing accounts, charge and cap refunds',()=>{
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('totalSpentCredits and estimatedCostYuan track spending, refunds, and chargeAvailableCredits',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'credit-summary-'));
+ fs.writeFileSync(path.join(dir,'auth.json'),JSON.stringify({users:[{id:'u1',email:'person@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:'2000-01-01'}],sessions:[],codes:[]}));
+ try {
+  const auth=installAuth({get(){},post(){}},{dataDir:dir});
+  assert.equal(auth.seedTotalSpentCredits(100),100);
+  assert.equal(auth.seedTotalSpentCredits(999),100);
+  auth.spendCredits('u1',10);
+  auth.chargeAvailableCredits('u1',5);
+  auth.refundCredits('u1',3);
+  const summary=auth.getCreditSummary();
+  assert.equal(summary.totalSpentCredits,112);
+  assert.equal(summary.estimatedCostYuan,3.36);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
