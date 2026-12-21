@@ -20,6 +20,7 @@ const BUILTIN_USERS = [
     email: 'richart@onewo.com',
   },
 ]
+const MARKETING_DAILY_CREDITS = 500
 const DAILY_CREDIT_OVERRIDES = new Map([
   ['cheny453@onewo.com', 999],
   [SUPER_ADMIN_EMAIL, 999],
@@ -38,7 +39,20 @@ function isLoginEmail(email) {
 }
 
 function normalizeEmail(value) { return String(value || '').trim().toLowerCase() }
-function dailyCreditLimit(email) { return DAILY_CREDIT_OVERRIDES.get(normalizeEmail(email)) || DEFAULT_DAILY_CREDITS }
+function identityFor(email) {
+  const normalized = normalizeEmail(email)
+  return ['lind01@onewo.com', 'changyy06@onewo.com'].includes(normalized) ? 'yanxuanjia' : REGISTRATION_WHITELIST.has(normalized) ? 'marketing' : null
+}
+function isMarketingDepartmentAccount(email) {
+  const normalized = normalizeEmail(email)
+  return !UNASSIGNED_MARKETING_ACCOUNTS.has(normalized) && identityFor(normalized) === 'marketing'
+}
+function dailyCreditLimit(email) {
+  const normalized = normalizeEmail(email)
+  const override = DAILY_CREDIT_OVERRIDES.get(normalized)
+  const base = isMarketingDepartmentAccount(normalized) ? MARKETING_DAILY_CREDITS : DEFAULT_DAILY_CREDITS
+  return override ? Math.max(override, base) : base
+}
 function currentCreditDay() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 }
@@ -49,10 +63,6 @@ function bearer(req) {
 }
 
 export function installAuth(app, { dataDir }) {
-  function identityFor(email) {
-    const normalized = normalizeEmail(email)
-    return ['lind01@onewo.com', 'changyy06@onewo.com'].includes(normalized) ? 'yanxuanjia' : REGISTRATION_WHITELIST.has(normalized) ? 'marketing' : null
-  }
   function listAccountIdentities() {
     return [...REGISTRATION_WHITELIST].map(email => ({ email, identity: UNASSIGNED_MARKETING_ACCOUNTS.has(email) ? null : identityFor(email), test: false }))
   }

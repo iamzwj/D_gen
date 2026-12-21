@@ -32,3 +32,29 @@ test('totalSpentCredits and estimatedCostYuan track spending, refunds, and charg
   assert.equal(summary.estimatedCostYuan,3.36);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('marketing department accounts get 500 daily credits while higher overrides and non-marketing accounts stay unchanged',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'marketing-credit-limits-'));
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const users=[
+  {id:'m1',email:'caoyh21@onewo.com',credits:22,creditLimit:30,creditsUpdatedOn:today},
+  {id:'m2',email:'shenxx09@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:'2000-01-01'},
+  {id:'vip1',email:'cheny453@onewo.com',credits:999,creditLimit:999,creditsUpdatedOn:today},
+  {id:'vip2',email:'zhangwj159@onewo.com',credits:999,creditLimit:999,creditsUpdatedOn:today},
+  {id:'yx',email:'lind01@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:today},
+  {id:'unassigned',email:'bail24@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:today},
+ ];
+ fs.writeFileSync(path.join(dir,'auth.json'),JSON.stringify({users,sessions:[],codes:[]}));
+ try {
+  const auth=installAuth({get(){},post(){}},{dataDir:dir});
+  // m1 spent 8 today (30 -> 22), so migrating quota to 500 yields 492 remaining today.
+  assert.equal(auth.getUserCredits('m1'),492);
+  assert.equal(auth.getUserCredits('m2'),500);
+  // Special higher-quota accounts stay 999.
+  assert.equal(auth.getUserCredits('vip1'),999);
+  assert.equal(auth.getUserCredits('vip2'),999);
+  // Yanxuanjia and unassigned whitelist accounts remain 30.
+  assert.equal(auth.getUserCredits('yx'),30);
+  assert.equal(auth.getUserCredits('unassigned'),30);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
