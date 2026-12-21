@@ -3,6 +3,7 @@ import { UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
+import { installPulinRecruit } from './pulinRecruit.js'
 import { validateChatMessageLength } from '../shared/chatTextLimits.js'
 import { embedHtmlBrand, htmlBrandPrompt } from './htmlBrand.js'
 import { applyHtmlDeckDesign, formatHtmlDeckPlan, htmlPresentationPhase, isCurrentWeatherQuery, HTML_ATTRIBUTION_RULE, HTML_DESIGN_PROMPT, HTML_PLAN_MARKER, HTML_PLAN_PROMPT, parseHtmlDeck, readHtmlDeckPlan, renderHtmlDeck } from './htmlDeck.js'
@@ -496,6 +497,7 @@ app.use('/api/google-drive', express.json({ limit: '20mb' }))
 app.use('/api/chat-images', express.json({ limit: '20mb' }))
 app.use('/api/conversation-history', express.json({ limit: '20mb' }))
 app.use('/api/text', express.json({ limit: '20mb' }))
+app.use('/api/pulin-recruit', express.json({ limit: '20mb' }))
 app.use('/api/skills', express.json({ limit: '1mb' }))
 app.use(express.json({ limit: '2mb' }))
 const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary } = installAuth(app, { dataDir: waterfallDataDir })
@@ -811,6 +813,46 @@ function waitForPoll(milliseconds, signal) {
     signal?.addEventListener('abort', onAbort, { once: true })
   })
 }
+
+async function generateRecruitPosterBuffer(config) {
+  let result = await generateImage(config, { sync: true })
+  let imageUrl = upstreamResultUrl(result)
+  const taskId = upstreamId(result)
+  const provider = result?.provider
+  const deadline = Date.now() + 300_000
+  while (!imageUrl) {
+    const status = upstreamStatus(result)
+    if (status && !pendingUpstreamStatuses.has(status) && !succeededUpstreamStatuses.has(status)) {
+      throw new Error(upstreamError(result) || '海报画面生成失败，请稍后重试')
+    }
+    if (!taskId) break
+    if (Date.now() >= deadline) throw new Error('海报生成超时，请稍后重试')
+    await waitForPoll(3_000)
+    result = await imageResult(taskId, upstreamImageModel(config.model), undefined, provider)
+    imageUrl = upstreamResultUrl(result)
+  }
+  if (!imageUrl) throw new Error(upstreamError(result) || '模型未返回海报图片')
+  if (imageUrl.startsWith('data:')) {
+    const comma = imageUrl.indexOf(',')
+    if (comma < 0) throw new Error('模型返回图片格式无效')
+    return Buffer.from(imageUrl.slice(comma + 1), 'base64')
+  }
+  const response = await fetch(imageUrl, { signal: AbortSignal.timeout(60_000) })
+  if (!response.ok) throw new Error(`下载生成海报失败（HTTP ${response.status}）`)
+  return Buffer.from(await response.arrayBuffer())
+}
+
+installPulinRecruit(app, {
+  dataDir: waterfallDataDir,
+  requireAuth,
+  spendCredits,
+  refundCredits,
+  complete: async (messages) => {
+    const reply = await requestTextUpstream('/v1/chat/completions', { model: LANGUAGE_MODELS[0], messages, max_tokens: 4000 }, 60_000)
+    return completionText(reply)?.trim() || ''
+  },
+  generatePosterImage: generateRecruitPosterBuffer,
+})
 
 function updateWaterfallTask(id, transform) {
   waterfallTasks = waterfallTasks.map((task) => task.id === id ? { ...transform(task), updatedAt: new Date().toISOString() } : task)
