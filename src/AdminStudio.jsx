@@ -2,7 +2,7 @@ import { CloudCardAdmin } from './CloudCards.jsx'
 import usePreviewZoom from './usePreviewZoom.js'
 import { ACCOUNT_IDENTITY_LABELS } from '../shared/accountIdentity.js'
 import { userError } from './userErrors.js'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { getAdminOverview, getModelMarket } from './api.js'
 import { Icon } from './icons.jsx'
 import './adminStudio.css'
@@ -194,14 +194,54 @@ export default function AdminStudio() {
           </table>
         </div>
         <h2 className="admin-users-heading">用户与生成记录 <span>{users.length} 位用户</span></h2>
-        <section className="admin-user-list" tabIndex={0} aria-label="用户与生成记录">{users.map((user) => {
-          const images = imagesByUser.get(user.id) || []
-          const expanded = expandedUsers.has(user.id)
-          return <article className="admin-user-card glass-strong" key={user.id}>
-            <header><div><button className="admin-user-toggle" type="button" aria-expanded={expanded} aria-controls={`admin-images-${user.id}`} onClick={() => setExpandedUsers((current) => { const next = new Set(current); if (next.has(user.id)) next.delete(user.id); else next.add(user.id); return next })}><b>{user.email}</b><span aria-hidden="true">{expanded ? '⌄' : '›'}</span></button><small>注册于 {displayTime(user.createdAt)}</small></div><span><small>剩余积分</small><strong>{user.credits ?? 0}</strong></span></header>
-            <div id={`admin-images-${user.id}`} hidden={!expanded}>{expanded && (images.length ? <AdminImageGrid images={images} onSelect={setSelectedImage}/> : <div className="admin-images-empty">该账户暂未生成图片</div>)}</div>
-          </article>
-        })}</section>
+        <div className="admin-user-list admin-user-table glass-strong" tabIndex={0} role="region" aria-label="用户与生成记录">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">邮箱</th>
+                <th scope="col">注册时间</th>
+                <th scope="col">生成记录</th>
+                <th scope="col" className="admin-col-num">剩余积分</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((user) => {
+                const images = imagesByUser.get(user.id) || []
+                const expanded = expandedUsers.has(user.id)
+                const toggleUser = () => setExpandedUsers((current) => {
+                  const next = new Set(current)
+                  if (next.has(user.id)) next.delete(user.id)
+                  else next.add(user.id)
+                  return next
+                })
+                return <Fragment key={user.id}>
+                  <tr className={`admin-user-row${expanded ? ' expanded' : ''}`} onClick={toggleUser}>
+                    <td>
+                      <button
+                        className="admin-user-toggle"
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={`admin-images-${user.id}`}
+                        onClick={(event) => { event.stopPropagation(); toggleUser() }}
+                      >
+                        <span className="admin-user-chevron" aria-hidden="true">{expanded ? '⌄' : '›'}</span>
+                        <b>{user.email}</b>
+                      </button>
+                    </td>
+                    <td className="admin-user-muted">{displayTime(user.createdAt)}</td>
+                    <td className="admin-user-muted">{images.length} 张</td>
+                    <td className="admin-col-num"><strong className="admin-user-credits">{user.credits ?? 0}</strong></td>
+                  </tr>
+                  {expanded && <tr className="admin-user-detail-row" id={`admin-images-${user.id}`}>
+                    <td colSpan={4}>
+                      {images.length ? <AdminImageGrid images={images} onSelect={setSelectedImage}/> : <div className="admin-images-empty">该账户暂未生成图片</div>}
+                    </td>
+                  </tr>}
+                </Fragment>
+              })}
+            </tbody>
+          </table>
+        </div>
       </>}
     </div>
     <ImageDetails item={selectedImage} onClose={() => setSelectedImage(null)}/>
