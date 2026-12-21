@@ -1245,6 +1245,13 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
   const [view, setView] = useState(state)
   const [ready, setReady] = useState(false)
   const reportFileRef = useRef(null)
+  const previewRef = useRef(null)
+  useEffect(() => {
+    if (!ready || !view.report || view.reportStatus !== 'done') return
+    if (window.matchMedia('(max-width:900px)').matches) {
+      previewRef.current?.scrollIntoView({ block:'nearest' })
+    }
+  }, [ready, view.report, view.reportStatus])
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
   const [reportError, setReportError] = useState('')
@@ -1325,7 +1332,7 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
       </fieldset>
       <div className="pr-report-submit"><button disabled={view.reportStatus === 'running'} onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>{view.reportStatus === 'running' ? '生成中……' : `生成战报 · ${reportCredits} 分`}</button>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>
       {view.reportError && <p role="alert">{view.reportError}</p>}
-      </div><aside className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : !hasResult ? <button type="button" className="pr-report-image pl-example" onClick={()=>setPreview({url:`/pulin/${template}.webp`,title:templates[template].heading})}><img src={`/pulin/${template}.webp`} alt={templates[template].name+'战报示意图'}/><small>示意图</small></button> : <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button><div className="pr-result-actions"><a href={view.report} download="朴邻战报.png">下载战报</a><button type="button" onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>重新生成 · {reportCredits} 分</button></div>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>}</aside></div>
+      </div><aside ref={previewRef} className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : !hasResult ? <button type="button" className="pr-report-image pl-example" onClick={()=>setPreview({url:`/pulin/${template}.webp`,title:templates[template].heading})}><img src={`/pulin/${template}.webp`} alt={templates[template].name+'战报示意图'}/><small>示意图</small></button> : <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button><div className="pr-result-actions"><a href={view.report} download="朴邻战报.png">下载战报</a><button type="button" onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>重新生成 · {reportCredits} 分</button></div>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>}</aside></div>
     </div>
     </div>
     {preview && createPortal(<ImagePreview url={preview.url} urls={preview.urls} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}

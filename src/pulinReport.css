@@ -736,7 +736,32 @@
 .pulin-report .pr-report-form .pl-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
 .pl-fields label,.pl-fields input{min-width:0;width:100%}
 .pl-fields label:last-child:nth-child(odd){grid-column:1/-1}
-.pulin-report .pl-example{position:relative;max-width:340px;margin:auto}
+.pulin-report .pl-example{position:relative}
 .pl-example small{position:absolute;top:10px;right:10px;background:#000c;color:white;border-radius:6px;padding:4px 8px}
 @media(max-width:800px){.pulin-report .pr-report-layout:has(.pl-editor){grid-template-columns:minmax(0,1fr)}.pl-example{margin-top:14px}}
 @container(max-width:350px){.pulin-report .pr-report-form .pl-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Measure the space below the workspace header, reserving the same action row in all states. */
+.pulin-report > .pr-scroll-content:has(.pr-report-preview){
+  container-type:size;
+  padding-bottom:0;
+}
+.pulin-report .pr-report-preview{
+  --poster-height:max(1px,calc(100cqh - 106px));
+  top:18px;
+}
+.pulin-report .pr-report-preview .pr-result{max-width:none;min-width:0;grid-template-columns:minmax(0,1fr)}
+.pulin-report .pr-report-preview :is(.pr-report-image,.pr-result-pending){
+  margin:0 auto;
+  width:min(100%,340px,calc(var(--poster-height) * 852 / 1846));
+  min-height:0;
+  aspect-ratio:852/1846;
+}
+.pr-report-preview .pr-report-image img{height:100%;object-fit:contain}
+.pr-report-preview .pr-result-actions{justify-content:center;gap:8px}
+.pulin-report .pr-report-preview .pr-result-actions :is(a,button){
+  padding:8px 10px;font-size:13px;line-height:20px;white-space:nowrap
+}
+@media(max-width:900px){
+  .pr-report-preview{scroll-margin-block:12px}
+}
