@@ -1240,17 +1240,11 @@ export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnl
 }
 
 function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
-  const portraitOnly = false
   const title = '朴邻战报制作'
   const toolType = 'pulin-report'
   const [view, setView] = useState(state)
   const [ready, setReady] = useState(false)
-  const [picker, setPicker] = useState(false)
-  const [activeTab, setActiveTab] = useState('report')
-  const [sourcePicker, setSourcePicker] = useState(false)
   const reportFileRef = useRef(null)
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [historyFilter, setHistoryFilter] = useState('all')
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
   const [reportError, setReportError] = useState('')
@@ -1272,53 +1266,23 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
     }
     return () => { mounted = false; listeners.delete(setView) }
   }, [user, taskId])
-  async function upload(event, multiple) {
+  async function upload(event) {
     const owner = loadedKey
     const files = Array.from(event.target.files || [])
     event.target.value = ''
     if (!files.length) return
-    if (multiple && state.mode === 'multiple' && files.length > 8) { setError('一次最多上传 8 张人物照片'); return }
+    if (state.mode === 'multiple' && files.length > 8) { setError('一次最多上传 8 张人物照片'); return }
     if (files.some(file => !isSupportedImageFile(file))) { setError('请选择图片文件'); return }
     try {
       const urls = await Promise.all(files.map(async file => fileToDataUrl(await compressImageForUpload(file))))
-      update(current => multiple ? { ...current, people: urls, ...(current.mode === 'single' || urls.length + (current.selectedWardrobe || []).length > 8 ? { selectedWardrobe: [] } : {}) } : { ...current, portrait: urls[0], wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }, owner)
+      update({ people:urls, selectedWardrobe:[] }, owner)
       setError('')
-      if (!portraitOnly) registerDraft()
+      registerDraft()
     } catch (uploadError) { setError(userError(uploadError.message) || '图片读取失败，请重试') }
   }
   function registerDraft() { onSave({ id: taskId, type: toolType, title, messages: [], activate: true }) }
-  if (!user) return <section className="pulin-report"><h1>{title}</h1><p>{portraitOnly ? '登录后即可制作工装照。' : '登录后即可生成着装照和战报。'}</p><button onClick={onLogin}>登录</button></section>
-  if (!ready) return <WorkspaceLoading>{portraitOnly ? '正在读取工装照草稿…' : '正在读取战报草稿…'}</WorkspaceLoading>
-  const anyGenerating = allSeasons.some(season => view.cards[season.id]?.status === 'running')
-  const selectedPolo = portraitOnly && poloUniforms.find(uniform => uniform.business === view.uniformBusiness)
-  const half = !portraitOnly && view.framing === 'half'
-  const availableSeasons = selectedPolo
-    ? poloSeasons(selectedPolo, half)
-    : view.uniformBusiness === 'generic' ? (half ? genericHalfStyles : genericStyles) : (half ? pulinHalfStyles : pulinStyles)
-  const visibleSeasons = portraitOnly ? availableSeasons.filter(({ id }) => id !== 'winter' && id !== 'winter-half') : availableSeasons
-  const generating = visibleSeasons.some(season => view.cards[season.id]?.status === 'running')
-  const showGender = !portraitOnly || view.uniformBusiness === 'pulin' || selectedPolo?.prefix === 'vanke'
-  const pendingSeasons = visibleSeasons.filter(season => view.cards[season.id]?.uniformVersion !== uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic', view.uniformBusiness === 'generic') || (showGender && view.cards[season.id]?.gender && view.cards[season.id].gender !== view.gender))
-  const wardrobeCredits = imageCreditCost(UNIFORM_IMAGE_MODEL, pendingSeasons.length)
-  const photoCredits = imageCreditCost(UNIFORM_IMAGE_MODEL)
-  const showColor = portraitOnly && view.uniformBusiness === 'generic'
-  const uniformColor = resolveUniformColor(view.uniformColor).value
-  const hasBusiness = !portraitOnly || uniformOptions.some(option => option.value === view.uniformBusiness && !option.disabled)
-  const exampleVariant = showColor
-    ? `generic-${uniformColor}`
-    : view.gender === 'female' && showGender ? 'pulin-female' : 'pulin-male'
-  const maleVanke = selectedPolo?.prefix === 'vanke' && view.gender === 'male'
-  const showExample = !portraitOnly || (hasBusiness && (!showGender || Boolean(view.gender)) && !maleVanke)
-  const canGenerate = Boolean(view.portrait && (!showGender || view.gender) && hasBusiness)
-  function generateWardrobe() {
-    if (!hasBusiness) { setError('请选择业务后生成'); return }
-    if (!view.portrait) { setError('请先上传人物形象照'); return }
-    if (showGender && !view.gender) { setError('请选择男款或女款着装后生成'); return }
-    setError('')
-    if (user.credits < wardrobeCredits) { setError(`积分不足，本次需要 ${wardrobeCredits} 分`); return }
-    if (portraitOnly) registerDraft()
-    pendingSeasons.forEach(season => void generate(season))
-  }
+  if (!user) return <section className="pulin-report"><h1>{title}</h1><p>登录后即可制作战报。</p><button onClick={onLogin}>登录</button></section>
+  if (!ready) return <WorkspaceLoading>正在读取战报草稿…</WorkspaceLoading>
   const selectedPhotos = wardrobePhotos(view).filter(photo => photo.url && (view.selectedWardrobe || []).includes(photo.id))
   const reportCredits = imageCreditCost(UNIFORM_IMAGE_MODEL, 1)
   const template = templateKey(view)
@@ -1332,88 +1296,19 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
     update({ template:next, mode:next === 'single' ? 'single':'multiple', reportError:'',
       ...(next === 'single' ? { selectedWardrobe:(view.selectedWardrobe || []).slice(0,1), people:selectedPhotos.length ? [] : view.people.slice(0,1) } : {}) })
   }
-  const history = wardrobePhotos(view).filter(photo => photo.url).filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter || (portraitOnly && historyFilter === 'half' && photo.seasonId && !photo.seasonId.endsWith('-half')))
-  return <section className={portraitOnly ? "pulin-report pr-uniform-workspace" : "pulin-report"}>
-    <header className="pr-intro"><h1>{title}</h1><p>{portraitOnly ? '上传正面形象照，选择业务后生成。' : '选择模板，上传人物形象照并填写业绩数据。'}</p>{!portraitOnly && <div className="pr-tabs" role="tablist" aria-label="战报工具"><button type="button" role="tab" aria-selected={activeTab === "portrait"} onClick={() => setActiveTab("portrait")}>生成着装照</button><button type="button" role="tab" aria-selected={activeTab === "report"} onClick={() => setActiveTab("report")}>制作战报</button></div>}{portraitOnly && <button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button>}</header>
+  return <section className="pulin-report">
+    <header className="pr-intro"><h1>{title}</h1><p>选择模板，上传人物形象照并填写业绩数据。</p></header>
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
-    <div className="pr-section" hidden={!portraitOnly && activeTab !== "portrait"}>{!portraitOnly && <div className="pr-portrait-heading"><h2>生成着装照</h2><button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button></div>}
-      <div {...(portraitOnly ? imageDropProps : {})} className={portraitOnly ? "pr-portrait-row pr-portrait-row-compact" : "pr-portrait-row"}>
-        {view.portrait
-          ? <div className="pr-portrait-reference">
-            {portraitOnly && <input type="file" accept="image/*" hidden disabled={anyGenerating} onChange={e => upload(e, false)}/>}
-            <button type="button" className="pr-upload pr-portrait-upload" aria-label="预览已上传的形象照" onClick={() => setPreview({ url: view.portrait, title: '人物形象照' })}><img src={view.portrait} alt="已上传的形象照"/></button>
-            <button type="button" className="pr-portrait-remove" aria-label="移除形象照" title="移除形象照" disabled={anyGenerating} onClick={() => {
-              update(current => ({ ...current, portrait: '', wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: '', cards: {}, selected: '' }))
-              setError('')
-            }}>×</button>
-          </div>
-          : <label {...imageDropProps} className="pr-upload pr-portrait-upload"><span aria-hidden="true">＋</span><input type="file" accept="image/*" aria-label="上传人物形象照" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
-        {!portraitOnly && <div className="pr-portrait-info">
-          <strong>个人形象照</strong>
-          {!portraitOnly && <small>建议使用光线均匀的正面照片</small>}
-          {(view.portrait || !portraitOnly) && <label {...imageDropProps} className="pr-file-button">{view.portrait ? '更换照片' : '选择照片'}<input type="file" accept="image/*" disabled={anyGenerating} onChange={e => upload(e, false)}/></label>}
-        </div>}
-        {portraitOnly && <div className="pr-portrait-field pr-portrait-business"><ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={view.uniformBusiness || ''} options={uniformOptions} onChange={value => {
-          if (value === view.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
-          update(current => ({ ...current, uniformBusiness: value, gender: value === 'pulin' || value === '万科物业小黄衫' ? 'female' : '', uniformColor: '', wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }))
-          setError('')
-        }} disabled={anyGenerating} portal/></div>}
-        <div className={selectedPolo ? "pr-portrait-actions pr-yanxuan-actions" : "pr-portrait-actions"}>
-          {showColor ? <div className="pr-portrait-field pr-portrait-style"><fieldset className="pr-segments" aria-label="职业装颜色" disabled={anyGenerating}>
-            {uniformColors.map(({ value, label }) => <label key={value}><input type="radio" name="uniform-photo-color" checked={uniformColor === value} onChange={() => {
-              update(current => ({ ...current, uniformColor: value, wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' }))
-              setError('')
-            }}/>{label}</label>)}
-          </fieldset></div> : showGender && <div className={showGender ? "pr-portrait-field pr-portrait-style" : "pr-portrait-field pr-portrait-style pr-portrait-style-hidden"}>{!portraitOnly && <span>款式</span>}<fieldset className="pr-segments" aria-label="款式" disabled={anyGenerating || !showGender}>
-            <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'male'} onChange={() => { setError(''); update(current => ({ ...current, gender: 'male', ...(portraitOnly ? { wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' } : {}) })) }}/>男款</label>
-            <label><input type="radio" name="pulin-uniform-gender" checked={view.gender === 'female'} onChange={() => { setError(''); update(current => ({ ...current, gender: 'female', ...(portraitOnly ? { wardrobeHistory: wardrobePhotos(current), wardrobeBatchId: crypto.randomUUID(), cards: {}, selected: '' } : {}) })) }}/>女款</label>
-          </fieldset></div>}
-          {!portraitOnly && <div className="pr-portrait-field pr-portrait-framing"><span>构图</span><fieldset className="pr-segments" aria-label="构图">
-            <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'full'} onChange={() => update({ framing: 'full' })}/>全身</label>
-            <label><input type="radio" name="pulin-uniform-framing" checked={view.framing === 'half'} onChange={() => update({ framing: 'half' })}/>半身</label>
-          </fieldset></div>}
-          {hasBusiness && pendingSeasons.length > 0 && <div className="generation-submit pr-generation-submit">
-            <span id="uniform-credit-cost" className="generation-credit-cost">消耗 <b>{wardrobeCredits}</b> 分</span>
-            <button className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={generating || !canGenerate} onClick={generateWardrobe}>{generating ? '生成中…' : '生成'}</button>
-          </div>}
-        </div>
-      </div>
-      {portraitOnly && !hasBusiness ? <p className="pr-photo-help" role="status" style={{ margin: 0, padding: "32px 16px", textAlign: "center" }}>请选择业务及相应信息。</p> : <div className={`pr-cards pr-uniform-results${selectedPolo ? " pr-yanxuan-results" : ""}${half ? ' pr-half-results' : ''}`}>{visibleSeasons.map(season => {
-        const maleExample = maleVanke ? vankeExampleUrl(season.id, 'male') : null
-        const styleName = uniformStyleName(season)
-        const card = view.cards[season.id]
-        const photo = card?.uniformVersion === uniformVersion(season.id, !selectedPolo && view.uniformBusiness !== 'generic', view.uniformBusiness === 'generic') ? card.url : ''
-        const title = (selectedPolo ? selectedPolo.brand : portraitOnly && view.uniformBusiness === 'generic' ? '通用' : '朴邻') + styleName + (season.half ? '半身' : '全身') + '着装'
-        return <div className="pr-uniform-result" key={season.id}>
-          <article>
-          <h3>{styleName}</h3>
-          <div className="pr-image">{photo
-            ? <button type="button" className="pr-photo-preview" aria-label={'预览' + title} onClick={() => setPreview({ url: photo, title })}><img src={photo} alt={styleName + '真人着装'}/></button>
-            : card?.status === 'running' ? <span>正在生成…</span>
-              : maleExample ? <img src={maleExample} alt={title + '男款示意图'}/> : showExample && <img src={selectedPolo ? (selectedPolo.prefix === 'vanke' ? vankeExampleUrl(season.id, view.gender) : `/uniform-examples/${season.id}.webp?v=untucked-3`) : `/uniform-examples/${exampleVariant}-${season.id}.webp?v=10`} alt={title + '示意图'} />}
-          </div>
-          {(maleExample || (showExample)) && !photo && card?.status !== 'running' && <small className="pr-example-label">示意图</small>}
-          {card?.url && !photo && <p>着装规范已更新，请重新生成</p>}
-          {card?.error && <p role="alert">{card.error}</p>}
-          <div className="pr-card-actions">
-            {photo && <button onClick={() => void downloadGeneratedImage(photo, title)}>下载</button>}
-            {(photo || card?.error) && <button disabled={!canGenerate || generating} onClick={() => void generate(season)}>{photo ? '重新生成' : '重试'} · {photoCredits} 分</button>}
-          </div>
-          </article>
-          {portraitOnly && photo && <UniformCrops photo={photo} title={styleName} onPreview={setPreview}/>}
-        </div>
-      })}</div>}
-    </div>
-    {!portraitOnly && <div className="pr-section pr-report-section" hidden={activeTab !== "report"}><div className="pr-report-layout"><div className="pr-report-form"><fieldset className="pl-editor" disabled={busy}>
+    <div className="pr-section pr-report-section"><div className="pr-report-layout"><div className="pr-report-form"><fieldset className="pl-editor" disabled={busy}>
       <div className="pl-templates" role="group" aria-label="战报模板">
         {Object.entries(templates).map(([key,item]) => <button key={key} type="button" aria-pressed={template===key} onClick={()=>switchTemplate(key)}>
           <img src={`/pulin/${key}.webp`} alt={item.heading}/>
           <strong>{item.name}</strong>
         </button>)}
       </div>
-      <button type="button" className="pr-upload pr-team-upload" onClick={() => setSourcePicker(true)}><span className="pr-team-upload-icon" aria-hidden="true">＋</span><span className="pr-team-upload-copy"><strong>上传人物形象照</strong><small>{view.mode === 'single' ? '选择 1 张照片' : '最多 8 人，支持多选'}</small></span></button><input ref={reportFileRef} type="file" accept="image/*" multiple={view.mode === 'multiple'} hidden onChange={e => upload(e, true)}/>
-      <div className="pr-people">{selectedPhotos.map(photo => <div className="pr-selected-person" key={photo.id}><img src={photo.url} alt={wardrobeName(photo)}/><button type="button" aria-label={`移除${wardrobeName(photo)}`} onClick={() => update(current => ({...current, selectedWardrobe: (current.selectedWardrobe || []).filter(id => id !== photo.id)}))}>×</button></div>)}{view.people.map((src, i) => <div className="pr-selected-person" key={`${i}-${src.slice(-24)}`}><img src={src} alt={`本地照片${i + 1}`}/><button type="button" aria-label={`移除本地照片${i + 1}`} onClick={() => update(current => ({...current, people: current.people.filter((_, index) => index !== i)}))}>×</button></div>)}</div><small className="pr-photo-help">再次上传会替换已上传的本地照片；超过总数时，已选着装照会自动清空。</small>
+      <button type="button" className="pr-upload pr-team-upload" onClick={() => reportFileRef.current?.click()}><span className="pr-team-upload-icon" aria-hidden="true">＋</span><span className="pr-team-upload-copy"><strong>上传人物形象照</strong><small>{view.mode === 'single' ? '选择 1 张照片' : '最多 8 人，支持多选'}</small></span></button><input ref={reportFileRef} type="file" accept="image/*" multiple={view.mode === 'multiple'} hidden onChange={e => upload(e)}/>
+      <div className="pr-people">{selectedPhotos.map(photo => <div className="pr-selected-person" key={photo.id}><img src={photo.url} alt={wardrobeName(photo)}/><button type="button" aria-label={`移除${wardrobeName(photo)}`} onClick={() => update(current => ({...current, selectedWardrobe: (current.selectedWardrobe || []).filter(id => id !== photo.id)}))}>×</button></div>)}{view.people.map((src, i) => <div className="pr-selected-person" key={`${i}-${src.slice(-24)}`}><img src={src} alt={`本地照片${i + 1}`}/><button type="button" aria-label={`移除本地照片${i + 1}`} onClick={() => update(current => ({...current, people: current.people.filter((_, index) => index !== i)}))}>×</button></div>)}</div>
       <div className="pr-team-fields pl-fields">
         {reportFields(template).map(([id,label,unit]) => <label key={template+id}>
           {label}{unit && '（'+unit+'）'}
@@ -1431,17 +1326,8 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
       <div className="pr-report-submit"><button disabled={view.reportStatus === 'running'} onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>{view.reportStatus === 'running' ? '生成中……' : `生成战报 · ${reportCredits} 分`}</button>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>
       {view.reportError && <p role="alert">{view.reportError}</p>}
       </div><aside className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : !hasResult ? <button type="button" className="pr-report-image pl-example" onClick={()=>setPreview({url:`/pulin/${template}.webp`,title:templates[template].heading})}><img src={`/pulin/${template}.webp`} alt={templates[template].name+'战报示意图'}/><small>示意图</small></button> : <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button><div className="pr-result-actions"><a href={view.report} download="朴邻战报.png">下载战报</a><button type="button" onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>重新生成 · {reportCredits} 分</button></div>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>}</aside></div>
-    </div>}
     </div>
-    {historyOpen && <div className="pr-overlay" onClick={() => setHistoryOpen(false)}><div className="pr-modal pr-history-modal" role="dialog" aria-modal="true" aria-label="着装照历史记录" onClick={e => e.stopPropagation()}><header><h2>着装照历史记录</h2><button type="button" onClick={() => setHistoryOpen(false)}>关闭</button></header><div className="pr-history-filters" aria-label="筛选构图">{[['all','全部'],['half','半身'],['full','全身']].map(([value,label]) => <button key={value} type="button" aria-pressed={historyFilter === value} onClick={() => setHistoryFilter(value)}>{label}</button>)}</div><div className="pr-history-grid">{history.map(photo => {
-      const derivesCrops = portraitOnly && photo.seasonId && !photo.seasonId.endsWith('-half')
-      return <Fragment key={photo.id}>
-        {(!derivesCrops || historyFilter !== 'half') && <button type="button" onClick={() => setPreview({ url: photo.url, title: wardrobeName(photo) })}><img src={photo.url} alt={wardrobeName(photo)}/><span>{wardrobeName(photo)}</span></button>}
-        {derivesCrops && historyFilter !== 'full' && <UniformHistoryCrops photo={photo} onPreview={setPreview}/>}
-      </Fragment>
-    })}</div>{!history.length && <p>{wardrobePhotos(view).length ? '当前筛选没有照片，请切换“全部”查看' : '当前对话尚无已保存的着装照，生成完成后会自动出现在这里'}</p>}</div></div>}
+    </div>
     {preview && createPortal(<ImagePreview url={preview.url} urls={preview.urls} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}
-    {sourcePicker && <div className="pr-overlay" onClick={() => setSourcePicker(false)}><div className="pr-modal pr-source-modal" role="dialog" aria-modal="true" aria-label="选择照片来源" onClick={e => e.stopPropagation()}><header><h2>选择照片来源</h2><button type="button" onClick={() => setSourcePicker(false)}>关闭</button></header><div className="pr-source-options"><button type="button" onClick={() => { setSourcePicker(false); reportFileRef.current?.click() }}>上传本地照片</button><button type="button" onClick={() => { setSourcePicker(false); setPicker(true) }}>选择已生成照片</button></div></div></div>}
-    {picker && <div className="pr-overlay" onClick={() => setPicker(false)}><div className="pr-modal" role="dialog" aria-modal="true" aria-label="选择着装照" onClick={e => e.stopPropagation()}><header><h2>选择着装照</h2><button onClick={() => setPicker(false)}>完成</button></header><p>{view.mode === 'single' ? '单人模式：选择一张' : '多人模式：最多选择八张（含上传形象照）'}</p><div className="pr-cards">{wardrobePhotos(view).map(photo => <button key={photo.id} aria-pressed={(view.selectedWardrobe || []).includes(photo.id)} onClick={() => { update(current => { const chosen=(current.selectedWardrobe || []).filter(id => wardrobePhotos(current).some(photo => photo.id === id && photo.url)); const next=current.mode==='single' ? [photo.id] : chosen.includes(photo.id) ? chosen.filter(id=>id!==photo.id) : chosen.length + current.people.length < 8 ? [...chosen,photo.id] : chosen; return {...current,selected:'',selectedWardrobe:next,...(current.mode==='single'?{people:[]}:{})}; }); if(view.mode==='single')setPicker(false); }}><img src={photo.url} alt={wardrobeName(photo)}/><b>{(view.selectedWardrobe || []).includes(photo.id) ? '✓ ' : ''}{wardrobeName(photo)}</b></button>)}</div>{!wardrobePhotos(view).length && <p>当前对话还没有生成的人物着装照。</p>}</div></div>}
   </section>
 }

@@ -36,3 +36,13 @@ test('legacy and new drafts keep separate data',()=>{
   assert.equal(reportValues({entries,template:'single'}).amount,'340')
   assert.equal(reportValues({entries,template:'area',performance:'560'}).amount,'560')
 })
+
+test('report opens the file input directly and keeps uniform creation separate', async () => {
+  const {readFile} = await import('node:fs/promises')
+  const source = await readFile(new URL('../src/PulinReport.jsx',import.meta.url),'utf8')
+  const report = source.slice(source.indexOf('function PulinReportWorkspace('))
+  assert.match(source,/if \(portraitOnly\) return <UniformWaterfallWorkspace/)
+  assert.doesNotMatch(report,/生成着装照|选择着装照|pr-tabs|sourcePicker|activeTab/)
+  assert.match(report,/reportFileRef\.current\?\.click\(\)/)
+  assert.match(report,/const urls = await Promise\.all/)
+})
