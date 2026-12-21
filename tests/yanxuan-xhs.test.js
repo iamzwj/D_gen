@@ -240,9 +240,14 @@ test('Partial room failure refunds exact failed room credits', async () => {
   }
 })
 
-test('wide angle covers the entire living room on both planning paths', async () => {
+test('wide angle covers all six rooms on both planning paths', async () => {
   const rooms = YANXUAN_XHS_SPACES.map(space => ({space, prompt: space + '浅木色地板配暖白墙面，午后自然光从窗边洒入，整体氛围安静柔和。'}))
   for (const plans of [fallbackRoomPlans('奶油风'), await planWholeHouseRooms({style:'奶油风',complete:async () => JSON.stringify({rooms})})]) {
+    assert.deepEqual(plans.map(p => p.space), YANXUAN_XHS_SPACES)
+    plans.forEach(({ prompt }, i) => {
+      assert.match(prompt, /全景.*18至22毫米广角镜头.*避免鱼眼/)
+      assert.ok(prompt.includes(['沙发两端', '床尾', '灶台', '坐便区', '书柜', '游戏区'][i]))
+    })
     assert.match(plans[0].prompt, /全景.*广角镜头.*沙发两端.*电视墙.*窗景.*通道/)
     assert.ok(plans.slice(1).every(p => !p.prompt.includes('沙发两端')))
   }

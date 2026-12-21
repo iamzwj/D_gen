@@ -17,7 +17,18 @@ export const YANXUAN_XHS_COPY_VERSIONS = [
 
 const MAX_TASKS_PER_USER = 50
 
-const livingRoomView = '客厅必须采用全景远景。相机退至客厅入口或最远墙角，离地约1.4米，沿房间长对角线水平拍摄，使用等效18至22毫米广角镜头。竖版3:4画面同时完整容纳沙发两端、茶几、对面电视墙或主墙、远端窗景和地面通道，保留适量天花与四周余量。校正垂直线和边缘透视，保持家具真实比例，避免鱼眼、局部特写、近景遮挡和裁切主体。'
+const roomSubjects = {
+  客厅: '沙发两端、茶几、对面电视墙或主墙、远端窗景和地面通道',
+  卧室: '床头到床尾、床侧通道、衣柜和窗边区域',
+  厨房: '橱柜全貌、操作台、水槽、灶台和过道',
+  卫生间: '洗手台、坐便区、淋浴区和干湿分区边界',
+  书房: '书桌、座椅、书柜和活动通道',
+  儿童房: '儿童床、收纳架、学习桌和地面游戏区',
+}
+
+function roomView(space) {
+  return `${space}必须采用全景远景。相机退至入口或最远墙角，狭小空间可从门外取景，离地约1.4米，沿房间长对角线水平拍摄，使用等效18至22毫米广角镜头。竖版3:4画面同时完整容纳${roomSubjects[space]}，保留适量天花与四周余量。校正垂直线和边缘透视，保持家具真实比例，避免鱼眼、局部特写、近景遮挡和裁切主体。`
+}
 
 export function fallbackRoomPlans(style) {
   const safeStyle = String(style || '').trim() || '奶油风'
@@ -26,7 +37,7 @@ export function fallbackRoomPlans(style) {
   return [
     {
       space: '客厅',
-      prompt: `${safeStyle}高级住宅客厅室内实拍效果图。${livingRoomView}宽敞通透的客餐厅一体化布局，标志性${safeStyle}沙发、茶几、柔和窗帘与艺术吊灯，大面积落地窗引入明媚自然采光，地面材质细腻温润，软装层次高级克制，充满真实居住氛围。${commonTail}`,
+      prompt: `${safeStyle}高级住宅客厅室内实拍效果图。宽敞通透的客餐厅一体化布局，标志性${safeStyle}沙发、茶几、柔和窗帘与艺术吊灯，大面积落地窗引入明媚自然采光，地面材质细腻温润，软装层次高级克制，充满真实居住氛围。${commonTail}`,
     },
     {
       space: '卧室',
@@ -48,7 +59,7 @@ export function fallbackRoomPlans(style) {
       space: '儿童房',
       prompt: `${safeStyle}温馨童趣儿童房室内实拍效果图。在统一${safeStyle}柔和基调上融入温和明快的点缀色，圆角实木儿童床、低矮绘本收纳架、柔软地毯与窗边学习桌，安全环保、采光充足且富有成长陪伴感。${commonTail}`,
     },
-  ]
+  ].map(({ space, prompt }) => ({ space, prompt: `${prompt}\n${roomView(space)}` }))
 }
 
 export async function planWholeHouseRooms({ style, complete }) {
@@ -65,7 +76,7 @@ export async function planWholeHouseRooms({ style, complete }) {
           '1）6 个空间必须明显属于同一套房子（色彩体系、材质肌理、光影色温前后呼应）；',
           '2）每条提示词全部使用简体中文，严禁出现英文单词或字母；',
           '3）呈现小红书高赞实拍家居案例质感：3:4 竖版构图、自然日光、克制高级的软装细节，严禁出现文字、水印、LOGO 或人物；',
-          livingRoomView,
+          ...YANXUAN_XHS_SPACES.map(roomView),
           '4）严格只返回 JSON 对象，不要 markdown 代码块，格式：{"rooms":[{"space":"客厅","prompt":"完整中文生图提示词"}, ...]}，严格按 客厅、卧室、厨房、卫生间、书房、儿童房 顺序返回 6 项。',
         ].join('\n'),
       },
@@ -85,7 +96,7 @@ export async function planWholeHouseRooms({ style, complete }) {
       if (prompt.length < 25) return fallback[idx]
       return {
         space,
-        prompt: space === '客厅' ? `${prompt}\n${guardrail}\n以以下取景为准：${livingRoomView}` : `${prompt}\n${guardrail}`,
+        prompt: `${prompt}\n${guardrail}\n以以下取景为准：${roomView(space)}`,
       }
     })
   } catch (error) {
