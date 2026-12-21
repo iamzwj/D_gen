@@ -17,6 +17,8 @@ export const YANXUAN_XHS_COPY_VERSIONS = [
 
 const MAX_TASKS_PER_USER = 50
 
+const livingRoomView = '客厅必须采用全景远景。相机退至客厅入口或最远墙角，离地约1.4米，沿房间长对角线水平拍摄，使用等效18至22毫米广角镜头。竖版3:4画面同时完整容纳沙发两端、茶几、对面电视墙或主墙、远端窗景和地面通道，保留适量天花与四周余量。校正垂直线和边缘透视，保持家具真实比例，避免鱼眼、局部特写、近景遮挡和裁切主体。'
+
 export function fallbackRoomPlans(style) {
   const safeStyle = String(style || '').trim() || '奶油风'
   const commonTail =
@@ -24,7 +26,7 @@ export function fallbackRoomPlans(style) {
   return [
     {
       space: '客厅',
-      prompt: `${safeStyle}高级住宅客厅室内实拍效果图。宽敞通透的客餐厅一体化布局，标志性${safeStyle}沙发、茶几、柔和窗帘与艺术吊灯，大面积落地窗引入明媚自然采光，地面材质细腻温润，软装层次高级克制，充满真实居住氛围。${commonTail}`,
+      prompt: `${safeStyle}高级住宅客厅室内实拍效果图。${livingRoomView}宽敞通透的客餐厅一体化布局，标志性${safeStyle}沙发、茶几、柔和窗帘与艺术吊灯，大面积落地窗引入明媚自然采光，地面材质细腻温润，软装层次高级克制，充满真实居住氛围。${commonTail}`,
     },
     {
       space: '卧室',
@@ -63,6 +65,7 @@ export async function planWholeHouseRooms({ style, complete }) {
           '1）6 个空间必须明显属于同一套房子（色彩体系、材质肌理、光影色温前后呼应）；',
           '2）每条提示词全部使用简体中文，严禁出现英文单词或字母；',
           '3）呈现小红书高赞实拍家居案例质感：3:4 竖版构图、自然日光、克制高级的软装细节，严禁出现文字、水印、LOGO 或人物；',
+          livingRoomView,
           '4）严格只返回 JSON 对象，不要 markdown 代码块，格式：{"rooms":[{"space":"客厅","prompt":"完整中文生图提示词"}, ...]}，严格按 客厅、卧室、厨房、卫生间、书房、儿童房 顺序返回 6 项。',
         ].join('\n'),
       },
@@ -82,7 +85,7 @@ export async function planWholeHouseRooms({ style, complete }) {
       if (prompt.length < 25) return fallback[idx]
       return {
         space,
-        prompt: `${prompt}\n${guardrail}`,
+        prompt: space === '客厅' ? `${prompt}\n${guardrail}\n以以下取景为准：${livingRoomView}` : `${prompt}\n${guardrail}`,
       }
     })
   } catch (error) {
@@ -91,12 +94,30 @@ export async function planWholeHouseRooms({ style, complete }) {
   }
 }
 
+function shortTitle(style, index) {
+  const suffix = ['全屋配色与采光设计', '施工避坑细节', '六个空间的生活灵感'][index]
+  const title = String(style || '').replace(/\s+/gu, '') + suffix
+  return Array.from(title).length <= 20 ? title : suffix
+}
+
+function limitCopyTitle(copy, index, style) {
+  const [line] = copy.split(/\r?\n/, 1)
+  const title = line.replace(/^\s*(?:版本[123]|第[一二三]篇|篇[123])?\s*[:：]?\s*(?:标题[:：])?\s*/u, '').trim()
+  if (title && Array.from(title).length <= 20) return title + copy.slice(line.length)
+  const phrase = title.split(/[，。！？；｜|]/u).find(part => {
+    const length = Array.from(part.trim()).length
+    return length >= 6 && length <= 20 && !/㎡|深圳/.test(part)
+  })
+  const replacement = phrase?.trim() || shortTitle(style, index)
+  return line.length === copy.length ? replacement + '\n\n' + copy : replacement + copy.slice(line.length)
+}
+
 export function fallbackXhsCopies(style) {
   const safeStyle = String(style || '').trim() || '奶油风'
   return [
-    `✨ 深圳南山 112㎡｜把${safeStyle}搬进家，每天推开门都被温柔治愈！\n\n这套新家从玄关到客餐厅全部统一低饱和材质语言，大面积自然采光配合柔和无主灯，把空间通透感拉满～\n\n🌿 空间设计亮点：\n• 客厅弱化厚重电视墙，用柔和肌理与温暖软装放大呼吸感\n• 卧室与书房延续同色木作，静谧又耐看\n• 厨卫细节克制留白，越住越有松弛感\n\n好的设计从来不是堆砌元素，而是让下班回家的每一刻都慢下来 💛\n\n#${safeStyle} #装修灵感 #新家装修 #室内设计 #深圳装修`,
-    `💪 深圳宝安 108㎡｜做完这套${safeStyle}，工长掏心窝总结 4 个不翻车细节！\n\n很多业主做${safeStyle}总觉得效果图好看、落地显廉价，其实全看施工和收口：\n\n🔧 落地避坑重点：\n1. 全屋墙顶面色温先打小样看自然光，别只看色卡\n2. 柜门板与踢脚线提前对色，色差差一度整体质感就散\n3. 厨房台面和卫生间坡度收口做精细，好打理才是真高级\n4. 灯光色温统一 3500K-4000K，显色指数选高一点才不发灰\n\n装修三分看设计、七分看落地，把隐蔽工程和收口做扎实，住十年都顺心 👍\n\n#${safeStyle} #装修干货 #装修避坑 #全屋定制 #深圳装修`,
-    `🔍 深圳福田 118㎡｜这才是理想中${safeStyle}的松弛日常，6个空间美到不想出门！\n\n从阳光洒满的客厅，到安静治愈的主卧、干净顺手的厨房、清爽通透的卫生间，再到各自拥有小天地的书房和儿童房，每一处都在为生活本身服务。\n\n🏡 居住体验加分项：\n• 动线流畅不绕路，小户型也能住出大宅开阔感\n• 材质温润环保、收纳藏露有度，日常随手一拍都很出片\n• 光影随早晚变化流动，家真的会越住越有温度\n\n评论区聊聊，这 6 个空间里你最心动哪一间？👇\n\n#${safeStyle} #理想家 #家居美学 #装修案例 #全屋装修`,
+    `${shortTitle(safeStyle, 0)}\n\n✨ 深圳南山 112㎡。这套新家从玄关到客餐厅全部统一低饱和材质语言，大面积自然采光配合柔和无主灯，把空间通透感拉满～\n\n🌿 空间设计亮点：\n• 客厅弱化厚重电视墙，用柔和肌理与温暖软装放大呼吸感\n• 卧室与书房延续同色木作，静谧又耐看\n• 厨卫细节克制留白，越住越有松弛感\n\n好的设计从来不是堆砌元素，而是让下班回家的每一刻都慢下来 💛\n\n#${safeStyle} #装修灵感 #新家装修 #室内设计 #深圳装修`,
+    `${shortTitle(safeStyle, 1)}\n\n💪 深圳宝安 108㎡。很多业主做${safeStyle}总觉得效果图好看、落地显廉价，其实全看施工和收口：\n\n🔧 落地避坑重点：\n1. 全屋墙顶面色温先打小样看自然光，别只看色卡\n2. 柜门板与踢脚线提前对色，色差差一度整体质感就散\n3. 厨房台面和卫生间坡度收口做精细，好打理才是真高级\n4. 灯光色温统一 3500K-4000K，显色指数选高一点才不发灰\n\n装修三分看设计、七分看落地，把隐蔽工程和收口做扎实，住十年都顺心 👍\n\n#${safeStyle} #装修干货 #装修避坑 #全屋定制 #深圳装修`,
+    `${shortTitle(safeStyle, 2)}\n\n🔍 深圳福田 118㎡。从阳光洒满的客厅，到安静治愈的主卧、干净顺手的厨房、清爽通透的卫生间，再到各自拥有小天地的书房和儿童房，每一处都在为生活本身服务。\n\n🏡 居住体验加分项：\n• 动线流畅不绕路，小户型也能住出大宅开阔感\n• 材质温润环保、收纳藏露有度，日常随手一拍都很出片\n• 光影随早晚变化流动，家真的会越住越有温度\n\n评论区聊聊，这 6 个空间里你最心动哪一间？👇\n\n#${safeStyle} #理想家 #家居美学 #装修案例 #全屋装修`,
   ]
 }
 
@@ -113,7 +134,7 @@ export async function generateXhsCopywriting({ style, complete }) {
    - 第一篇：设计师视角（侧重氛围感、美学搭配、空间设计理念）
    - 第二篇：工长视角（侧重实用性、施工细节、材料工艺、避坑经验）
    - 第三篇：官方号视角（侧重细节感、品牌调性、品质生活、精致体验）
-2. 每篇文案包含：吸睛标题、案例分享（坐标随机深圳区域、面积95-125㎡随机）、核心亮点、情绪共鸣
+2. 每篇首行只写完整标题，最多20个字符，标点、空格、数字和表情均计入，不加版本号、标题标签或 Markdown。空一行再写正文，包含：案例分享（坐标随机深圳区域、面积95-125㎡随机）、核心亮点、情绪共鸣
 3. 使用小红书调性：emoji、口语化表达、种草基因
 4. 全程不植入任何品牌信息，纯空间种草内容
 5. 三篇文案要有明显差异化，身份口吻、标题、句式、语气各不相同
@@ -135,11 +156,11 @@ export async function generateXhsCopywriting({ style, complete }) {
       const parsed = JSON.parse(jsonMatch[0])
       if (Array.isArray(parsed.copies)) {
         const valid = parsed.copies.map((item) => String(item || '').trim()).filter(Boolean)
-        if (valid.length >= 3) return valid.slice(0, 3)
+        if (valid.length >= 3) return valid.slice(0, 3).map((text, index) => limitCopyTitle(text, index, style))
       }
     }
     const parts = cleaned.split(/(?=版本[123]|第[一二三]篇|篇[123])|#{3,}/).map((p) => p.trim()).filter((p) => p.length > 20)
-    if (parts.length >= 3) return parts.slice(0, 3)
+    if (parts.length >= 3) return parts.slice(0, 3).map((text, index) => limitCopyTitle(text, index, style))
     return fallback
   } catch (error) {
     console.warn('yanxuan-xhs-copy-fallback:', error?.message || error)
@@ -212,6 +233,11 @@ export function installYanxuanXhs(app, {
 
   function publicTask(task) {
     const copy = { ...task }
+    if (Array.isArray(task.copies)) {
+      copy.copies = task.copies.map((text, index) =>
+        typeof text === 'string' && Array.from(text.split('\n', 1)[0]).length > 20
+          ? limitCopyTitle(text, index, task.style) : text)
+    }
     delete copy.userId
     delete copy.creditReceipt
     return copy

@@ -239,3 +239,23 @@ test('Partial room failure refunds exact failed room credits', async () => {
     await harness.close()
   }
 })
+
+test('wide angle covers the entire living room on both planning paths', async () => {
+  const rooms = YANXUAN_XHS_SPACES.map(space => ({space, prompt: space + '浅木色地板配暖白墙面，午后自然光从窗边洒入，整体氛围安静柔和。'}))
+  for (const plans of [fallbackRoomPlans('奶油风'), await planWholeHouseRooms({style:'奶油风',complete:async () => JSON.stringify({rooms})})]) {
+    assert.match(plans[0].prompt, /全景.*广角镜头.*沙发两端.*电视墙.*窗景.*通道/)
+    assert.ok(plans.slice(1).every(p => !p.prompt.includes('沙发两端')))
+  }
+})
+
+test('titles count spaces, punctuation and emoji while retaining body text', async () => {
+  const title = '✨ ' + '家'.repeat(17) + '！'
+  const body = '\n\n' + '保留正文与标签'.repeat(10)
+  const copies = [title, title+'字', '奶油风'.repeat(10)].map(t => t + body)
+  const result = await generateXhsCopywriting({style:'奶油风',complete:async()=>JSON.stringify({copies})})
+  assert.equal(result[0], copies[0])
+  assert.ok(result.every(text => text.endsWith(body)))
+  for (const text of [...result,...fallbackXhsCopies('长风格'.repeat(15))]) {
+    assert.ok(Array.from(text.split('\n')[0]).length <= 20)
+  }
+})
