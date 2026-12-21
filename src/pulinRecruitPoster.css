@@ -1,16 +1,22 @@
+:root .main.has-workspace-title:has(> .recruit-workspace) > .workspace-title-slot {
+  width: min(1220px, calc(100% - 56px));
+  margin: 18px auto 8px;
+}
+
 .recruit-workspace {
   width: 100%;
-  max-width: 1220px;
   min-height: 0;
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin: 0 auto;
-  padding: 16px 28px 80px;
+  padding: 12px 28px 80px;
   color: var(--dp-ink);
 }
 
 .recruit-layout {
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
   display: grid;
   grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
   gap: 24px;
@@ -592,6 +598,10 @@
 }
 
 @media (max-width: 640px) {
+  :root .main.has-workspace-title:has(> .recruit-workspace) > .workspace-title-slot {
+    width: calc(100% - 28px);
+    margin: 12px auto 6px;
+  }
   .recruit-workspace {
     padding: 10px 14px 60px;
   }

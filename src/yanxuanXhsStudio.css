@@ -1,10 +1,15 @@
+:root .main.has-workspace-title:has(> .yx-workspace) > .workspace-title-slot {
+  width: min(1320px, calc(100% - 56px));
+  margin: 18px auto 8px;
+}
+
 .yx-workspace {
   width: 100%;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 28px 80px;
+  padding: 12px 28px 80px;
 }
 
 .yx-shell {
@@ -754,8 +759,12 @@
 }
 
 @media (max-width: 640px) {
+  :root .main.has-workspace-title:has(> .yx-workspace) > .workspace-title-slot {
+    width: calc(100% - 28px);
+    margin: 12px auto 6px;
+  }
   .yx-workspace {
-    padding: 14px 14px 48px;
+    padding: 10px 14px 48px;
   }
   .yx-input-row {
     flex-direction: column;
