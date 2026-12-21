@@ -20,12 +20,12 @@ export function templateKey(draft) {
 
 export function reportFields(key) {
   const spec = templates[key]
-  return [...spec.fields, ['label','业绩标题'], ['amount','业绩金额（元）'], ['slogan','副标题（选填）'], ...spec.metrics || []]
+  return [...spec.fields, ['label','业绩标题'], ['amount','业绩金额（元）'], ...spec.metrics || []]
 }
 
 export function reportValues(draft) {
   const key = templateKey(draft)
-  const values = {label:templates[key].label, slogan:'', ...draft.entries?.[key]}
+  const values = {label:templates[key].label, ...draft.entries?.[key]}
   if (key === 'area' && !draft.entries?.area) {
     for (const id of ['region','team','perPerson','inventory','rentals','newHomes']) values[id] = draft[id] || ''
     values.amount = draft.performance || ''
@@ -36,7 +36,6 @@ export function reportValues(draft) {
 export function validateReport(key, values) {
   for (const [id,label,unit] of reportFields(key)) {
     const raw = (values[id] || '').trim()
-    if (id === 'slogan') continue
     if (!raw) throw new Error('请填写'+label)
     if (unit || id === 'amount') {
       const number = raw.replaceAll('，',',')
@@ -54,10 +53,11 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   const v = reportValues(draft)
   const single = key === 'single', store = key === 'store'
   ctx.drawImage(background,0,0,852,1846)
-  // Only the lettering above the diagonal divider comes from the example.
+  // Preserve the original title and subtitle together, stopping above the sample portraits.
+  const [leftEdge,rightEdge] = single ? [520,426] : store ? [502,424] : [468,405]
   ctx.save()
   ctx.beginPath()
-  ctx.moveTo(0,0); ctx.lineTo(852,0); ctx.lineTo(852,351); ctx.lineTo(0,425); ctx.closePath()
+  ctx.moveTo(0,0); ctx.lineTo(852,0); ctx.lineTo(852,rightEdge); ctx.lineTo(0,leftEdge); ctx.closePath()
   ctx.clip()
   ctx.drawImage(sample,0,0,852,1846)
   ctx.restore()
@@ -83,10 +83,6 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
     ctx.textAlign=align
     ctx.fillText(str,left,top,width)
   }
-  ctx.save()
-  ctx.translate(426,455); ctx.rotate(-0.09)
-  text(v.slogan?.trim() || [single?'个人':store?'门店':'片区', v.label].join(' · '),0,0,44,720)
-  ctx.restore()
   if (single || store) {
     const left=65, top=single?1450:1270, width=single?340:510
     text(single?v.person:v.store,left,single?1350:1248,45,730,'left')
@@ -99,10 +95,9 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
     text(v.label,426,1300,54,760)
     text(v.team,426,1540,28,760)
   }
-  const amount = Number(v.amount.replace(/[,，]/g,'')).toLocaleString('en-US',{maximumFractionDigits:2})
-  const gold=ctx.createLinearGradient(0,single?1540:1330,0,single?1660:1490)
-  gold.addColorStop(0,'#fffaf0'); gold.addColorStop(1,'#efcb93')
-  text(amount+'+',426,single?1655:1470,148,750,'center',gold)
+  const [whole, fraction] = v.amount.trim().replace(/[,，]/g,'').split('.')
+  const amount = BigInt(whole).toLocaleString('en-US') + (fraction ? '.' + fraction : '')
+  drawGoldAmount(ctx, amount+'+', single ? 1650 : 1464)
   spec.metrics?.forEach(([id,label,unit],i)=>{
     const step=800/spec.metrics.length, center=26+step*(i+.5)
     ctx.strokeStyle='#f6dfbd'; ctx.lineWidth=2
@@ -111,4 +106,35 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
     text(v[id]+(unit==='%'?'%':''),center,1672,62,step-36)
     if(unit!=='%') text(unit,center,1711,24,step-32)
   })
+}
+
+// Work in local coordinates to keep the bevel and gradient aligned across templates.
+function drawGoldAmount(ctx, value, baseline) {
+  ctx.save()
+  ctx.font = '900 150px "Arial Black", "Helvetica Neue", Arial, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  const width = ctx.measureText(value).width
+  ctx.translate(416, baseline)
+  ctx.transform(Math.min(1.1, 728 / width), 0, -0.17, 1, 0, 0)
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#61452c'
+  ctx.lineWidth = 6
+  ctx.shadowColor = '#000'
+  ctx.shadowOffsetY = 9
+  ctx.shadowBlur = 14
+  ctx.strokeText(value, 0, 4)
+  ctx.shadowColor = 'transparent'
+  const gold = ctx.createLinearGradient(0,-112,0,4)
+  for (const [stop,color] of [[0,'#fffef5'],[.34,'#f9e2bf'],[.56,'#fff5df'],[.96,'#dfb37c'],[1,'#fff1c9']]) {
+    gold.addColorStop(stop,color)
+  }
+  ctx.strokeStyle = '#fff3d8'
+  ctx.lineWidth = 6
+  ctx.strokeText(value, 0, 0)
+  ctx.strokeStyle = ctx.fillStyle = gold
+  ctx.lineWidth = 4
+  ctx.strokeText(value, 0, 0)
+  ctx.fillText(value, 0, 0)
+  ctx.restore()
 }

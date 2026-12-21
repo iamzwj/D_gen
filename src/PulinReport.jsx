@@ -511,6 +511,23 @@ async function runTeamPipeline(owner) {
   } catch(error) {update({reportStatus:'error',reportError:error.message},owner)}
   finally {active.delete(runtime)}
 }
+async function collarBoard() {
+  const [collar, emblem] = await Promise.all([
+    loadImage('/pulin-collar-reference.png'),
+    loadImage('/pulin-collar-emblem-reference.png'),
+  ])
+  const board = document.createElement('canvas')
+  board.width = 1100
+  board.height = 900
+  const ctx = board.getContext('2d')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, board.width, board.height)
+  const width = 860 * collar.width / collar.height
+  ctx.drawImage(collar, (640-width)/2, 20, width, 860)
+  ctx.drawImage(emblem, 665, 250, 400, 400)
+  return board.toDataURL('image/jpeg', .96)
+}
+
 async function makeReport() {
   const owner = loadedKey
   const draft = state
@@ -526,8 +543,9 @@ async function makeReport() {
   update({ reportStatus:'running', reportError:'', reportTaskId:null, teamPipeline:null, reportDraft }, owner)
   try {
     const images = await Promise.all(sources.map((src,i) => teamIdentityReference(src,i)))
+    images.push(await collarBoard())
     const {task} = await createConversationImageTask({
-      prompt: `每张参考板对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${images.length}人，${templates[template].pose}。男士橙色长领带，女士橙色领花。正面棚拍，暖金轮廓光，人物不互相遮脸，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影。`,
+      prompt: `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花及其圆徽特写，不是人物。男士仅佩戴浅橙色行政长领带。女士严格参照末图左侧版型，衬衫领尖之间佩戴柔和浅蜜桃橙色细密织纹双尖领花，两片扁平短带自然向下垂落，末端尖角，禁止横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，暖金轮廓光，人物不互相遮脸，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影。`,
       images, model:UNIFORM_IMAGE_MODEL, resolution:'2k', quality:'high',
       aspectRatio: template === 'single' ? '3:4' : '1:1',
       knowledge:{}, removeBackground:true, backgroundColor:'#00ff00'
@@ -1400,8 +1418,8 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
         {reportFields(template).map(([id,label,unit]) => <label key={template+id}>
           {label}{unit && '（'+unit+'）'}
           <input value={values[id] || ''} inputMode={unit || id==='amount' ? 'decimal':'text'}
-            maxLength={id==='team'?36:id==='slogan'?22:unit?9:16}
-            placeholder={id==='slogan'?'默认显示类型与业绩标题':id==='team'?'如 22名资产管家 + 5名社区经理':'请输入'+label.split('（')[0]}
+            maxLength={id==='team'?36:unit?9:16}
+            placeholder={id==='team'?'如 22名资产管家 + 5名社区经理':'请输入'+label.split('（')[0]}
             onChange={e=>{
               setReportError('')
               update({entries:{...view.entries,[template]:{...values,[id]:e.target.value}},reportError:''})

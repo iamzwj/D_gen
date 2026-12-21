@@ -8,13 +8,21 @@ for (const template of Object.keys(templates)) {
     values.amount='1,234,567.89'
     const draft={template,entries:{[template]:values}}
     validateReport(template,values)
-    const labels=[]
+    assert.ok(!reportFields(template).some(([id])=>id==='slogan'))
+    values.slogan = '旧自定义副标题'
+    const labels=[], edges=[], strokes=[]
     const ctx = new Proxy({
+      measureText:()=>({width:840}),
+      strokeText:s=>strokes.push(s),
+      lineTo:(x,y)=>edges.push(y),
       fillText:s=>labels.push(s),
       createLinearGradient:()=>({addColorStop(){}})
     },{get:(o,k)=>o[k] || (()=>{})})
     drawReport(ctx,draft,{}, {}, {},[5,5,500,800])
     assert.ok(labels.includes('1,234,567.89+'))
+    assert.ok(strokes.includes('1,234,567.89+'))
+    assert.ok(!labels.includes(values.slogan))
+    assert.ok(edges[1] >= 405 && edges[2] >= 468)
     assert.ok(!labels.some(x=>/张培雷|南方公元|西安/.test(x)))
     for(const [,label] of templates[template].metrics || []) assert.ok(labels.includes(label))
     for(const amount of ['','1,23','-5','3万元','12.333']) assert.throws(()=>validateReport(template,{...values,amount}))
