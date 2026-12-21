@@ -2729,7 +2729,7 @@ export default function App() {
     : active === 'more' && moreTool === 'pulin-report' && user && historyReady !== conversationStorageKey
       ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading>
     : active === 'more'
-      ? <MoreTools key={workspaceToken} tool={moreTool} user={user} onUserUpdate={setUser} conversation={activeConversation} onSave={saveConversation} onLogin={() => openLogin('more')}/>
+      ? <MoreTools reportThreads={moreTool === 'pulin-report' ? visibleConversations.filter(c => c.type === 'pulin-report').map(({id,updatedAt})=>({id,updatedAt})) : []} key={workspaceToken} tool={moreTool} user={user} onUserUpdate={setUser} conversation={activeConversation} onSave={saveConversation} onLogin={() => openLogin('more')}/>
     : active === 'image'
       ? <ImageStudio key={workspaceToken} conversation={activeConversation} onSave={saveConversation} imageMode={imageMode} waterfallStorageKey={`${WATERFALL_CACHE_PREFIX}${user?.email || 'guest'}`} onUserUpdate={setUser} onRequireLogin={() => openLogin('image')}/>
       : active === 'skills'

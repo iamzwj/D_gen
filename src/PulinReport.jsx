@@ -1,3 +1,4 @@
+import {snapshot as captureReport, previousReport, editReport} from './pulinHistory.js'
 import { templates, templateKey, reportFields, reportValues, validateReport, drawReport } from './pulinTemplates.js'
 import { imageCreditCost, UNIFORM_IMAGE_MODEL } from '../shared/modelCredits.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
@@ -104,7 +105,29 @@ async function readDraft(id) {
   })
 }
 let writes = Promise.resolve()
-function update(change, id = loadedKey) {
+function archivePrefix(account) {
+  return 'pulin-history:' + encodeURIComponent(account) + ':'
+}
+
+async function getHistory(account, threads) {
+  await writes
+  const db = await database()
+  try {
+    const store = db.transaction('drafts','readonly').objectStore('drafts')
+    const read = request => new Promise((resolve,reject)=>{
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const prefix = archivePrefix(account)
+    const [items,...legacy] = await Promise.all([
+      read(store.getAll(IDBKeyRange.bound(prefix,prefix+'\uffff'))),
+      ...threads.map(async ({id,updatedAt})=>previousReport(await read(store.get(key(id))),id,updatedAt,account))
+    ])
+    return [...items,...legacy.filter(Boolean)].sort((a,b)=>b.time.localeCompare(a.time))
+  } finally { db.close() }
+}
+
+function update(change, id = loadedKey, archive = []) {
   const current = taskStates.get(id) || (id === loadedKey ? state : initial)
   const next = typeof change === 'function' ? change(current) : { ...current, ...change }
   taskStates.set(id, next)
@@ -117,7 +140,11 @@ function update(change, id = loadedKey) {
     const db = await database()
     return new Promise((resolve, reject) => {
       const tx = db.transaction('drafts', 'readwrite')
-      tx.objectStore('drafts').put(snapshot, id)
+      const store = tx.objectStore('drafts')
+      store.put(snapshot, id)
+      for (const item of archive) {
+        store.put(item, archivePrefix(item.account)+item.id)
+      }
       tx.oncomplete = () => { db.close(); resolve() }
       tx.onerror = () => { db.close(); reject(tx.error) }
     })
@@ -528,7 +555,7 @@ async function collarBoard() {
   return board.toDataURL('image/jpeg', .96)
 }
 
-async function makeReport() {
+async function makeReport(account) {
   const owner = loadedKey
   const draft = state
   if (draft.reportStatus === 'running') return
@@ -539,8 +566,10 @@ async function makeReport() {
   const template = templateKey(draft)
   const values = reportValues(draft)
   validateReport(template, values)
-  const reportDraft = { template, mode:draft.mode, entries:{[template]:values}, teamCutout:true }
-  update({ reportStatus:'running', reportError:'', reportTaskId:null, teamPipeline:null, reportDraft }, owner)
+  const reportDraft = { capture:captureReport(draft,sources,account), template, mode:draft.mode, entries:{[template]:values}, teamCutout:true }
+  const legacy = previousReport(draft, owner.slice('pulin-report:'.length), new Date().toISOString(), account)
+  update({ reportStatus:'running', reportError:'', reportTaskId:null, teamPipeline:null, reportDraft,
+    ...(legacy ? {resultInfo:{id:legacy.id}} : {}) }, owner, legacy ? [legacy] : [])
   try {
     const images = await Promise.all(sources.map((src,i) => teamIdentityReference(src,i)))
     images.push(await collarBoard())
@@ -644,7 +673,10 @@ async function renderTeamReport(url, draft, owner) {
       ctx.scale(1.5,1.5)
       const sample = await loadImage(`/pulin/${draft.template}.webp`)
       drawReport(ctx,draft,background,sample,image,[left,top,sourceWidth,sourceHeight])
-      update({ report:canvas.toDataURL('image/png'), resultTemplate:draft.template, reportStatus:'done', reportTaskId:null },owner)
+      const report = canvas.toDataURL('image/png')
+      const resultInfo = draft.capture && { ...draft.capture, id:taskStates.get(owner).reportTaskId || crypto.randomUUID(), time:new Date().toISOString() }
+      update({report,resultInfo,resultTemplate:draft.template,reportStatus:'done',reportTaskId:null},
+        owner, resultInfo ? [{...resultInfo,report}] : [])
       return
     }
     const scale = Math.min(760 / sourceWidth, 610 / sourceHeight)
@@ -1234,17 +1266,39 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
   </section>
 }
 
-export default function PulinReport({ user, onLogin, taskId, onSave, portraitOnly = false }) {
+export default function PulinReport({ reportThreads, user, onLogin, taskId, onSave, portraitOnly = false }) {
   if (portraitOnly) return <UniformWaterfallWorkspace user={user} onLogin={onLogin}/>
-  return <PulinReportWorkspace user={user} onLogin={onLogin} taskId={taskId} onSave={onSave}/>
+  return <PulinReportWorkspace reportThreads={reportThreads} user={user} onLogin={onLogin} taskId={taskId} onSave={onSave}/>
 }
 
-function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
+function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSave }) {
   const title = '朴邻战报制作'
   const toolType = 'pulin-report'
   const [view, setView] = useState(state)
   const [ready, setReady] = useState(false)
+  const account = String(user?.id || user?.email || '')
+  const [history,setHistory] = useState(null)
   const reportFileRef = useRef(null)
+  async function openHistory() {
+    setHistory({loading:true})
+    try {
+      const threads = reportThreads.some(t=>t.id===taskId) ? reportThreads : [...reportThreads,{id:taskId}]
+      const items = await getHistory(account,threads)
+      setHistory(current=>current && {items})
+    } catch {
+      setHistory(current=>current && {error:'历史记录读取失败，请重试'})
+    }
+  }
+  function restore(item) {
+    if (view.reportStatus === 'running') return
+    const legacy = previousReport(view,taskId,new Date().toISOString(),account)
+    update(editReport(item),loadedKey,legacy ? [legacy] : [])
+    setHistory(null)
+    setReportError('')
+    setError('')
+    registerDraft()
+    reportFileRef.current?.closest('.pr-scroll-content')?.scrollTo({top:0})
+  }
   const previewRef = useRef(null)
   useEffect(() => {
     if (!ready || !view.report || view.reportStatus !== 'done') return
@@ -1304,7 +1358,9 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
       ...(next === 'single' ? { selectedWardrobe:(view.selectedWardrobe || []).slice(0,1), people:selectedPhotos.length ? [] : view.people.slice(0,1) } : {}) })
   }
   return <section className="pulin-report">
-    <header className="pr-intro"><h1>{title}</h1><p>选择模板，上传人物形象照并填写业绩数据。</p></header>
+    <header className="pr-intro pl-top"><h1>{title}</h1><p>选择模板，上传人物形象照并填写业绩数据。</p>
+      <button className="pr-history-trigger" type="button" onClick={openHistory}>历史记录</button>
+    </header>
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
     <div className="pr-section pr-report-section"><div className="pr-report-layout"><div className="pr-report-form"><fieldset className="pl-editor" disabled={busy}>
@@ -1330,11 +1386,36 @@ function PulinReportWorkspace({ user, onLogin, taskId, onSave }) {
         </label>)}
       </div>
       </fieldset>
-      <div className="pr-report-submit"><button disabled={view.reportStatus === 'running'} onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>{view.reportStatus === 'running' ? '生成中……' : `生成战报 · ${reportCredits} 分`}</button>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>
+      <div className="pr-report-submit">
+        <button disabled={busy} onClick={() => { setReportError(''); makeReport(account).catch(e => setReportError(e.message)) }}>
+          {busy ? '生成中…' : (hasResult ? '重新生成' : '生成战报') + ' · ' + reportCredits + ' 分'}
+        </button>
+        {hasResult && !busy && <a className="pl-download" href={view.report} download="朴邻战报.png">下载战报</a>}
+        {reportError && <p role="alert" className="pr-error">{reportError}</p>}
+      </div>
       {view.reportError && <p role="alert">{view.reportError}</p>}
-      </div><aside ref={previewRef} className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : !hasResult ? <button type="button" className="pr-report-image pl-example" onClick={()=>setPreview({url:`/pulin/${template}.webp`,title:templates[template].heading})}><img src={`/pulin/${template}.webp`} alt={templates[template].name+'战报示意图'}/><small>示意图</small></button> : <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button><div className="pr-result-actions"><a href={view.report} download="朴邻战报.png">下载战报</a><button type="button" onClick={() => { setReportError(''); makeReport().catch(e => setReportError(e.message)) }}>重新生成 · {reportCredits} 分</button></div>{reportError && <p role="alert" className="pr-error">{reportError}</p>}</div>}</aside></div>
+      </div><aside ref={previewRef} className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : !hasResult ? <button type="button" className="pr-report-image pl-example" onClick={()=>setPreview({url:`/pulin/${template}.webp`,title:templates[template].heading})}><img src={`/pulin/${template}.webp`} alt={templates[template].name+'战报示意图'}/><small>示意图</small></button> : <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button></div>}</aside></div>
     </div>
     </div>
+    {history && <div className="pr-overlay" onClick={()=>setHistory(null)}>
+      <div role="dialog" aria-modal="true" aria-label="战报历史记录" className="pr-modal pl-archive" onClick={e=>e.stopPropagation()}>
+        <header><h2>历史记录</h2><button type="button" onClick={()=>setHistory(null)}>关闭</button></header>
+        {history.loading && <p>正在读取…</p>}
+        {history.error && <p role="alert">{history.error}</p>}
+        {history.items?.length===0 && <p>暂无战报</p>}
+        <div className="pl-archive-grid">{history.items?.map(item=>{
+          const name = templates[item.template].name+'战报'
+          return <article key={item.id}>
+            <button type="button" className="pr-report-image" onClick={()=>setPreview({url:item.report,title:name})}>
+              <img loading="lazy" src={item.report} alt={name}/>
+            </button>
+            <small>{name} {item.time && formatTaskTime(new Date(item.time).getTime())}</small>
+            <div><button disabled={busy} onClick={()=>restore(item)}>编辑</button>
+              <a href={item.report} download={name+'.png'}>下载</a></div>
+          </article>
+        })}</div>
+      </div>
+    </div>}
     {preview && createPortal(<ImagePreview url={preview.url} urls={preview.urls} prompt={preview.title} onClose={() => setPreview(null)}/>, document.body)}
   </section>
 }
