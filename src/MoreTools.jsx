@@ -3,10 +3,12 @@ import PleaseDayAvatarStudio from './PleaseDayAvatarStudio.jsx'
 import QrBatchStudio from './QrBatchStudio.jsx'
 import PulinReport from './PulinReport.jsx'
 import PulinRecruitPoster from './PulinRecruitPoster.jsx'
+import YanxuanXhsStudio from './YanxuanXhsStudio.jsx'
 
 export default function MoreTools({ tool, user, onLogin, onUserUpdate, conversation, onSave }) {
   const taskId = useRef(conversation?.id || crypto.randomUUID())
   if (tool === 'pulin-recruit') return <PulinRecruitPoster user={user} onLogin={onLogin} onUserUpdate={onUserUpdate}/>
+  if (tool === 'yanxuan-xhs') return <YanxuanXhsStudio user={user} onLogin={onLogin} onUserUpdate={onUserUpdate}/>
   if (['pulin-report', 'uniform-photo'].includes(tool)) return <PulinReport portraitOnly={tool === 'uniform-photo'} user={user} onLogin={onLogin} taskId={taskId.current} onSave={onSave}/>
   return tool === 'qr' ? <QrBatchStudio/> : <PleaseDayAvatarStudio/>
 }

@@ -4,6 +4,7 @@ import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
 import { installPulinRecruit } from './pulinRecruit.js'
+import { installYanxuanXhs } from './yanxuanXhs.js'
 import { validateChatMessageLength } from '../shared/chatTextLimits.js'
 import { embedHtmlBrand, htmlBrandPrompt } from './htmlBrand.js'
 import { applyHtmlDeckDesign, formatHtmlDeckPlan, htmlPresentationPhase, isCurrentWeatherQuery, HTML_ATTRIBUTION_RULE, HTML_DESIGN_PROMPT, HTML_PLAN_MARKER, HTML_PLAN_PROMPT, parseHtmlDeck, readHtmlDeckPlan, renderHtmlDeck } from './htmlDeck.js'
@@ -498,6 +499,7 @@ app.use('/api/chat-images', express.json({ limit: '20mb' }))
 app.use('/api/conversation-history', express.json({ limit: '20mb' }))
 app.use('/api/text', express.json({ limit: '20mb' }))
 app.use('/api/pulin-recruit', express.json({ limit: '20mb' }))
+app.use('/api/yanxuan-xhs', express.json({ limit: '2mb' }))
 app.use('/api/skills', express.json({ limit: '1mb' }))
 app.use(express.json({ limit: '2mb' }))
 const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary } = installAuth(app, { dataDir: waterfallDataDir })
@@ -852,6 +854,18 @@ installPulinRecruit(app, {
     return completionText(reply)?.trim() || ''
   },
   generatePosterImage: generateRecruitPosterBuffer,
+})
+
+installYanxuanXhs(app, {
+  dataDir: waterfallDataDir,
+  requireAuth,
+  spendCredits,
+  refundCredits,
+  complete: async (messages) => {
+    const reply = await requestTextUpstream('/v1/chat/completions', { model: LANGUAGE_MODELS[0], messages, max_tokens: 4500 }, 60_000)
+    return completionText(reply)?.trim() || ''
+  },
+  generateRoomImage: generateRecruitPosterBuffer,
 })
 
 function updateWaterfallTask(id, transform) {
