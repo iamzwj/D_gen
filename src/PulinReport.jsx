@@ -1,3 +1,4 @@
+import {teamDirection, checkContour} from './pulinTeam.js'
 import {snapshot as captureReport, previousReport, editReport} from './pulinHistory.js'
 import { templates, templateKey, reportFields, reportValues, validateReport, drawReport } from './pulinTemplates.js'
 import { imageCreditCost, UNIFORM_IMAGE_MODEL } from '../shared/modelCredits.js'
@@ -323,7 +324,7 @@ async function compressReference(source, maxEdge = 1600) {
     throw new Error('无法处理人物参考图，请重新选择照片')
   }
 }
-async function teamIdentityReference(source, index) {
+async function teamIdentityReference(source, index, locate) {
   const image = await loadImage(source)
   const canvas = document.createElement('canvas')
   canvas.width = 1400; canvas.height = 1600
@@ -331,13 +332,20 @@ async function teamIdentityReference(source, index) {
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1400, 1600)
   const scale = Math.min(850 / image.width, 1450 / image.height)
   ctx.drawImage(image, (850-image.width*scale)/2, 110, image.width*scale, image.height*scale)
-  // Portrait uploads are centered: retain the complete source and add a larger
-  // upper-body detail, so full-length references do not reduce faces to pixels.
-  const cropWidth = Math.min(image.width, image.height * .65)
-  const cropHeight = Math.min(image.height, cropWidth * 1.3)
-  ctx.drawImage(image, (image.width-cropWidth)/2, 0, cropWidth, cropHeight, 870, 110, 510, 663)
+  // Teams use the detected face. Preserve the existing crop for solo reports.
+  if (locate) {
+    const {detection:{box}} = await locate(image,index)
+    const side = Math.min(image.width,image.height, Math.max(box.width,box.height)*1.6)
+    const left = Math.max(0, Math.min(image.width-side,box.x+(box.width-side)/2))
+    const top = Math.max(0, Math.min(image.height-side,box.y+(box.height-side)/2))
+    ctx.drawImage(image,left,top,side,side,870,110,510,510)
+  } else {
+    const cropWidth = Math.min(image.width, image.height * .65)
+    const cropHeight = Math.min(image.height, cropWidth * 1.3)
+    ctx.drawImage(image, (image.width-cropWidth)/2, 0, cropWidth, cropHeight, 870, 110, 510, 663)
+  }
   ctx.fillStyle = '#111'; ctx.font = 'bold 38px sans-serif'
-  ctx.fillText(`人物 ${index + 1} / 同一人的原图与上半身细节`, 35, 65)
+  ctx.fillText(`人物 ${index + 1} / 同一人的原图与${locate?"":"上半身"}细节`, 35, 65)
   return canvas.toDataURL('image/jpeg', .95)
 }
 function isShirtFabricPixel(red, green, blue, alpha, yellowShirt) {
@@ -538,20 +546,24 @@ async function runTeamPipeline(owner) {
   } catch(error) {update({reportStatus:'error',reportError:error.message},owner)}
   finally {active.delete(runtime)}
 }
-async function collarBoard() {
+async function collarBoard(team) {
   const [collar, emblem] = await Promise.all([
     loadImage('/pulin-collar-reference.png'),
     loadImage('/pulin-collar-emblem-reference.png'),
   ])
   const board = document.createElement('canvas')
-  board.width = 1100
+  board.width = team ? 1740 : 1100
   board.height = 900
   const ctx = board.getContext('2d')
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, board.width, board.height)
   const width = 860 * collar.width / collar.height
   ctx.drawImage(collar, (640-width)/2, 20, width, 860)
-  ctx.drawImage(emblem, 665, 250, 400, 400)
+  if (team) {
+    const shirt = await loadImage('/uniform-examples/pulin-female-pulin-long-half.webp')
+    ctx.drawImage(shirt,shirt.width*.29,shirt.height*.43,shirt.width*.44,shirt.height*.32,655,150,600,610)
+  }
+  ctx.drawImage(emblem, team ? 1300 : 665, 250, 400, 400)
   return board.toDataURL('image/jpeg', .96)
 }
 
@@ -571,10 +583,13 @@ async function makeReport(account) {
   update({ reportStatus:'running', reportError:'', reportTaskId:null, teamPipeline:null, reportDraft,
     ...(legacy ? {resultInfo:{id:legacy.id}} : {}) }, owner, legacy ? [legacy] : [])
   try {
-    const images = await Promise.all(sources.map((src,i) => teamIdentityReference(src,i)))
-    images.push(await collarBoard())
+    const team = template !== 'single'
+    const locate = team && (await import('./pulinFaces.js')).referenceLocator()
+    const images = []
+    for (const [i,src] of sources.entries()) images.push(await teamIdentityReference(src,i,locate))
+    images.push(await collarBoard(team))
     const {task} = await createConversationImageTask({
-      prompt: `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花及其圆徽特写，不是人物。男士仅佩戴浅橙色行政长领带。女士严格参照末图左侧版型，衬衫领尖之间佩戴柔和浅蜜桃橙色细密织纹双尖领花，两片扁平短带自然向下垂落，末端尖角，禁止横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，暖金轮廓光，人物不互相遮脸，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影。`,
+      prompt: team ? teamDirection(template,sources.length) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花及其圆徽特写，不是人物。男士仅佩戴浅橙色行政长领带。女士严格参照末图左侧版型，衬衫领尖之间佩戴柔和浅蜜桃橙色细密织纹双尖领花，两片扁平短带自然向下垂落，末端尖角，禁止横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，暖金轮廓光，人物不互相遮脸，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影。`,
       images, model:UNIFORM_IMAGE_MODEL, resolution:'2k', quality:'high',
       aspectRatio: template === 'single' ? '3:4' : '1:1',
       knowledge:{}, removeBackground:true, backgroundColor:'#00ff00'
@@ -668,11 +683,27 @@ async function renderTeamReport(url, draft, owner) {
     const sourceWidth = right - left + 1
     const sourceHeight = bottom - top + 1
     if (draft.template) {
+      if (draft.template !== 'single') {
+        checkContour(pixels,scratch.width,[left,top,sourceWidth,sourceHeight],draft.template==='area')
+        if (draft.capture?.people?.length) {
+          const {verifyTeam}=await import('./pulinFaces.js')
+          await verifyTeam(image,draft.capture.people,loadImage)
+        }
+        if (draft.template==='store') {
+          const fade=scan.createLinearGradient(0,top+sourceHeight*.76,0,bottom)
+          fade.addColorStop(0,'#000')
+          fade.addColorStop(.5,'rgba(0,0,0,.55)')
+          fade.addColorStop(1,'transparent')
+          scan.globalCompositeOperation='destination-in'
+          scan.fillStyle=fade
+          scan.fillRect(0,0,scratch.width,scratch.height)
+        }
+      }
       canvas.width = 1278
       canvas.height = 2769
       ctx.scale(1.5,1.5)
       const sample = await loadImage(`/pulin/${draft.template}.webp`)
-      drawReport(ctx,draft,background,sample,image,[left,top,sourceWidth,sourceHeight])
+      drawReport(ctx,draft,background,sample,draft.template==='single'?image:scratch,[left,top,sourceWidth,sourceHeight])
       const report = canvas.toDataURL('image/png')
       const resultInfo = draft.capture && { ...draft.capture, id:taskStates.get(owner).reportTaskId || crypto.randomUUID(), time:new Date().toISOString() }
       update({report,resultInfo,resultTemplate:draft.template,reportStatus:'done',reportTaskId:null},

@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {teamDirection, checkContour, checkMatches} from '../src/pulinTeam.js'
+import {drawReport} from '../src/pulinTemplates.js'
+
+test('team matching accepts arbitrary order and rejects missing, duplicate, ambiguous and unknown faces',()=>{
+  checkMatches([[.65,.32],[.28,.73]],2)
+  for(const rows of [[[.2,.8]],[[.2,.8],[.3,.7]],[[.2,.21],[.6,.3]],[[.8,.6],[.2,.7]]])
+    assert.throws(()=>checkMatches(rows,2))
+})
+
+test('hard side cuts and missing feet are blocked while store waist crops are allowed',()=>{
+  const data=new Uint8Array(100*100*4)
+  checkContour(data,100,[10,10,80,90],false)
+  assert.throws(()=>checkContour(data,100,[10,10,80,90],true))
+  for(const x of [10,89]){
+    data.fill(0)
+    for(let y=35;y<60;y++)data[(y*100+x)*4+3]=255
+    assert.throws(()=>checkContour(data,100,[10,10,80,80],false))
+  }
+})
+
+for(const template of ['area','store']) test(template+' retains data, order and safe margins',()=>{
+  const store=template==='store'
+  const direction=teamDirection(template,8)
+  assert.match(direction,/编号1、2、3、4.*编号5、6、7、8/)
+  assert.match(direction,/全员白色长袖衬衫/)
+  assert.match(direction,/朴邻工装规范/)
+  const texts=[], cards=[], draws=[]
+  const ctx=new Proxy({
+    measureText:()=>({width:820}),fillText:(...a)=>texts.push(a),
+    drawImage:(...a)=>draws.push(a),roundRect:(...a)=>cards.push(a),
+    createLinearGradient:()=>({addColorStop(){}})
+  },{get:(obj,k)=>obj[k]||(()=>{})})
+  const entries={store:'s广州北方公元组',region:'广州一片区',amount:'10000000',label:'业绩标题',team:'团队构成',average:'1.5',orders:'2.14',rate:'10.5',perPerson:'4.1',inventory:'133',rentals:'444',newHomes:'31'}
+  drawReport(ctx,{template,entries:{[template]:entries}},{width:852,height:1846},{},{},[0,0,900,500])
+  assert.equal(cards.length,store?3:4)
+  assert.ok(draws.at(-1)[5]>=45)
+  assert.ok(cards.every(([,y,,h])=>y+h<1742))
+  const labels=texts.map(([t])=>t)
+  for(const val of ['10,000,000+','万元/月','单',...(store?['s广州北方公元组','10.5%','2.14','1.5']:['广州一片区','4.1','133','444','31'])])assert.ok(labels.includes(val))
+})

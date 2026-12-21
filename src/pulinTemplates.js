@@ -6,12 +6,12 @@ export const templates = {
     ['store','门店名称']
   ], metrics:[
     ['average','月人均业绩','万元/月'], ['orders','月人均综合单量','单'], ['rate','月新增客户成交转化率','%']
-  ], pose:'半身团队合影，头顶至腰部，超过三人分前后两排紧凑错落，男士黑西装，女士白衬衫' },
+  ] },
   area: { name:'片区', heading:'千钧定局', label:new Date().getFullYear()+'全年累计业绩突破', fields:[
     ['region','片区名称'], ['team','团队构成']
   ], metrics:[
     ['perPerson','人均业绩','万元/月'], ['inventory','累计存量单量','单'], ['rentals','累计租赁单量','单'], ['newHomes','累计新房单量','单']
-  ], pose:'团队一排站立，中心略靠前，抱臂，完整头顶到鞋，白衬衫黑西裤' }
+  ] }
 }
 
 export function templateKey(draft) {
@@ -53,7 +53,15 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   const v = reportValues(draft)
   const single = key === 'single', store = key === 'store'
   if (single) ctx.drawImage(background,0,-67,878,1913)
-  else ctx.drawImage(background,0,0,852,1846)
+  else {
+    // Keep both gold bands, but move them outside the information blocks.
+    const cuts = store ? [[0,0],[1500,1500],[1610,1742],[1846,1846]]
+      : [[0,0],[1100,1040],[1230,1140],[1350,1306],[1510,1510],[1610,1742],[1846,1846]]
+    for(let i=1;i<cuts.length;i++){
+      const [sy,dy]=cuts[i-1], [end,bottom]=cuts[i]
+      ctx.drawImage(background,0,sy*background.height/1846,background.width,(end-sy)*background.height/1846,0,dy,852,bottom-dy)
+    }
+  }
   // Preserve the original title and subtitle together, stopping above the sample portraits.
   const [leftEdge,rightEdge] = single ? [533,330] : store ? [516,438] : [491,427]
   ctx.save()
@@ -65,21 +73,27 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   ctx.drawImage(sample,0,0,852,1846)
   ctx.restore()
   const [x,y,w,h] = bounds
-  const base = single ? 1300 : store ? 1200 : 1150
-  const scale = Math.min((single ? 690 : 818)/w, (base-490)/h)
+  const base = single ? 1300 : store ? 1190 : 1060
+  const scale = Math.min((single ? 690 : 762)/w, (base-(single?490:510))/h)
   ctx.save()
   if (single) {
     ctx.beginPath()
     ctx.moveTo(0,0); ctx.lineTo(852,0); ctx.lineTo(852,1060); ctx.lineTo(0,1340); ctx.closePath()
     ctx.clip()
   }
+  if (key==='area' && ctx.canvas?.width) {
+    ctx.save()
+    ctx.translate(426,base)
+    ctx.scale(w*scale/2,22)
+    const contact=ctx.createRadialGradient(0,0,0,0,0,1)
+    contact.addColorStop(0,'rgba(0,0,0,.68)')
+    contact.addColorStop(1,'rgba(0,0,0,0)')
+    ctx.fillStyle=contact
+    ctx.fillRect(-1,-1,2,2)
+    ctx.restore()
+  }
   ctx.drawImage(cutout,x,y,w,h,(852-w*scale)/2,base-h*scale,w*scale,h*scale)
   ctx.restore()
-  if (store) {
-    const fade = ctx.createLinearGradient(0,1080,0,1200)
-    fade.addColorStop(0,'#14141400'); fade.addColorStop(1,'#141414')
-    ctx.fillStyle=fade; ctx.fillRect(0,1080,852,120)
-  }
   function text(str,left,top,size,width,align='center',color='#fff4df') {
     ctx.fillStyle=color
     ctx.font='900 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif'
@@ -94,11 +108,11 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
     ctx.fillRect(left,top,width,67)
     text(v.label,left+width/2,top+51,46,width-30,'center','#111')
   } else {
-    text(v.region,426,1230,39,752)
-    text(v.label,426,1300,54,760)
-    text(v.team,426,1540,28,760)
+    text(v.region,426,1186,39,752)
+    text(v.label,426,1254,50,760)
+    text(v.team,426,1520,28,760)
   }
-  const baseline = single ? 1650 : 1464
+  const baseline = single ? 1650 : store ? 1478 : 1430
   const shade = ctx.createLinearGradient(0,baseline-145,0,baseline+65)
   shade.addColorStop(0,'#100d0a00')
   shade.addColorStop(.22,'#100d0aaa')
@@ -112,10 +126,11 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   spec.metrics?.forEach(([id,label,unit],i)=>{
     const step=800/spec.metrics.length, center=26+step*(i+.5)
     ctx.strokeStyle='#f6dfbd'; ctx.lineWidth=2
-    ctx.beginPath(); ctx.roundRect(center-step/2+8,1560,step-16,172,14); ctx.stroke()
-    text(label,center,1603,24,step-34)
-    text(v[id]+(unit==='%'?'%':''),center,1672,62,step-36)
-    if(unit!=='%') text(unit,center,1711,24,step-32)
+    ctx.beginPath(); ctx.roundRect(center-step/2+8,1554,step-16,174,14)
+    ctx.fillStyle='#161310'; ctx.fill(); ctx.stroke()
+    text(label,center,1599,store && i===2 ? 21 : 23,step-52)
+    text(v[id]+(unit==='%'?'%':''),center,1666,60,step-36)
+    if(unit!=='%') text(unit,center,1707,23,step-32)
   })
 }
 
