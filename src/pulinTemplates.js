@@ -52,12 +52,15 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   const spec = templates[key]
   const v = reportValues(draft)
   const single = key === 'single', store = key === 'store'
-  ctx.drawImage(background,0,0,852,1846)
+  if (single) ctx.drawImage(background,0,-67,878,1913)
+  else ctx.drawImage(background,0,0,852,1846)
   // Preserve the original title and subtitle together, stopping above the sample portraits.
-  const [leftEdge,rightEdge] = single ? [520,426] : store ? [502,424] : [468,405]
+  const [leftEdge,rightEdge] = single ? [533,330] : store ? [516,438] : [491,427]
   ctx.save()
   ctx.beginPath()
-  ctx.moveTo(0,0); ctx.lineTo(852,0); ctx.lineTo(852,rightEdge); ctx.lineTo(0,leftEdge); ctx.closePath()
+  ctx.moveTo(0,0); ctx.lineTo(852,0); ctx.lineTo(852,rightEdge)
+  if (single) ctx.lineTo(758,436)
+  ctx.lineTo(0,leftEdge); ctx.closePath()
   ctx.clip()
   ctx.drawImage(sample,0,0,852,1846)
   ctx.restore()
@@ -95,9 +98,17 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
     text(v.label,426,1300,54,760)
     text(v.team,426,1540,28,760)
   }
+  const baseline = single ? 1650 : 1464
+  const shade = ctx.createLinearGradient(0,baseline-145,0,baseline+65)
+  shade.addColorStop(0,'#100d0a00')
+  shade.addColorStop(.22,'#100d0aaa')
+  shade.addColorStop(.85,'#100d0acc')
+  shade.addColorStop(1,'#100d0a00')
+  ctx.fillStyle = shade
+  ctx.fillRect(0,baseline-145,852,210)
   const [whole, fraction] = v.amount.trim().replace(/[,，]/g,'').split('.')
   const amount = BigInt(whole).toLocaleString('en-US') + (fraction ? '.' + fraction : '')
-  drawGoldAmount(ctx, amount+'+', single ? 1650 : 1464)
+  drawGoldAmount(ctx, amount+'+', baseline)
   spec.metrics?.forEach(([id,label,unit],i)=>{
     const step=800/spec.metrics.length, center=26+step*(i+.5)
     ctx.strokeStyle='#f6dfbd'; ctx.lineWidth=2
