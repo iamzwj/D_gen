@@ -157,17 +157,17 @@ export default function AdminStudio() {
     { title: '用户活跃', metrics: [
       ['今日活跃', number(metrics.dailyActive)], ['本月活跃', number(metrics.monthlyActive)],
       ['累计活跃', number(metrics.totalActive)], ['近 7 天日均', number(metrics.weeklyAverage)],
-    ], note: '生成过图片的用户计为活跃，按北京时间统计。' },
+    ] },
     { title: '账号注册', metrics: [
       ['注册用户', number(metrics.registeredUsers ?? users.length)], ['白名单人数', number(metrics.whitelistCount)],
       ['白名单注册率', percent(metrics.registrationRate)],
     ] },
     { title: '图片生成', metrics: [
       ['累计生图', number(metrics.totalImages)], ['注册用户使用率', percent(metrics.usageRate)],
-    ], note: '使用率为活跃用户占注册用户的比例。' },
+    ] },
     { title: '积分消耗', metrics: [
       ['总消耗积分', number(metrics.totalSpentCredits)], ['粗略成本', yuan(metrics.estimatedCostYuan)],
-    ], note: '按 1 积分 = 0.03 元粗略估算（含生图、视频与成片）。' },
+    ] },
   ]
 
   return <section className="workspace admin-workspace">
@@ -181,10 +181,9 @@ export default function AdminStudio() {
       {section === 'accounts' && <div className="admin-account-actions"><button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button></div>}
       {section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
         <div className="admin-metrics">
-          {metricGroups.map(({ title, metrics, note }) => <section className="admin-metrics-group" key={title}>
+          {metricGroups.map(({ title, metrics }) => <section className="admin-metrics-group" key={title}>
             <h2>{title}</h2>
             <dl>{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-            {note && <p>{note}</p>}
           </section>)}
         </div>
         <h2 className="admin-users-heading">账号身份</h2>

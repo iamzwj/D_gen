@@ -110,7 +110,7 @@
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
-.admin-metrics-group dt, .admin-metrics-group p { color: var(--muted); font-size: 13px; }
+.admin-metrics-group dt { color: var(--muted); font-size: 13px; }
 .admin-metrics-group dd {
   margin: 0;
   color: var(--ink);
@@ -120,7 +120,6 @@
   text-align: right;
   overflow-wrap: anywhere;
 }
-.admin-metrics-group p { margin: 8px 0 0; font-size: 12px; line-height: 1.5; }
 
 .admin-identity-list, .admin-user-list, .admin-image-grid {
   overflow: auto;
