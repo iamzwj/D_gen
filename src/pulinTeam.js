@@ -1,6 +1,6 @@
 export function reportAspect(template, count) {
   if (template === 'single') return '3:4'
-  if (template !== 'area') return '1:1'
+  if (template === 'store') return count >= 7 ? '3:2' : count >= 3 ? '4:3' : '1:1'
   return count >= 7 ? '3:2' : count >= 5 ? '4:3' : count <= 3 ? '3:4' : '1:1'
 }
 
@@ -24,7 +24,7 @@ export function teamDirection(template, count, genders = []) {
     '全员单排站立，肩并肩自然展开，平视拍摄，保持真实成年人的自然身材比例，完整拍到每个人的头顶和鞋底。',
     '每张人物板的原照与特写是同一个人，每人只出现一次，按参考顺序从左到右排列，保留各自的五官、年龄、发型和眼镜，不磨皮、不减龄。',
     '全员白色长袖衬衫、黑西裤。' + accessoryLine + '女款领花为浅暖麦橙色（偏暖黄浅橙，带少量斜向深橙细短纹）粗织纹，两片宽短尖尾在领口上下交叠，系带藏入衣领，绝不画出颈带、白色卡扣、普通丝巾、蝴蝶结、横向双耳或长飘带。领花顶部交叠处保持平整纯橙色织纹，严禁在领花上画大圆徽、飞鸟、徽章或大纽扣（圆徽由系统后期自动精准合成）。末图为朴邻工装规范（左至右：女款领花本体、白衬衫佩戴效果、男款长领带），只参考服饰。',
-    '均匀棚拍光，纯绿色 #00ff00 无缝背景和地面，四周留少量空白，无文字、道具、投影或绿色反光。'
+    '均匀棚拍光，纯绿色 #00ff00 无缝背景和地面，整组人物居中，左右两侧各留出至少10%纯绿空边，最外侧两人双肩与手臂完整不被侧边裁切，无文字、道具、投影或绿色反光。'
   ].join('')
 
   const split = count >= 4 ? Math.ceil(count / 2) : count
@@ -35,8 +35,8 @@ export function teamDirection(template, count, genders = []) {
     '右侧脸部特写是该编号唯一面貌依据，左侧原照用于核对发型和身形。只统一着装与布光，保留眼距、脸宽、下颌线、眼尾纹、胡茬和自然肤质，不磨皮、不减龄、不套用同一种笑容。逐一保留每个编号的脸型五官、年龄、眼镜、发际线、马尾等发型，禁止漏人、替换、混脸、复制或输出编号。',
     '全员白色长袖衬衫、黑西裤，不穿任何外套或西装。' + accessoryLine,
     '最后一张仅作朴邻工装规范，左至右依次为「女款领花本体」「白衬衫佩戴效果」「男款长领带」。复刻浅暖麦橙色粗织纹双尖短领花，两片交叠下垂，系带藏于衣领下。领花顶部交叠处保持平整纯橙色织纹，严禁画大圆徽、飞鸟、徽章或大纽扣（圆徽由系统后期自动合成）。绝不画出颈带、白色卡扣、普通丝巾、蝴蝶结、长飘带或另加胸章。',
-    '半身合影拍到髋部以下，最外两个人手臂收于身侧，双肩、双臂、肘部完整，禁止侧边裁切。',
-    '相邻人物分别自然垂手、身前交叠、单手插袋，最多一人抱臂，肢体独立不穿插。统一棚拍光向，四边至少留10%纯绿安全区，纯#00ff00背景，无文字无阴影无绿色反光。'
+    '中景拉远拍摄半身合影（拍到髋部以下），整组人物居中且总宽度不超过画面宽度的72%，左右两侧各留出至少14%宽的纯绿空边，头顶留出至少10%纯绿空边。最外侧两人的肩膀、大臂、手肘与衣袖必须完整保留在纯绿背景内部，手臂自然收于身侧，严禁任何手臂或衣袖触碰、贴近或被画面左右边缘裁切。',
+    '相邻人物分别自然垂手、身前交叠、单手插袋，最多一人抱臂，肢体独立不穿插。统一棚拍光向，纯#00ff00背景，无文字无阴影无绿色反光。'
   ].join('')
 }
 
@@ -61,14 +61,15 @@ export function checkMatches(distances, count) {
 
 export function checkContour(pixels, stride, [x, y, w, h], full) {
   const clipped = () => { throw new Error('合照轮廓存在裁切，请重新生成') }
-  if (!x || !y || x + w >= stride || (full && y + h >= pixels.length / (stride * 4))) clipped()
+  const borderMargin = stride >= 200 ? Math.max(2, Math.floor(stride * 0.005)) : 0
+  if (x <= borderMargin || !y || x + w >= stride - borderMargin || (full && y + h >= pixels.length / (stride * 4))) clipped()
   for (const edge of [x, x + w - 1]) {
     let run = 0
     for (let j = y; j < y + h; j++) {
       const offset = (j * stride + edge) * 4 + 3
       const direction = edge === x ? 4 : -4
       run = Math.max(pixels[offset], pixels[offset + direction], pixels[offset + 2 * direction]) > 150 ? run + 1 : 0
-      if (run > h * .14) clipped()
+      if (run > h * .12) clipped()
     }
   }
 }

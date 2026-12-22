@@ -657,7 +657,7 @@ async function makeReport(account) {
     for (const [i,src] of sources.entries()) images.push(await teamIdentityReference(src,i,locate))
     images.push(await collarBoard(team,template==='area'))
     const {task} = await createConversationImageTask({
-      prompt: team ? teamDirection(template, sources.length, genders) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花本体与白衬衫佩戴效果，不是人物。${genders[0] === 'female' ? '该人物为女性，必须佩戴朴邻领花。' : genders[0] === 'male' ? '该人物为男性，必须佩戴浅暖麦橙色行政长领带，禁止领花。' : '男士仅佩戴浅暖麦橙色行政长领带，女士佩戴朴邻领花。'}女款领花严格参照末图，衬衫领尖之间佩戴浅暖麦橙色（偏暖黄浅橙，带少量斜向深橙细短纹）粗织纹双尖短领花，两片扁平短带交叠向下垂落，末端尖角，绝不画颈带、白色卡扣、横向蝴蝶结、环形大耳、长飘带和鲜红色。领花顶部交叠处保持平整纯橙色织纹，严禁画大圆徽、飞鸟、徽章或大纽扣（圆徽由系统后期自动合成）。正面棚拍，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影无绿色反光。`,
+      prompt: team ? teamDirection(template, sources.length, genders) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花本体与白衬衫佩戴效果，不是人物。${genders[0] === 'female' ? '该人物为女性，必须佩戴朴邻领花。' : genders[0] === 'male' ? '该人物为男性，必须佩戴浅暖麦橙色行政长领带，禁止领花。' : '男士仅佩戴浅暖麦橙色行政长领带，女士佩戴朴邻领花。'}女款领花严格参照末图，衬衫领尖之间佩戴浅暖麦橙色（偏暖黄浅橙，带少量斜向深橙细短纹）粗织纹双尖短领花，两片扁平短带交叠向下垂落，末端尖角，绝不画颈带、白色卡扣、横向蝴蝶结、环形大耳、长飘带和鲜红色。领花顶部交叠处保持平整纯橙色织纹，严禁画大圆徽、飞鸟、徽章或大纽扣（圆徽由系统后期自动合成）。中景拉远正面棚拍，人物居中且宽度不超过画面宽度的72%，左右与头顶留出充足纯绿安全边距，双肩、大臂与双肘完整不被左右裁切。纯#00ff00背景，无文字无阴影无绿色反光。`,
       images, model:UNIFORM_IMAGE_MODEL, resolution:'2k', quality:'high',
       aspectRatio: reportAspect(template, sources.length),
       knowledge:{}, removeBackground:true, backgroundColor:'#00ff00'

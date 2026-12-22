@@ -68,9 +68,16 @@ test('area layout never mixes seated and standing rows',()=>{
     assert.match(prompt,/全员单排站立/)
     assert.doesNotMatch(prompt,/前排|后排|凳|坐|头高|10%/)
     assert.equal(reportAspect('area',count),['3:4','3:4','1:1','4:3','4:3','3:2','3:2'][count-2])
-    assert.equal(reportAspect('store',count),'1:1')
+    assert.equal(reportAspect('store',count),['1:1','4:3','4:3','4:3','4:3','3:2','3:2'][count-2])
   }
   assert.equal(reportAspect('single',1),'3:4')
+})
+
+test('checkContour also catches eroded border cuts near the edge of high-res cutouts', () => {
+  const data = new Uint8Array(1000 * 1000 * 4)
+  assert.throws(() => checkContour(data, 1000, [3, 40, 990, 900], false), /裁切/)
+  assert.throws(() => checkContour(data, 1000, [40, 40, 957, 900], false), /裁切/)
+  checkContour(data, 1000, [60, 40, 880, 900], false)
 })
 
 test('area recheck merges overlapping faces without inventing absent people',()=>{
