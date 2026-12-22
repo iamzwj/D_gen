@@ -764,11 +764,11 @@ async function renderTeamReport(url, draft, owner) {
       drawReport(ctx,draft,background,sample,draft.template==='single'?image:scratch,[left,top,sourceWidth,sourceHeight])
       const report = canvas.toDataURL('image/png')
       const resultInfo = draft.capture && { ...draft.capture, id:taskStates.get(owner).reportTaskId || crypto.randomUUID(), time:new Date().toISOString() }
-      if(review) {
+      if(review?.blocked) {
         update({reportStatus:'review',review:{...review,report,resultInfo},reportTaskId:null,reportError:''},owner)
         return
       }
-      update({report,resultInfo,resultTemplate:draft.template,reportStatus:'done',reportTaskId:null,review:null,reportError:''},
+      update({report,resultInfo,resultTemplate:draft.template,reportStatus:'done',reportTaskId:null,review:review ? {...review,resultInfo} : null,reportError:''},
         owner, resultInfo ? [{...resultInfo,report}] : [])
       return
     }
@@ -1392,6 +1392,15 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
     registerDraft()
     reportFileRef.current?.closest('.pl-body')?.scrollTo({top:0})
   }
+  // Previous versions kept completed photos awaiting a manual save.
+  useEffect(() => {
+    const old = view.review
+    if (!ready || view.reportStatus !== 'review' || old?.blocked || !old?.report ||
+        !old.resultInfo || old.resultInfo.account !== account || taskStates.get(key(taskId)) !== view) return
+    const {report,resultInfo,...notice} = old
+    update({report,resultInfo,resultTemplate:resultInfo.template,review:{...notice,resultInfo},
+      reportStatus:'done',reportError:''},key(taskId),[{...resultInfo,report}])
+  }, [ready,view,taskId,account])
   const previewRef = useRef(null)
   useEffect(() => {
     if (!ready || !['done','review','error'].includes(view.reportStatus)) return
@@ -1455,15 +1464,10 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
   const matches=info=>info && info.account===account && info.template===template &&
     info.people.length===sources.length && info.people.every((src,i)=>src===sources[i]) &&
     reportFields(template).every(([id])=>info.values[id]===values[id])
-  const review=view.reportStatus==='review' && matches(view.review?.resultInfo) ? view.review : null
+  const review=['review','done'].includes(view.reportStatus) && matches(view.review?.resultInfo) ? view.review : null
   const failed=view.reportStatus==='error' && matches(view.reportDraft?.capture) && view.reportError
-  const hasResult = view.report && !failed && !review && (!view.resultTemplate || view.resultTemplate === template)
+  const hasResult = view.report && !failed && !review?.blocked && (!view.resultTemplate || view.resultTemplate === template)
     && (!view.resultInfo?.people || matches(view.resultInfo))
-  function confirmReview() {
-    if(!review || review.blocked || busy) return
-    const {report,resultInfo}=review
-    update({report,resultInfo,resultTemplate:template,review:null,reportStatus:'done',reportError:''},key(taskId),[{report,...resultInfo}])
-  }
   function switchTemplate(next) {
     if (next === template || busy) return
     setReportError('')
@@ -1505,7 +1509,6 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
       </fieldset>
       {review && <div className="pl-review" role="status"><strong>{review.blocked?'合照未通过检查':'合照待核对'}</strong>
         <p>{review.message}</p>
-        {!review.blocked && <button type="button" onClick={confirmReview}>确认人物无误，保存战报</button>}
       </div>}
       <div className="pr-report-submit">
         <button disabled={busy} onClickCapture={() => countGeneration(template)} onClick={() => { setReportError(''); makeReport(account).catch(e => setReportError(e.message)) }}>
@@ -1514,7 +1517,7 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
         {hasResult && !busy && <a className="pl-download" href={view.report} download="朴邻战报.png">下载战报</a>}
         {reportError && <p role="alert" className="pr-error">{reportError}</p>}
       </div>
-      </div><aside ref={previewRef} className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending pl-running" role="status"><img src={`/pulin/${template}.webp`} alt=""/><span>正在生成战报…</span></div> : review ?
+      </div><aside ref={previewRef} className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending pl-running" role="status"><img src={`/pulin/${template}.webp`} alt=""/><span>正在生成战报…</span></div> : review?.blocked ?
         <button type="button" className="pr-report-image pl-example" onClick={()=>setPreview({url:review.report,title:'本次战报预览'})}>
           <img src={review.report} alt="本次战报预览"/><small>{review.blocked?'未通过检查':'待核对'}</small>
         </button> : failed ?
