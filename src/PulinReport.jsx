@@ -1390,7 +1390,7 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
     setReportError('')
     setError('')
     registerDraft()
-    reportFileRef.current?.closest('.pr-scroll-content')?.scrollTo({top:0})
+    reportFileRef.current?.closest('.pl-body')?.scrollTo({top:0})
   }
   const previewRef = useRef(null)
   useEffect(() => {
@@ -1432,11 +1432,13 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
     const files = Array.from(event.target.files || [])
     event.target.value = ''
     if (!files.length) return
-    if (state.mode === 'multiple' && files.length > 8) { setError('一次最多上传 8 张人物照片'); return }
+    if (files.length + sources.length > (view.mode === 'single' ? 1 : 8)) { setError('一次最多上传 8 张人物照片'); return }
     if (files.some(file => !isSupportedImageFile(file))) { setError('请选择图片文件'); return }
     try {
       const urls = await Promise.all(files.map(async file => fileToDataUrl(await compressImageForUpload(file))))
-      update({ people:urls, selectedWardrobe:[] }, owner)
+      if (owner !== loadedKey || templateKey(state) !== template || state.reportStatus === 'running') return
+      if ((state.people.length + (state.selectedWardrobe?.length || 0) + urls.length) > (template === 'single' ? 1 : 8)) { setError('已达到照片数量上限'); return }
+      update({ people:[...state.people,...urls] }, owner)
       setError('')
       registerDraft()
     } catch (uploadError) { setError(userError(uploadError.message) || '图片读取失败，请重试') }
@@ -1466,11 +1468,12 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
     if (next === template || busy) return
     setReportError('')
     setError('')
+    reportFileRef.current?.closest('.pl-body')?.scrollTo({top:0})
     update({ template:next, mode:next === 'single' ? 'single':'multiple',
       ...(next === 'single' ? { selectedWardrobe:(view.selectedWardrobe || []).slice(0,1), people:selectedPhotos.length ? [] : view.people.slice(0,1) } : {}) })
   }
-  return <section className="pulin-report">
-    <header className="pr-intro pl-top"><h1>{title}</h1><p>选择模板，上传人物形象照并填写业绩数据。</p>
+  return <section className="pulin-report pl-workspace">
+    <header className="pr-intro pl-top"><h1>{title}</h1>
       <button className="pr-history-trigger" type="button" onClick={openHistory}>历史记录</button>
     </header>
     <div className="pr-scroll-content">
@@ -1478,12 +1481,13 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
     <div className="pr-section pr-report-section"><div className="pr-report-layout"><div className="pr-report-form"><fieldset className="pl-editor" disabled={busy}>
       <div className="pl-templates" role="group" aria-label="战报模板">
         {Object.entries(templates).map(([key,item]) => <button key={key} type="button" aria-pressed={template===key} onClick={()=>switchTemplate(key)}>
-          <img src={`/pulin/${key}.webp`} alt={item.heading}/>
           <strong>{item.name}</strong>
         </button>)}
       </div>
-      <button type="button" className="pr-upload pr-team-upload" onClick={() => reportFileRef.current?.click()}><span className="pr-team-upload-icon" aria-hidden="true">＋</span><span className="pr-team-upload-copy"><strong>上传人物形象照</strong><small>{view.mode === 'single' ? '选择 1 张照片' : '最多 8 人，支持多选'}</small></span></button><input ref={reportFileRef} type="file" accept="image/*" multiple={view.mode === 'multiple'} hidden onChange={e => upload(e)}/>
-      <div className="pr-people">{selectedPhotos.map(photo => <div className="pr-selected-person" key={photo.id}><img src={photo.url} alt={wardrobeName(photo)}/><button type="button" aria-label={`移除${wardrobeName(photo)}`} onClick={() => update(current => ({...current, selectedWardrobe: (current.selectedWardrobe || []).filter(id => id !== photo.id)}))}>×</button></div>)}{view.people.map((src, i) => <div className="pr-selected-person" key={`${i}-${src.slice(-24)}`}>{review?.positions?.includes(i+1+selectedPhotos.length) && <small className="pl-check-index">{i+1+selectedPhotos.length}</small>}<img src={src} alt={`本地照片${i + 1}`}/><button type="button" aria-label={`移除本地照片${i + 1}`} onClick={() => update(current => ({...current, people: current.people.filter((_, index) => index !== i)}))}>×</button></div>)}</div>
+      <div className="pl-body" key={template}>
+      <div className="pl-photo-count"><strong>人物形象照</strong><span>{sources.length} / {template==='single'?1:8}</span></div>
+      <input ref={reportFileRef} type="file" accept="image/*" multiple={view.mode === 'multiple'} hidden onChange={e => upload(e)}/>
+      <div className="pr-people">{selectedPhotos.map(photo => <div className="pr-selected-person" key={photo.id}><img src={photo.url} alt={wardrobeName(photo)}/><button type="button" aria-label={`移除${wardrobeName(photo)}`} onClick={() => update(current => ({...current, selectedWardrobe: (current.selectedWardrobe || []).filter(id => id !== photo.id)}))}>×</button></div>)}{view.people.map((src, i) => <div className="pr-selected-person" key={`${i}-${src.slice(-24)}`}>{review?.positions?.includes(i+1+selectedPhotos.length) && <small className="pl-check-index">{i+1+selectedPhotos.length}</small>}<img src={src} alt={`本地照片${i + 1}`}/><button type="button" aria-label={`移除本地照片${i + 1}`} onClick={() => update(current => ({...current, people: current.people.filter((_, index) => index !== i)}))}>×</button></div>)}{sources.length < (template==='single'?1:8) && <button type="button" className="pl-add" aria-label="上传人物形象照" onClick={()=>reportFileRef.current?.click()}>＋</button>}</div>
       <div className="pr-team-fields pl-fields">
         {reportFields(template).map(([id,label,unit]) => <label key={template+id}>
           {label}{unit && '（'+unit+'）'}
@@ -1497,6 +1501,7 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
             }}/>
         </label>)}
       </div>
+      </div>
       </fieldset>
       {review && <div className="pl-review" role="status"><strong>{review.blocked?'合照未通过检查':'合照待核对'}</strong>
         <p>{review.message}</p>
@@ -1509,14 +1514,12 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
         {hasResult && !busy && <a className="pl-download" href={view.report} download="朴邻战报.png">下载战报</a>}
         {reportError && <p role="alert" className="pr-error">{reportError}</p>}
       </div>
-      </div><aside ref={previewRef} className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending" role="status">正在生成战报…</div> : review ?
+      </div><aside ref={previewRef} className="pr-report-preview">{view.reportStatus === 'running' ? <div className="pr-result-pending pl-running" role="status"><img src={`/pulin/${template}.webp`} alt=""/><span>正在生成战报…</span></div> : review ?
         <button type="button" className="pr-report-image pl-example" onClick={()=>setPreview({url:review.report,title:'本次战报预览'})}>
           <img src={review.report} alt="本次战报预览"/><small>{review.blocked?'未通过检查':'待核对'}</small>
         </button> : failed ?
         <div className="pr-result-pending pl-failed" role="alert"><div><strong>战报未完成</strong><p>{failed}</p></div></div>
-        : !hasResult && sources.length && template!=='single' ?
-        <div className="pr-result-pending pl-failed"><div><strong>已选择 {sources.length} 人</strong><p>生成后在这里预览{templates[template].name}战报</p></div></div>
-        : !hasResult ? <button type="button" className="pr-report-image pl-example"  onClick={()=>setPreview({url:`/pulin/${template}.webp`,title:templates[template].heading})}><img src={`/pulin/${template}.webp`} alt={templates[template].name+'战报示意图'}/><small>示意图</small></button> : <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button></div>}</aside></div>
+        : !hasResult ? <button type="button" className="pr-report-image pl-example"  onClick={()=>setPreview({url:`/pulin/${template}.webp`,title:templates[template].heading})}><img src={`/pulin/${template}.webp`} alt={templates[template].name+'战报示意图'}/></button> : <div className="pr-result"><button type="button" className="pr-report-image" aria-label="预览生成的战报" onClick={() => setPreview({url:view.report,title:'朴邻战报'})}><img src={view.report} alt="生成的朴邻战报"/></button></div>}</aside></div>
     </div>
     </div>
     {history && <div className="pr-overlay" onClick={()=>setHistory(null)}>
