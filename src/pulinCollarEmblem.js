@@ -111,6 +111,7 @@ export function stampCollarEmblems(ctx, width, height, faceBoxes, emblemImage, g
     const sw = emblemImage.width * 0.84
     const sh = emblemImage.height * 0.84
     ctx.save()
+    ctx.globalCompositeOperation = 'source-over'
     ctx.shadowColor = 'rgba(55, 32, 12, 0.28)'
     ctx.shadowBlur = Math.max(1, diameter * 0.08)
     ctx.shadowOffsetY = Math.max(0.5, diameter * 0.04)
@@ -121,6 +122,7 @@ export function stampCollarEmblems(ctx, width, height, faceBoxes, emblemImage, g
     ctx.restore()
 
     ctx.save()
+    ctx.globalCompositeOperation = 'source-over'
     ctx.beginPath()
     ctx.arc(cx, cy, radius, 0, Math.PI * 2)
     ctx.clip()

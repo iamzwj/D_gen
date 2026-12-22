@@ -771,15 +771,6 @@ async function renderTeamReport(url, draft, owner) {
             try { detectedFaceBoxes = await detectReportFaces(image, draft.capture.people.length, draft.template==='area') } catch {}
           }
         }
-        if (draft.template==='store') {
-          const fade=scan.createLinearGradient(0,top+sourceHeight*.76,0,bottom)
-          fade.addColorStop(0,'#000')
-          fade.addColorStop(.5,'rgba(0,0,0,.55)')
-          fade.addColorStop(1,'transparent')
-          scan.globalCompositeOperation='destination-in'
-          scan.fillStyle=fade
-          scan.fillRect(0,0,scratch.width,scratch.height)
-        }
       } else {
         try {
           const {detectReportFaces}=await import('./pulinFaces.js')
@@ -792,6 +783,17 @@ async function renderTeamReport(url, draft, owner) {
           stampCollarEmblems(scan, scratch.width, scratch.height, detectedFaceBoxes, emblemImage, draft.genders || [])
         }
       } catch {}
+      if (draft.template==='store') {
+        scan.save()
+        const fade=scan.createLinearGradient(0,top+sourceHeight*.76,0,bottom)
+        fade.addColorStop(0,'#000')
+        fade.addColorStop(.5,'rgba(0,0,0,.55)')
+        fade.addColorStop(1,'transparent')
+        scan.globalCompositeOperation='destination-in'
+        scan.fillStyle=fade
+        scan.fillRect(0,0,scratch.width,scratch.height)
+        scan.restore()
+      }
       canvas.width = 1278
       canvas.height = 2769
       ctx.scale(1.5,1.5)
