@@ -3,6 +3,8 @@ import {reportAspect,cleanAreaFloor,teamDirection, checkContour, samePanel} from
 import {snapshot as captureReport, previousReport, editReport} from './pulinHistory.js'
 import { templates, templateKey, reportFields, reportValues, validateReport, drawReport } from './pulinTemplates.js'
 import { imageCreditCost, UNIFORM_IMAGE_MODEL } from '../shared/modelCredits.js'
+import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js'
+const REPORT_IMAGE_MODEL = NANO_BANANA_3_MODEL
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import { userError } from './userErrors.js'
 import ComposerSelect from './ComposerSelect.jsx'
@@ -573,17 +575,17 @@ async function collarBoard(team) {
   ctx.fillText('女款领花本体', 310, 60)
   ctx.drawImage(collar, sx, sy, sw, sh, (620 - drawW) / 2, 110, drawW, drawH)
   if (team && shirt && tie) {
-    ctx.fillText('白衬衫佩戴效果', 955, 60)
+    ctx.fillText('白衬衫佩戴效果（按此比例）', 955, 60)
     ctx.drawImage(shirt, shirt.width * .29, shirt.height * .43, shirt.width * .44, shirt.height * .32, 655, 130, 600, 610)
-    ctx.fillText('顶部圆徽特写', 1490, 60)
-    ctx.drawImage(emblem, 1290, 230, 400, 400)
+    ctx.fillText('纽扣大小圆徽（局部）', 1490, 60)
+    ctx.drawImage(emblem, 1410, 350, 160, 160)
     const tieH = 720
     const tieW = Math.min(360, tieH * tie.width / tie.height)
     ctx.fillText('男款长领带', 1940, 60)
     ctx.drawImage(tie, 1940 - tieW / 2, 110, tieW, tieH)
   } else {
-    ctx.fillText('顶部圆徽特写', 865, 60)
-    ctx.drawImage(emblem, 665, 230, 400, 400)
+    ctx.fillText('纽扣大小圆徽（局部）', 865, 60)
+    ctx.drawImage(emblem, 785, 350, 160, 160)
   }
   return board.toDataURL('image/jpeg', .96)
 }
@@ -662,8 +664,8 @@ async function makeReport(account) {
     for (const [i,src] of sources.entries()) images.push(await teamIdentityReference(src,i,locate))
     images.push(await collarBoard(team,template==='area'))
     const {task} = await createConversationImageTask({
-      prompt: team ? teamDirection(template, sources.length, genders) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花本体与顶部圆徽特写，不是人物。${genders[0] === 'female' ? '该人物为女性，必须佩戴朴邻领花。' : genders[0] === 'male' ? '该人物为男性，必须佩戴浅暖麦橙色行政长领带，禁止领花。' : '男士仅佩戴浅暖麦橙色行政长领带，女士佩戴朴邻领花。'}女款领花严格参照末图左侧本体，衬衫领尖之间佩戴浅暖麦橙色（偏暖黄浅橙，带少量斜向深橙细短纹）粗织纹双尖短领花，两片扁平短带交叠向下垂落，末端尖角，绝不画颈带、白色卡扣、横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影无绿色反光。`,
-      images, model:UNIFORM_IMAGE_MODEL, resolution:'2k', quality:'high',
+      prompt: team ? teamDirection(template, sources.length, genders) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花本体与顶部圆徽特写，不是人物。${genders[0] === 'female' ? '该人物为女性，必须佩戴朴邻领花。' : genders[0] === 'male' ? '该人物为男性，必须佩戴浅暖麦橙色行政长领带，禁止领花。' : '男士仅佩戴浅暖麦橙色行政长领带，女士佩戴朴邻领花。'}女款领花严格参照末图左侧本体，衬衫领尖之间佩戴浅暖麦橙色（偏暖黄浅橙，带少量斜向深橙细短纹）粗织纹双尖短领花，两片扁平短带交叠向下垂落，末端尖角，绝不画颈带、白色卡扣、横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚极小巧的米色圆徽（仅普通衬衫纽扣大小，直径约占领花顶宽的1/4，严禁放大成大圆牌），深灰色向右飞鸟剪影按末图右侧还原，禁止省略、放大或另加胸标。正面棚拍，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影无绿色反光。`,
+      images, model:REPORT_IMAGE_MODEL, resolution:'2k', quality:'high',
       aspectRatio: reportAspect(template, sources.length),
       knowledge:{}, removeBackground:true, backgroundColor:'#00ff00'
     })
@@ -1483,7 +1485,7 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
   if (!user) return <section className="pulin-report"><h1>{title}</h1><p>登录后即可制作战报。</p><button onClick={onLogin}>登录</button></section>
   if (!ready) return <WorkspaceLoading>正在读取战报草稿…</WorkspaceLoading>
   const selectedPhotos = wardrobePhotos(view).filter(photo => photo.url && (view.selectedWardrobe || []).includes(photo.id))
-  const reportCredits = imageCreditCost(UNIFORM_IMAGE_MODEL, 1)
+  const reportCredits = imageCreditCost(REPORT_IMAGE_MODEL, 1)
   const template = templateKey(view)
   const values = reportValues(view)
   const busy = view.reportStatus === 'running'
