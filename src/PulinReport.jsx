@@ -1,5 +1,5 @@
 import { countGeneration } from './api.js'
-import {teamDirection, checkContour, samePanel} from './pulinTeam.js'
+import {cleanAreaFloor,teamDirection, checkContour, samePanel} from './pulinTeam.js'
 import {snapshot as captureReport, previousReport, editReport} from './pulinHistory.js'
 import { templates, templateKey, reportFields, reportValues, validateReport, drawReport } from './pulinTemplates.js'
 import { imageCreditCost, UNIFORM_IMAGE_MODEL } from '../shared/modelCredits.js'
@@ -708,7 +708,7 @@ async function finishTeamReport(taskId, owner) {
   finally { active.delete(runtimeKey) }
 }
 async function renderTeamReport(url, draft, owner) {
-  const [image, background] = await Promise.all([loadImage(url), loadImage(draft.template ? `/pulin/${draft.template}-bg.webp` : '/pulin-team-background.jpg')])
+  const [image, background] = await Promise.all([loadImage(url), loadImage(draft.template === 'area' ? '/pulin/area-stage.png' : draft.template ? `/pulin/${draft.template}-bg.webp` : '/pulin-team-background.jpg')])
   const canvas = document.createElement('canvas')
   canvas.width = 826; canvas.height = 1903
   const ctx = canvas.getContext('2d')
@@ -719,7 +719,12 @@ async function renderTeamReport(url, draft, owner) {
     scratch.height = image.naturalHeight
     const scan = scratch.getContext('2d', { willReadFrequently: true })
     scan.drawImage(image, 0, 0)
-    const pixels = scan.getImageData(0, 0, scratch.width, scratch.height).data
+    const frame = scan.getImageData(0, 0, scratch.width, scratch.height)
+    const pixels = frame.data
+    if(draft.template==='area'){
+      cleanAreaFloor(pixels,scratch.width,scratch.height)
+      scan.putImageData(frame,0,0)
+    }
     let left = scratch.width, right = -1, top = scratch.height, bottom = -1
     for (let y = 0; y < scratch.height; y++) {
       for (let x = 0; x < scratch.width; x++) {
@@ -760,7 +765,7 @@ async function renderTeamReport(url, draft, owner) {
       canvas.width = 1278
       canvas.height = 2769
       ctx.scale(1.5,1.5)
-      const sample = await loadImage(`/pulin/${draft.template}.webp`)
+      const sample = draft.template === 'area' ? null : await loadImage(`/pulin/${draft.template}.webp`)
       drawReport(ctx,draft,background,sample,draft.template==='single'?image:scratch,[left,top,sourceWidth,sourceHeight])
       const report = canvas.toDataURL('image/png')
       const resultInfo = draft.capture && { ...draft.capture, id:taskStates.get(owner).reportTaskId || crypto.randomUUID(), time:new Date().toISOString() }

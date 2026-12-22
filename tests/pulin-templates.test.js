@@ -22,7 +22,7 @@ for (const template of Object.keys(templates)) {
     assert.ok(labels.includes('1,234,567.89+'))
     assert.ok(strokes.includes('1,234,567.89+'))
     assert.ok(!labels.includes(values.slogan))
-    assert.deepEqual(edges.slice(1,3), {single:[330,436],store:[438,516],area:[427,491]}[template])
+    assert.deepEqual(edges.slice(1,3), {single:[330,436],store:[438,516],area:[]}[template])
     assert.ok(!labels.some(x=>/张培雷|南方公元|西安/.test(x)))
     for(const [,label] of templates[template].metrics || []) assert.ok(labels.includes(label))
     for(const amount of ['','1,23','-5','3万元','12.333']) assert.throws(()=>validateReport(template,{...values,amount}))

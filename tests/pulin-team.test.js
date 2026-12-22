@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {teamDirection, checkContour, checkMatches} from '../src/pulinTeam.js'
+import {cleanAreaFloor,teamDirection, checkContour, checkMatches} from '../src/pulinTeam.js'
 import {drawReport} from '../src/pulinTemplates.js'
 
 test('team matching accepts arbitrary order and rejects missing, duplicate, ambiguous and unknown faces',()=>{
@@ -36,9 +36,14 @@ for(const template of ['area','store']) test(template+' retains data, order and 
   drawReport(ctx,{template,entries:{[template]:entries}},{width:852,height:1846},{},{},[0,0,900,500])
   if (!store) {
     const [, , , , , , top, , height] = draws.at(-1)
+    assert.equal(draws.length,2)
+    assert.deepEqual(draws[0].slice(1),[0,0,852,1846])
     assert.equal(top+height,1134)
     assert.ok(top>=510)
-    assert.match(direction,/鞋底与凳腿全部接触地面/)
+    assert.match(direction,/7至7.5个头高/)
+    assert.doesNotMatch(direction,/低凳|不超过身高/)
+    assert.match(direction,/双脚与凳腿落地/)
+    assert.ok(Math.abs(draws.at(-1)[7]/height-900/500)<1e-8)
   }
   assert.match(direction,/不磨皮、不减龄/)
   assert.equal(cards.length,store?3:4)
@@ -46,4 +51,13 @@ for(const template of ['area','store']) test(template+' retains data, order and 
   assert.ok(cards.every(([,y,,h])=>y+h<1742))
   const labels=texts.map(([t])=>t)
   for(const val of ['10,000,000+','万元/月','单',...(store?['s广州北方公元组','10.5%','2.14','1.5']:['广州一片区','4.1','133','444','31'])])assert.ok(labels.includes(val))
+})
+
+test('area matte keeps shoes and hair but removes translucent floor',()=>{
+  const pixels=new Uint8ClampedArray(400)
+  pixels[3]=90
+  pixels[355]=255
+  pixels[399]=90
+  cleanAreaFloor(pixels,10,10)
+  assert.deepEqual([pixels[3],pixels[355],pixels[399]],[90,255,0])
 })

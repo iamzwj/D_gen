@@ -52,26 +52,29 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   const spec = templates[key]
   const v = reportValues(draft)
   const single = key === 'single', store = key === 'store'
-  if (single) ctx.drawImage(background,0,-67,878,1913)
-  else {
-    // Keep both gold bands, but move them outside the information blocks.
-    const cuts = store ? [[0,0],[1500,1500],[1610,1742],[1846,1846]]
-      : [[0,0],[1100,1040],[1230,1140],[1350,1306],[1510,1510],[1610,1742],[1846,1846]]
-    for(let i=1;i<cuts.length;i++){
-      const [sy,dy]=cuts[i-1], [end,bottom]=cuts[i]
-      ctx.drawImage(background,0,sy*background.height/1846,background.width,(end-sy)*background.height/1846,0,dy,852,bottom-dy)
+  if (key === 'area') {
+    ctx.drawImage(background,0,0,852,1846)
+  } else {
+    if (single) ctx.drawImage(background,0,-67,878,1913)
+    else {
+      // Keep both gold bands, but move them outside the information blocks.
+      const cuts = [[0,0],[1500,1500],[1610,1742],[1846,1846]]
+      for(let i=1;i<cuts.length;i++){
+        const [sy,dy]=cuts[i-1], [end,bottom]=cuts[i]
+        ctx.drawImage(background,0,sy*background.height/1846,background.width,(end-sy)*background.height/1846,0,dy,852,bottom-dy)
+      }
     }
+    // Preserve the original title and subtitle together, stopping above the sample portraits.
+    const [leftEdge,rightEdge] = single ? [533,330] : [516,438]
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(0,0); ctx.lineTo(852,0); ctx.lineTo(852,rightEdge)
+    if (single) ctx.lineTo(758,436)
+    ctx.lineTo(0,leftEdge); ctx.closePath()
+    ctx.clip()
+    ctx.drawImage(sample,0,0,852,1846)
+    ctx.restore()
   }
-  // Preserve the original title and subtitle together, stopping above the sample portraits.
-  const [leftEdge,rightEdge] = single ? [533,330] : store ? [516,438] : [491,427]
-  ctx.save()
-  ctx.beginPath()
-  ctx.moveTo(0,0); ctx.lineTo(852,0); ctx.lineTo(852,rightEdge)
-  if (single) ctx.lineTo(758,436)
-  ctx.lineTo(0,leftEdge); ctx.closePath()
-  ctx.clip()
-  ctx.drawImage(sample,0,0,852,1846)
-  ctx.restore()
   const [x,y,w,h] = bounds
   const base = single ? 1300 : store ? 1190 : 1134
   const scale = Math.min((single ? 690 : 762)/w, (base-(single?490:510))/h)
