@@ -1,3 +1,4 @@
+import { houseStyle } from './houseStyles.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -34,6 +35,9 @@ export function fallbackRoomPlans(style) {
   const safeStyle = String(style || '').trim() || '奶油风'
   const commonTail =
     '全屋同套案例统一材质与色温，自然柔光漫射，建筑室内摄影实拍质感，小红书高赞家居案例大片，竖版3:4构图，画面干净通透，无任何文字、水印、英文标识或人物出现。'
+  if (houseStyle(safeStyle,0)) return YANXUAN_XHS_SPACES.map((space,i)=>({
+    space, prompt: space+'住宅实拍。'+houseStyle(safeStyle,i)+commonTail+'\n'+roomView(space)
+  }))
   return [
     {
       space: '客厅',
@@ -76,7 +80,7 @@ export async function planWholeHouseRooms({ style, complete }) {
           '1）6 个空间必须明显属于同一套房子（色彩体系、材质肌理、光影色温前后呼应）；',
           '2）每条提示词全部使用简体中文，严禁出现英文单词或字母；',
           '3）呈现小红书高赞实拍家居案例质感：3:4 竖版构图、自然日光、克制高级的软装细节，严禁出现文字、水印、LOGO 或人物；',
-          ...YANXUAN_XHS_SPACES.map(roomView),
+          ...YANXUAN_XHS_SPACES.map((space,i)=>roomView(space)+houseStyle(style,i)),
           '4）严格只返回 JSON 对象，不要 markdown 代码块，格式：{"rooms":[{"space":"客厅","prompt":"完整中文生图提示词"}, ...]}，严格按 客厅、卧室、厨房、卫生间、书房、儿童房 顺序返回 6 项。',
         ].join('\n'),
       },
@@ -93,10 +97,10 @@ export async function planWholeHouseRooms({ style, complete }) {
     return YANXUAN_XHS_SPACES.map((space, idx) => {
       const matched = rooms.find((item) => String(item?.space || '').trim() === space) || rooms[idx]
       const prompt = String(matched?.prompt || '').trim()
-      if (prompt.length < 25) return fallback[idx]
+      if (prompt.length < 25 || (houseStyle(style,idx) && matched.space !== space) || (style==='中古风' && /发光镜|奶油风|无主灯|浅橡木|现代极简/.test(prompt))) return fallback[idx]
       return {
         space,
-        prompt: `${prompt}\n${guardrail}\n以以下取景为准：${roomView(space)}`,
+        prompt: `${houseStyle(style,idx)}\n${prompt}\n${guardrail}\n以以下取景为准：${roomView(space)}`,
       }
     })
   } catch (error) {
@@ -297,12 +301,11 @@ export function installYanxuanXhs(app, {
       }))
 
       let finishedImages = 0
-      const imageOutcomesPromise = Promise.allSettled(
-        roomPlans.map(async (plan, index) => {
+      async function renderRoom(plan, index, reference) {
           const rawBuffer = await generateRoomImage({
             model: YANXUAN_XHS_MODEL,
-            prompt: plan.prompt,
-            images: [],
+            prompt: reference ? plan.prompt + '\n参考图是本宅客厅，仅沿用实际木色、窗框、门套、地面和光照。现在移步到独立的'+plan.space+'，只拍该房间，不能复刻客厅家具或构图。' : plan.prompt,
+            images: reference ? [reference] : [],
             ratio: YANXUAN_XHS_RATIO,
             size: YANXUAN_XHS_SIZE,
             quality: 'high',
@@ -326,9 +329,16 @@ export function installYanxuanXhs(app, {
               slot.index === index ? { ...slot, status: 'succeeded', url, thumbnailUrl, error: '' } : slot,
             ),
           }))
-          return url
-        }),
-      )
+          return normalized
+      }
+      const living = renderRoom(roomPlans[0],0)
+      const reference = living.then(async png => {
+        const jpg = await sharp(png).resize({width:768,withoutEnlargement:true}).jpeg({quality:90}).toBuffer()
+        return 'data:image/jpeg;base64,' + jpg.toString('base64')
+      }).catch(()=>null)
+      const imageOutcomesPromise = Promise.allSettled([living,
+        ...roomPlans.slice(1).map((plan,i)=>reference.then(ref=>renderRoom(plan,i+1,ref)))
+      ])
 
       const [imageOutcomes] = await Promise.all([imageOutcomesPromise, copyPromise])
 

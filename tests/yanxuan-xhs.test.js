@@ -157,6 +157,8 @@ test('API end-to-end: generates 6 rooms + 3 copies, charges 6 credits, and delet
     },
     generateRoomImage: async (cfg) => {
       roomCalls += 1
+      if (roomCalls === 1) assert.deepEqual(cfg.images, [])
+      else assert.match(cfg.images[0], /^data:image\/jpeg;base64,/)
       assert.equal(cfg.ratio, '3:4')
       assert.equal(cfg.size, '864x1152')
       return roomBuf
@@ -270,5 +272,22 @@ test('titles count spaces, punctuation and emoji while retaining body text', asy
   assert.ok(result.every(text => text.endsWith(body)))
   for (const text of [...result,...fallbackXhsCopies('长风格'.repeat(15))]) {
     assert.ok(Array.from(text.split('\n')[0]).length <= 20)
+  }
+})
+
+test('all studio styles carry a shared design across both planning paths', async () => {
+  const studio = fs.readFileSync('src/YanxuanXhsStudio.jsx','utf8')
+  const styles = [...studio.split('const DECORATION_STYLES = [')[1].split(']')[0].matchAll(/'([^']+)'/g)].map(m=>m[1])
+  assert.equal(styles.length,20)
+  for (const style of styles) {
+    const rooms = YANXUAN_XHS_SPACES.map(space=>({space,prompt:space+'自然光下的住宅全景摄影，展示完整通行空间与家具合理布局。'}))
+    for(const plans of [fallbackRoomPlans(style),await planWholeHouseRooms({style,complete:async()=>JSON.stringify({rooms})})]){
+      assert.equal(plans.length,6)
+      for(const [i,p] of plans.entries()){
+        assert.ok(p.prompt.includes('固定设计：'+style))
+        assert.ok(p.prompt.includes(YANXUAN_XHS_SPACES[i]))
+        assert.ok(p.prompt.includes('香樟树'))
+      }
+    }
   }
 })
