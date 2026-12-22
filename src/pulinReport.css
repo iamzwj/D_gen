@@ -800,7 +800,7 @@
 .pl-workspace .pr-report-submit .pr-error {flex-basis:100%}
 .pl-workspace .pl-review {max-height:22cqh;overflow:auto;margin:0 18px}
 .pl-workspace .pr-report-preview {
-  position:relative;top:auto;display:grid;place-items:center;min-height:0;container:size;
+  position:relative;top:auto;display:grid;place-items:center;min-height:0;container-type:size;
   border-left:1px solid var(--dp-rule);background:var(--dp-muted-surface);
 }
 .pl-workspace .pr-report-preview .pr-result {display:contents}
