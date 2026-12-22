@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {reportAspect,cleanAreaFloor,teamDirection, checkContour, checkMatches} from '../src/pulinTeam.js'
+import {mergeTeamFaces,reportAspect,cleanAreaFloor,teamDirection, checkContour, checkMatches} from '../src/pulinTeam.js'
 import {drawReport} from '../src/pulinTemplates.js'
 
 test('team matching accepts arbitrary order and rejects missing, duplicate, ambiguous and unknown faces',()=>{
@@ -71,4 +71,13 @@ test('area layout never mixes seated and standing rows',()=>{
     assert.equal(reportAspect('store',count),'1:1')
   }
   assert.equal(reportAspect('single',1),'3:4')
+})
+
+test('area recheck merges overlapping faces without inventing absent people',()=>{
+  const boxes=(xs,score=.8)=>xs.map(x=>({x,y:165,w:72,h:90,score}))
+  const first=boxes([199,821,1084,308,970,697])
+  const tiles=boxes([310,571,445,196,571,445,698,824,700,824,966,1075],.9)
+  assert.equal(mergeTeamFaces([...first,...tiles]).length,8)
+  assert.equal(mergeTeamFaces([...first,...tiles.filter(f=>f.x!==445)]).length,7)
+  assert.match(teamDirection('area',8),/交叠.*米色圆徽.*向右飞鸟/)
 })

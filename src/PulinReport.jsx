@@ -547,7 +547,7 @@ async function runTeamPipeline(owner) {
   } catch(error) {update({reportStatus:'error',reportError:error.message},owner)}
   finally {active.delete(runtime)}
 }
-async function collarBoard(team) {
+async function collarBoard(team,area=false) {
   const [collar, emblem] = await Promise.all([
     loadImage('/pulin-collar-reference.png'),
     loadImage('/pulin-collar-emblem-reference.png'),
@@ -559,7 +559,8 @@ async function collarBoard(team) {
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, board.width, board.height)
   const width = 860 * collar.width / collar.height
-  ctx.drawImage(collar, (640-width)/2, 20, width, 860)
+  if(area) ctx.drawImage(collar,185,480,440,590,8,30,626,840)
+  else ctx.drawImage(collar, (640-width)/2, 20, width, 860)
   if (team) {
     const shirt = await loadImage('/uniform-examples/pulin-female-pulin-long-half.webp')
     ctx.drawImage(shirt,shirt.width*.29,shirt.height*.43,shirt.width*.44,shirt.height*.32,655,150,600,610)
@@ -638,7 +639,7 @@ async function makeReport(account) {
     const locate = team && (await import('./pulinFaces.js')).referenceLocator()
     const images = []
     for (const [i,src] of sources.entries()) images.push(await teamIdentityReference(src,i,locate))
-    images.push(await collarBoard(team))
+    images.push(await collarBoard(team,template==='area'))
     const {task} = await createConversationImageTask({
       prompt: team ? teamDirection(template,sources.length) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花及其圆徽特写，不是人物。男士仅佩戴浅橙色行政长领带。女士严格参照末图左侧版型，衬衫领尖之间佩戴柔和浅蜜桃橙色细密织纹双尖领花，两片扁平短带自然向下垂落，末端尖角，禁止横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，暖金轮廓光，人物不互相遮脸，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影。`,
       images, model:UNIFORM_IMAGE_MODEL, resolution:'2k', quality:'high',
@@ -747,7 +748,7 @@ async function renderTeamReport(url, draft, owner) {
         if (draft.capture?.people?.length) {
           const {verifyTeam}=await import('./pulinFaces.js')
           try {
-            await verifyTeam(image,draft.capture.people,loadImage)
+            await verifyTeam(image,draft.capture.people,loadImage,draft.template==='area')
           } catch(error) {
             if(!review) review={message:error.message,positions:error.positions,blocked:!error.positions}
           }

@@ -5,7 +5,7 @@ import recognition from '@vladmandic/face-api/model/face_recognition_model.bin?u
 import detSpec from '@vladmandic/face-api/model/ssd_mobilenetv1_model-weights_manifest.json'
 import markSpec from '@vladmandic/face-api/model/face_landmark_68_model-weights_manifest.json'
 import recSpec from '@vladmandic/face-api/model/face_recognition_model-weights_manifest.json'
-import {checkMatches} from './pulinTeam.js'
+import {checkMatches,mergeTeamFaces} from './pulinTeam.js'
 
 let ready
 async function load(net, url, spec) {
@@ -39,8 +39,29 @@ export function referenceLocator() {
   }
 }
 // Recompute from the saved originals on resume. Never persist or transmit descriptors.
-export async function verifyTeam(image,sources,loadImage) {
-  const output=await faces(image)
+export async function verifyTeam(image,sources,loadImage,area=false) {
+  let output=await faces(image)
+  if(area && sources.length>=4 && output.length<sources.length){
+    const width=image.naturalWidth, height=image.naturalHeight
+    const tile=document.createElement('canvas')
+    tile.width=Math.ceil(width/2)
+    tile.height=Math.ceil(height/2)
+    const ctx=tile.getContext('2d')
+    const map=(face,left)=>{
+      const {box,score}=face.detection
+      return {face,score,x:left+box.x+box.width/2,y:box.y+box.height/2,w:box.width,h:box.height}
+    }
+    const results=output.map(face=>map(face,0))
+    for(const left of [0,Math.floor(width/4),width-tile.width]){
+      ctx.clearRect(0,0,tile.width,tile.height)
+      ctx.drawImage(image,-left,0)
+      for(const face of await faces(tile)){
+        const {box}=face.detection
+        if(box.x>1 && box.x+box.width<tile.width-1) results.push(map(face,left))
+      }
+    }
+    output=mergeTeamFaces(results).map(hit=>hit.face)
+  }
   if(output.length!==sources.length) checkMatches(output.map(()=>[]),sources.length)
   const refs=[]
   for(const [i,src] of sources.entries()) refs.push((await portrait(await loadImage(src),i)).descriptor)

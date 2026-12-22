@@ -10,7 +10,7 @@ export function teamDirection(template, count) {
     '仅拍摄前'+count+'张人物板对应的'+count+'人，写实职业团队全身合影，黑皮鞋完整落地。',
     '全员单排站立，肩并肩自然展开，平视拍摄，保持真实成年人的自然身材比例，完整拍到每个人的头顶和鞋底。',
     '每张人物板的原照与特写是同一个人，每人只出现一次，按参考顺序从左到右排列，保留各自的五官、年龄、发型和眼镜，不磨皮、不减龄。',
-    '全员白色长袖衬衫、黑西裤。男士配浅橙色长领带。女士按最后一张朴邻工装规范佩戴浅橙色双尖短领花和圆徽，末图仅供服饰参考。',
+    '全员白色长袖衬衫、黑西裤。男士配浅橙色长领带。每位女士严格复刻末图左侧朴邻领花实物，按中间示例佩戴。浅蜜桃橙色细织纹，细橙斜线，两片宽短尖尾在领口上下交叠，系带藏入衣领。顶部中央一枚米色圆徽，徽内严格复制右图深灰色向右飞鸟，不得用叉号、文字或普通纽扣替代。末图为朴邻工装规范，只参考服饰。',
     '均匀棚拍光，纯绿色 #00ff00 无缝背景和地面，四周留少量空白，无文字、道具或投影。'
   ].join('')
   const split = count >= 4 ? Math.ceil(count / 2) : count
@@ -79,4 +79,14 @@ export function cleanAreaFloor(data,width,height) {
     const alpha=data[i]
     if(alpha<220)data[i]=Math.max(0,(alpha-120)*2.2)
   }
+}
+
+// Match repeated detections in the original image coordinates, never by identity.
+export function mergeTeamFaces(found) {
+  const unique=[]
+  for(const face of [...found].sort((a,b)=>b.score-a.score)){
+    if(!unique.some(other=>Math.abs(face.x-other.x)<.55*Math.max(face.w,other.w)
+      && Math.abs(face.y-other.y)<.55*Math.max(face.h,other.h))) unique.push(face)
+  }
+  return unique
 }
