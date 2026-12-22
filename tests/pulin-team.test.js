@@ -79,7 +79,7 @@ test('area recheck merges overlapping faces without inventing absent people',()=
   const tiles=boxes([310,571,445,196,571,445,698,824,700,824,966,1075],.9)
   assert.equal(mergeTeamFaces([...first,...tiles]).length,8)
   assert.equal(mergeTeamFaces([...first,...tiles.filter(f=>f.x!==445)]).length,7)
-  assert.match(teamDirection('area',8),/交叠.*米色圆徽.*向右飞鸟/)
+  assert.match(teamDirection('area',8),/交叠.*圆徽由系统后期自动精准合成/)
 })
 
 test('teamDirection binds explicit per-person gender accessories and forbids collar strap/bow',()=>{

@@ -38,32 +38,53 @@ export function referenceLocator() {
     return face
   }
 }
-// Recompute from the saved originals on resume. Never persist or transmit descriptors.
-export async function verifyTeam(image,sources,loadImage,area=false) {
-  let output=await faces(image)
-  if(area && sources.length>=4 && output.length<sources.length){
-    const width=image.naturalWidth, height=image.naturalHeight
-    const tile=document.createElement('canvas')
-    tile.width=Math.ceil(width/2)
-    tile.height=Math.ceil(height/2)
-    const ctx=tile.getContext('2d')
-    const map=(face,left)=>{
-      const {box,score}=face.detection
-      return {face,score,x:left+box.x+box.width/2,y:box.y+box.height/2,w:box.width,h:box.height}
+
+async function detectTeamHits(image, expectedCount, area = false) {
+  const output = await faces(image)
+  const map = (face, left) => {
+    const { box, score } = face.detection
+    return {
+      face,
+      score,
+      x: left + box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      w: box.width,
+      h: box.height,
+      box: { x: left + box.x, y: box.y, width: box.width, height: box.height },
     }
-    const results=output.map(face=>map(face,0))
-    for(const left of [0,Math.floor(width/4),width-tile.width]){
-      ctx.clearRect(0,0,tile.width,tile.height)
-      ctx.drawImage(image,-left,0)
-      for(const face of await faces(tile)){
-        const {box}=face.detection
-        if(box.x>1 && box.x+box.width<tile.width-1) results.push(map(face,left))
+  }
+  if (area && expectedCount >= 4 && output.length < expectedCount) {
+    const width = image.naturalWidth, height = image.naturalHeight
+    const tile = document.createElement('canvas')
+    tile.width = Math.ceil(width / 2)
+    tile.height = Math.ceil(height / 2)
+    const ctx = tile.getContext('2d')
+    const results = output.map(face => map(face, 0))
+    for (const left of [0, Math.floor(width / 4), width - tile.width]) {
+      ctx.clearRect(0, 0, tile.width, tile.height)
+      ctx.drawImage(image, -left, 0)
+      for (const face of await faces(tile)) {
+        const { box } = face.detection
+        if (box.x > 1 && box.x + box.width < tile.width - 1) results.push(map(face, left))
       }
     }
-    output=mergeTeamFaces(results).map(hit=>hit.face)
+    return mergeTeamFaces(results)
   }
+  return output.map(face => map(face, 0))
+}
+
+export async function detectReportFaces(image, expectedCount = 1, area = false) {
+  const hits = await detectTeamHits(image, expectedCount, area)
+  return hits.map(hit => hit.box)
+}
+
+// Recompute from the saved originals on resume. Never persist or transmit descriptors.
+export async function verifyTeam(image,sources,loadImage,area=false) {
+  const hits = await detectTeamHits(image, sources.length, area)
+  const output = hits.map(hit => hit.face)
   if(output.length!==sources.length) checkMatches(output.map(()=>[]),sources.length)
   const refs=[]
   for(const [i,src] of sources.entries()) refs.push((await portrait(await loadImage(src),i)).descriptor)
   checkMatches(output.map(face=>refs.map(ref=>euclideanDistance(ref,face.descriptor))),refs.length)
+  return hits.map(hit => hit.box)
 }
