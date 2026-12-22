@@ -1,5 +1,5 @@
 import { countGeneration } from './api.js'
-import {cleanAreaFloor,teamDirection, checkContour, samePanel} from './pulinTeam.js'
+import {reportAspect,cleanAreaFloor,teamDirection, checkContour, samePanel} from './pulinTeam.js'
 import {snapshot as captureReport, previousReport, editReport} from './pulinHistory.js'
 import { templates, templateKey, reportFields, reportValues, validateReport, drawReport } from './pulinTemplates.js'
 import { imageCreditCost, UNIFORM_IMAGE_MODEL } from '../shared/modelCredits.js'
@@ -642,7 +642,7 @@ async function makeReport(account) {
     const {task} = await createConversationImageTask({
       prompt: team ? teamDirection(template,sources.length) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花及其圆徽特写，不是人物。男士仅佩戴浅橙色行政长领带。女士严格参照末图左侧版型，衬衫领尖之间佩戴柔和浅蜜桃橙色细密织纹双尖领花，两片扁平短带自然向下垂落，末端尖角，禁止横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，暖金轮廓光，人物不互相遮脸，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影。`,
       images, model:UNIFORM_IMAGE_MODEL, resolution:'2k', quality:'high',
-      aspectRatio: template === 'single' ? '3:4' : '1:1',
+      aspectRatio: reportAspect(template,sources.length),
       knowledge:{}, removeBackground:true, backgroundColor:'#00ff00'
     })
     update({ reportTaskId:task.id },owner)

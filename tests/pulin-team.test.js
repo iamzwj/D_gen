@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {cleanAreaFloor,teamDirection, checkContour, checkMatches} from '../src/pulinTeam.js'
+import {reportAspect,cleanAreaFloor,teamDirection, checkContour, checkMatches} from '../src/pulinTeam.js'
 import {drawReport} from '../src/pulinTemplates.js'
 
 test('team matching accepts arbitrary order and rejects missing, duplicate, ambiguous and unknown faces',()=>{
@@ -23,7 +23,7 @@ test('hard side cuts and missing feet are blocked while store waist crops are al
 for(const template of ['area','store']) test(template+' retains data, order and safe margins',()=>{
   const store=template==='store'
   const direction=teamDirection(template,8)
-  assert.match(direction,/编号1、2、3、4.*编号5、6、7、8/)
+  assert.match(direction,store?/编号1、2、3、4.*编号5、6、7、8/:/仅拍摄前8张人物板/)
   assert.match(direction,/全员白色长袖衬衫/)
   assert.match(direction,/朴邻工装规范/)
   const texts=[], cards=[], draws=[]
@@ -40,9 +40,9 @@ for(const template of ['area','store']) test(template+' retains data, order and 
     assert.deepEqual(draws[0].slice(1),[0,0,852,1846])
     assert.equal(top+height,1134)
     assert.ok(top>=510)
-    assert.match(direction,/7至7.5个头高/)
+    assert.match(direction,/自然身材比例/)
     assert.doesNotMatch(direction,/低凳|不超过身高/)
-    assert.match(direction,/双脚与凳腿落地/)
+    assert.match(direction,/全身合影，黑皮鞋完整落地/)
     assert.ok(Math.abs(draws.at(-1)[7]/height-900/500)<1e-8)
   }
   assert.match(direction,/不磨皮、不减龄/)
@@ -60,4 +60,15 @@ test('area matte keeps shoes and hair but removes translucent floor',()=>{
   pixels[399]=90
   cleanAreaFloor(pixels,10,10)
   assert.deepEqual([pixels[3],pixels[355],pixels[399]],[90,255,0])
+})
+
+test('area layout never mixes seated and standing rows',()=>{
+  for(let count=2;count<=8;count++){
+    const prompt=teamDirection('area',count)
+    assert.match(prompt,/全员单排站立/)
+    assert.doesNotMatch(prompt,/前排|后排|凳|坐|头高|10%/)
+    assert.equal(reportAspect('area',count),['3:4','3:4','1:1','4:3','4:3','3:2','3:2'][count-2])
+    assert.equal(reportAspect('store',count),'1:1')
+  }
+  assert.equal(reportAspect('single',1),'3:4')
 })
