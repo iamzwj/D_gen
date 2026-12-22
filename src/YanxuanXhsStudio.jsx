@@ -1,3 +1,4 @@
+import YanxuanPublish from './YanxuanPublish.jsx'
 import { countGeneration } from './api.js'
 import { useCallback, useEffect, useState } from 'react'
 import { getAuthToken } from './api.js'
@@ -451,6 +452,8 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                                 <span>{version.emoji} {version.label}</span>
                                 {version.subtitle && <small>{version.subtitle}</small>}
                               </div>
+                              <div className="yx-note-actions">
+                              <YanxuanPublish rooms={readyRooms} copy={copyText} base={API_BASE}/>
                               <button
                                 type="button"
                                 className={`yx-copy-btn${isCopied ? ' copied' : ''}`}
@@ -459,6 +462,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                                 <Icon name={isCopied ? 'check' : 'copy'} size={13}/>
                                 <span>{isCopied ? '已复制' : '复制文案'}</span>
                               </button>
+                              </div>
                             </div>
                             <div className="yx-copy-body">{copyText}</div>
                           </article>
