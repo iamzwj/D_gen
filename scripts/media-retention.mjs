@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url'
 const id='[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}'
 const output=new RegExp('^(?:'+id+'|image-[a-zA-Z0-9_-]+)-[0-9]+(?:[.]before-logo)?(?:[.](?:png|jpg|jpeg|webp|gif|avif))?(?:[.]thumb[.]webp)?$','i')
 const reference=new RegExp('^'+id+'-reference-[0-9]+[.](png|jpe?g|webp)$','i')
-const film=/^(?:(?:frame|asset|shot|clip)-\d+(?:-[\w-]+)?|film(?:-[\w-]+)?|assembly|mixed|audio-[\w-]+-v\d+)\.(?:png|webp|mp4|m4a)$/i
+const film=/^(?:(?:frame(?:-tail)?|asset|shot|clip)-[\w-]+|film(?:-[\w-]+)?|assembly|mixed|(?:check|previous)-[\w-]+-v\d+|audio-[\w-]+-v\d+)\.(?:png|webp|jpg|mp4|m4a)$/i
 export async function retain(root, apply=false, now=Date.now()){
  const cutoff=now-15*86400000
  const summary={apply,bytes:0,errors:0}
@@ -16,12 +16,13 @@ export async function retain(root, apply=false, now=Date.now()){
  async function walk(dir,type){
   const stat=await fs.lstat(dir).catch(e=>{if(e.code!=='ENOENT')throw e})
   if(!stat?.isDirectory())return
+  const inPreviewDir=type==='films'&&path.basename(dir)==='.media-previews'
   for(const item of await fs.readdir(dir,{withFileTypes:true})){
    const file=path.join(dir,item.name)
    if(item.isDirectory() && type==='films'){await walk(file,type);continue}
    if(!item.isFile())continue
    const name=item.name
-   const product=type==='films'?film.test(name):type==='waterfall'&&output.test(name)&&/\.(png|jpe?g|webp|gif|avif)$/i.test(name)
+   const product=type==='films'?(inPreviewDir?/\.webp$/i.test(name):film.test(name)):type==='waterfall'&&output.test(name)&&/\.(png|jpe?g|webp|gif|avif)$/i.test(name)
    const ref=type==='waterfall'?reference.test(name):type==='films'?/^asset-(upload|character)-[\w-]+\.png$/.test(name):/^[\da-f-]{36}\.(png|jpg|jpeg|webp)$/i.test(name)
    if(!ref&&!product)continue
    if(product && (ref || name.includes('-reference-')))continue

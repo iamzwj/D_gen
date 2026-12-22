@@ -16,8 +16,8 @@ test('expiry protects history, uploads, recent outputs, outside paths and readab
   await fs.writeFile(f,data);await fs.utimes(f,date,date);return f
  }
  const prefix='waterfall-assets/'+randomUUID()+'-'
- const expired=await Promise.all([prefix+'0.png',prefix+'0.thumb.webp',prefix+'0.png.thumb.webp',prefix+'0.before-logo.png','films/1/shot-1-id.mp4','films/1/film.mp4','waterfall-assets/image-123-0.jpg'].map(f=>add(f)))
- const protectedFiles=await Promise.all(['films/1/project.json','films/1/upload-a.mp4','video-assets/'+randomUUID()+'.mp4','waterfall-tasks.json',prefix+'other.png'].map(f=>add(f)))
+ const expired=await Promise.all([prefix+'0.png',prefix+'0.thumb.webp',prefix+'0.png.thumb.webp',prefix+'0.before-logo.png','films/1/shot-1-id.mp4','films/1/film.mp4','films/1/asset-char_1-v2.png','films/1/frame-shot_1-v1.png','films/1/frame-tail-shot_1-v1.png','films/1/check-shot_1-v1.jpg','films/1/previous-shot_1-v1.jpg','films/1/.media-previews/frame-shot_1-v1.png-10-10.webp','waterfall-assets/image-123-0.jpg'].map(f=>add(f)))
+ const protectedFiles=await Promise.all(['films/1/project.json','films/1/upload-a.mp4','films/1/asset-upload-1.png','films/1/asset-character-1.png','video-assets/'+randomUUID()+'.mp4','waterfall-tasks.json',prefix+'other.png'].map(f=>add(f)))
  protectedFiles.push(await add(prefix+'1.png','test',new Date(now)))
  await fs.symlink(protectedFiles[0],path.join(root,prefix+'5.png'))
  const png=await sharp({create:{width:1800,height:1300,channels:3,background:'red'}}).png().toBuffer()
