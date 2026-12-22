@@ -1,3 +1,4 @@
+import { countGeneration } from './api.js'
 import { useCallback, useEffect, useState } from 'react'
 import { getAuthToken } from './api.js'
 import { Icon } from './icons.jsx'
@@ -244,7 +245,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                 disabled={submitting}
               />
               <button
-                type="submit"
+                onClickCapture={() => countGeneration('xhs')} type="submit"
                 className="yx-submit-btn"
                 disabled={submitting || !styleInput.trim()}
               >
@@ -328,7 +329,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                         type="button"
                         className="yx-ghost-btn"
                         disabled={submitting}
-                        onClick={() => { setStyleInput(activeTask.style); void submitStyle(activeTask.style) }}
+                        onClickCapture={() => countGeneration('xhs')} onClick={() => { setStyleInput(activeTask.style); void submitStyle(activeTask.style) }}
                       >
                         <Icon name="spark" size={14}/>
                         <span>再来一组</span>

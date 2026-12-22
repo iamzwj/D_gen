@@ -2,10 +2,12 @@ import { CloudCardAdmin } from './CloudCards.jsx'
 import usePreviewZoom from './usePreviewZoom.js'
 import { ACCOUNT_IDENTITY_LABELS } from '../shared/accountIdentity.js'
 import { userError } from './userErrors.js'
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { getAdminOverview, getModelMarket } from './api.js'
 import { Icon } from './icons.jsx'
 import './adminStudio.css'
+
+const FeatureHeatmap = lazy(()=>import('./FeatureHeatmap.jsx'))
 
 function displayTime(value) {
   const date = new Date(value)
@@ -175,11 +177,12 @@ export default function AdminStudio() {
       <header className="admin-heading"><div><span>ADMINISTRATION</span><h1>后台管理</h1></div></header>
       <nav className="admin-sections" aria-label="后台管理功能">
         <button type="button" aria-pressed={section === 'accounts'} onClick={() => setSection('accounts')}>账号概览</button>
+        <button type="button" aria-pressed={section === 'heat'} onClick={() => setSection('heat')}>功能点击热力图</button>
         <button type="button" aria-pressed={section === 'models'} onClick={() => setSection('models')}>模型广场</button>
         <button type="button" aria-pressed={section === 'cloud-cards'} onClick={() => setSection('cloud-cards')}>卡密管理</button>
       </nav>
       {section === 'accounts' && <div className="admin-account-actions"><button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button></div>}
-      {section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
+      {section === 'heat' ? <Suspense fallback={<div>加载中…</div>}><FeatureHeatmap/></Suspense> : section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
         <div className="admin-metrics">
           {metricGroups.map(({ title, metrics }) => <section className="admin-metrics-group" key={title}>
             <h2>{title}</h2>

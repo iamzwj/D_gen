@@ -1,3 +1,4 @@
+import { countGeneration } from './api.js'
 import { readWorkspaceStorage, writeWorkspaceStorage } from './workspaceStorage.js'
 import { filmVideoResolution, filmVideoResolutions } from '../shared/filmVideoModels.js';
 import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js';
@@ -342,7 +343,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
               )}
               <button
                 className="film-primary"
-                disabled={busy || !form.story.trim() || insufficientCredits}
+                onClickCapture={() => countGeneration('film')} disabled={busy || !form.story.trim() || insufficientCredits}
               >
                 {busy ? "正在创建…" : "一键生成成片"}
               </button>

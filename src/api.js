@@ -386,3 +386,14 @@ export const importCloudCards = (payload) => post('/api/admin/cloud-cards/import
 export const getCloudCardCode = (id) => post('/api/admin/cloud-cards/copy', { id })
 
 export const exportCloudCards = () => post('/api/admin/cloud-cards/export', {})
+
+export const getFeatureClicks = signal => getAdminData('/api/admin/feature-clicks', signal)
+export function countGeneration(feature) {
+  const token = getAuthToken()
+  if (!token) return
+  void fetch(apiUrl('/api/feature-clicks'), {
+    method: 'POST', keepalive: true,
+    headers: {Authorization: 'Bearer ' + token, 'Content-Type':'application/json'},
+    body: JSON.stringify({feature})
+  }).catch(() => {})
+}

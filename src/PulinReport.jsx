@@ -1,3 +1,4 @@
+import { countGeneration } from './api.js'
 import {teamDirection, checkContour, samePanel} from './pulinTeam.js'
 import {snapshot as captureReport, previousReport, editReport} from './pulinHistory.js'
 import { templates, templateKey, reportFields, reportValues, validateReport, drawReport } from './pulinTemplates.js'
@@ -1225,7 +1226,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
             <div className="pr-composer-footer">
               {hasBusiness ? <>
                 <p className="pr-composer-summary" id="uniform-credit-cost">将生成 <b>{visibleSeasons.length}</b> 款全身照 · 消耗 <b>{wardrobeCredits}</b> 分</p>
-                <button type="button" className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={!canGenerate} onClick={spawnTask}>生成</button>
+                <button type="button" className="pr-generate-all" aria-describedby="uniform-credit-cost" disabled={!canGenerate} onClickCapture={() => countGeneration('uniform')} onClick={spawnTask}>生成</button>
               </> : <p className="pr-composer-summary" role="status">请选择业务及相应信息。</p>}
             </div>
           </div>
@@ -1299,7 +1300,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                     </div>
                   </div>
                   <div className="pr-task-actions">
-                    <button type="button" disabled={taskRunning} onClick={() => {
+                    <button type="button" onClickCapture={() => countGeneration('uniform')} disabled={taskRunning} onClick={() => {
                       const batchCost = imageCreditCost(UNIFORM_IMAGE_MODEL, idleSeasons.length)
                       if (user.credits < batchCost) { setError(`积分不足，本次需要 ${batchCost} 分`); return }
                       setError('')
@@ -1330,7 +1331,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                         {card?.error && <p role="alert">{card.error}</p>}
                         <div className="pr-card-actions">
                           {photo && <button type="button" onClick={() => void downloadGeneratedImage(photo, title)}>下载</button>}
-                          {!slotRunning && (photo || card?.error || card?.url) && <button type="button" onClick={() => {
+                          {!slotRunning && (photo || card?.error || card?.url) && <button type="button" onClickCapture={() => countGeneration('uniform')} onClick={() => {
                             if (user.credits < photoCredits) { setError(`积分不足，本次需要 ${photoCredits} 分`); return }
                             setError('')
                             void generateUniformSlot(task.id, season, uniformLoadedKey)
@@ -1502,7 +1503,7 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
         {!review.blocked && <button type="button" onClick={confirmReview}>确认人物无误，保存战报</button>}
       </div>}
       <div className="pr-report-submit">
-        <button disabled={busy} onClick={() => { setReportError(''); makeReport(account).catch(e => setReportError(e.message)) }}>
+        <button disabled={busy} onClickCapture={() => countGeneration(template)} onClick={() => { setReportError(''); makeReport(account).catch(e => setReportError(e.message)) }}>
           {busy ? '生成中…' : (hasResult || review || failed ? '重新生成' : '生成战报') + ' · ' + reportCredits + ' 分'}
         </button>
         {hasResult && !busy && <a className="pl-download" href={view.report} download="朴邻战报.png">下载战报</a>}

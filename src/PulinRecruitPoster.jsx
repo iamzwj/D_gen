@@ -1,3 +1,4 @@
+import { countGeneration } from './api.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fileToDataUrl, getAuthToken } from './api.js'
 import { Icon } from './icons.jsx'
@@ -95,6 +96,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
   }
 
   async function submitTask(payload) {
+    countGeneration('recruit')
     if (!user) {
       onLogin?.()
       return
