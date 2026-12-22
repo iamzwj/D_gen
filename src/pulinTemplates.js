@@ -104,12 +104,12 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
     ctx.fillText(str,left,top,width)
   }
   if (single || store) {
-    const left=65, top=single?1450:1270, width=single?340:510
-    text(single?v.person:v.store,left,single?1350:1248,45,730,'left')
-    if(single) text(v.region,left,1400,33,730,'left')
-    ctx.fillStyle='#f7dfb8'
-    ctx.fillRect(left,top,width,67)
-    text(v.label,left+width/2,top+51,46,width-30,'center','#111')
+    const center = 426, top = single ? 1450 : 1270, width = single ? 340 : 510
+    text(single ? v.person : v.store, center, single ? 1350 : 1248, 45, 730, 'center')
+    if (single) text(v.region, center, 1400, 33, 730, 'center')
+    ctx.fillStyle = '#f7dfb8'
+    ctx.fillRect(center - width / 2, top, width, 67)
+    text(v.label, center, top + 51, 46, width - 30, 'center', '#111')
   } else {
     text(v.region,426,1186,39,752)
     text(v.label,426,1254,50,760)
