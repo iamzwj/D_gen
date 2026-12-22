@@ -73,7 +73,7 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   ctx.drawImage(sample,0,0,852,1846)
   ctx.restore()
   const [x,y,w,h] = bounds
-  const base = single ? 1300 : store ? 1190 : 1060
+  const base = single ? 1300 : store ? 1190 : 1134
   const scale = Math.min((single ? 690 : 762)/w, (base-(single?490:510))/h)
   ctx.save()
   if (single) {
@@ -83,8 +83,8 @@ export function drawReport(ctx, draft, background, sample, cutout, bounds) {
   }
   if (key==='area' && ctx.canvas?.width) {
     ctx.save()
-    ctx.translate(426,base)
-    ctx.scale(w*scale/2,22)
+    ctx.translate(426,base-4)
+    ctx.scale(w*scale/2,14)
     const contact=ctx.createRadialGradient(0,0,0,0,0,1)
     contact.addColorStop(0,'rgba(0,0,0,.68)')
     contact.addColorStop(1,'rgba(0,0,0,0)')

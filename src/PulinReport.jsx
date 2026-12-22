@@ -328,9 +328,9 @@ async function compressReference(source, maxEdge = 1600) {
 async function teamIdentityReference(source, index, locate) {
   const image = await loadImage(source)
   const canvas = document.createElement('canvas')
-  canvas.width = 1400; canvas.height = 1600
+  canvas.width = locate ? 1800 : 1400; canvas.height = 1600
   const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 1400, 1600)
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, 1600)
   const scale = Math.min(850 / image.width, 1450 / image.height)
   ctx.drawImage(image, (850-image.width*scale)/2, 110, image.width*scale, image.height*scale)
   // Teams use the detected face. Preserve the existing crop for solo reports.
@@ -339,7 +339,7 @@ async function teamIdentityReference(source, index, locate) {
     const side = Math.min(image.width,image.height, Math.max(box.width,box.height)*1.6)
     const left = Math.max(0, Math.min(image.width-side,box.x+(box.width-side)/2))
     const top = Math.max(0, Math.min(image.height-side,box.y+(box.height-side)/2))
-    ctx.drawImage(image,left,top,side,side,870,110,510,510)
+    ctx.drawImage(image,left,top,side,side,870,110,910,910)
   } else {
     const cropWidth = Math.min(image.width, image.height * .65)
     const cropHeight = Math.min(image.height, cropWidth * 1.3)
@@ -578,7 +578,7 @@ function referenceThumbnail(image,board) {
   ctx.fillStyle='white'
   ctx.fillRect(0,0,36,64)
   ctx.imageSmoothingQuality='high'
-  if(board) ctx.drawImage(image,0,image.height*110/1600,image.width*850/1400,image.height*1450/1600,0,0,36,64)
+  if(board) ctx.drawImage(image,0,image.height*110/1600,image.width*850/(image.width>image.height?1800:1400),image.height*1450/1600,0,0,36,64)
   else {
     const scale=Math.min(850/image.width,1450/image.height)
     ctx.drawImage(image,(850-image.width*scale)*18/850,0,image.width*scale*36/850,image.height*scale*64/1450)

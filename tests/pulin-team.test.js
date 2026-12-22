@@ -34,6 +34,13 @@ for(const template of ['area','store']) test(template+' retains data, order and 
   },{get:(obj,k)=>obj[k]||(()=>{})})
   const entries={store:'s广州北方公元组',region:'广州一片区',amount:'10000000',label:'业绩标题',team:'团队构成',average:'1.5',orders:'2.14',rate:'10.5',perPerson:'4.1',inventory:'133',rentals:'444',newHomes:'31'}
   drawReport(ctx,{template,entries:{[template]:entries}},{width:852,height:1846},{},{},[0,0,900,500])
+  if (!store) {
+    const [, , , , , , top, , height] = draws.at(-1)
+    assert.equal(top+height,1134)
+    assert.ok(top>=510)
+    assert.match(direction,/鞋底与凳腿全部接触地面/)
+  }
+  assert.match(direction,/不磨皮、不减龄/)
   assert.equal(cards.length,store?3:4)
   assert.ok(draws.at(-1)[5]>=45)
   assert.ok(cards.every(([,y,,h])=>y+h<1742))
