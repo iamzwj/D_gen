@@ -25,7 +25,6 @@ const DECORATION_STYLES = [
   '日式禅意风',
   '工业风',
   'ins韩风',
-  '南洋复古风',
   '现代简约风',
   '美式复古风',
   '波西米亚风',
@@ -231,7 +230,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
             </div>
             <div>
               <h2>一键生成 6 空间室内效果图 + 3 篇小红书种草文案</h2>
-              <p>输入或点选装修风格，自动统一全屋色温材质，并行生成客厅、卧室、厨房、卫生间、书房、儿童房 3:4 实拍效果图及设计师 / 工长 / 官方号 3 视角文案。</p>
+              <p>输入或点选装修风格，自动统一全屋色温材质，先生成客厅，再参考客厅生成卧室、厨房、卫生间、书房和儿童房 3:4 实拍效果图及设计师 / 工长 / 官方号 3 视角文案。</p>
             </div>
           </div>
 
@@ -281,7 +280,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
               <div className="yx-empty-card">
                 <Icon name="spark" size={26}/>
                 <h3>登录后即可生成全屋图文</h3>
-                <p>登录后选择任意装修风格，系统将为你并行产出 6 空间 3:4 效果图与 3 篇差异化小红书种草文案，并自动保存历史记录。</p>
+                <p>登录后选择任意装修风格，系统将为你生成 6 空间 3:4 效果图与 3 篇差异化小红书种草文案，并自动保存历史记录。</p>
                 <button type="button" className="yx-secondary-btn" onClick={() => onLogin?.()}>立即登录</button>
               </div>
             ) : loadingList ? (
@@ -310,6 +309,9 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                       )}
                       {activeTask.status === 'completed' && (
                         <span className="yx-status-badge done">已完成</span>
+                      )}
+                      {activeTask.status === 'partial' && (
+                        <span className="yx-status-badge partial">部分完成 {readyRooms.length}/6</span>
                       )}
                       {activeTask.status === 'failed' && (
                         <span className="yx-status-badge failed">失败</span>
@@ -357,6 +359,12 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                     </div>
                   )}
 
+                  {activeTask.status === 'partial' && (
+                    <div className="yx-partial-note">
+                      {activeTask.rooms.filter(room => room.status === 'failed').map(room => room.space).join('、')}未生成
+                      {activeTask.refundedCount > 0 && `，已退回 ${activeTask.refundedCount * activeTask.creditCostPerImage} 积分`}。再来一组会重新生成全部 6 张。
+                    </div>
+                  )}
                   {activeTask.error && (
                     <div className="yx-task-error">{activeTask.error}</div>
                   )}
@@ -507,7 +515,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                         <span className="yx-history-style">{task.style}</span>
                         <div className="yx-history-card-right">
                           <span className={`yx-history-status ${task.status}`}>
-                            {task.status === 'completed' ? '已完成' : task.status === 'running' ? '生成中' : '失败'}
+                            {task.status === 'partial' ? '部分完成 '+thumbs.length+'/6' : task.status === 'completed' ? '已完成' : task.status === 'running' ? '生成中' : '失败'}
                           </span>
                           {task.status !== 'running' && (
                             <button

@@ -161,7 +161,7 @@
   transition: all 0.16s ease;
 }
 
-.yx-style-tag:hover:not(:disabled) {
+.yx-style-tag:not(.active):hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--dp-color-accent, #3b82f6) 55%, transparent);
   background: color-mix(in srgb, var(--dp-color-accent, #3b82f6) 12%, transparent);
 }
@@ -795,3 +795,16 @@
 .yx-note footer button,.yx-note a{display:inline-flex;font-size:14px;background:var(--theme-blue,#087afa);color:white;padding:10px 14px;border-radius:9px;text-decoration:none}
 .yx-note p{margin:10px 0 0}
 @media(max-width:620px){.yx-note-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.yx-note{padding:14px}}
+
+.yx-status-badge.partial, .yx-history-status.partial {
+  background: rgba(225, 153, 35, .13);
+  color: #ffc36c;
+}
+.yx-partial-note {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: inherit;
+}
+
+[data-theme="light"] :is(.yx-status-badge, .yx-history-status).partial { color: #854600; }

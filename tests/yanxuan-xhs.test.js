@@ -238,7 +238,7 @@ test('Partial room failure refunds exact failed room credits', async () => {
     assert.equal(res.status, 202)
     const { task } = await res.json()
     const done = await waitForTask(harness.baseUrl, 'u1', task.id)
-    assert.equal(done.status, 'completed')
+    assert.equal(done.status, 'partial')
     assert.equal(done.rooms.filter((r) => r.status === 'succeeded').length, 4)
     assert.equal(done.rooms.filter((r) => r.status === 'failed').length, 2)
     assert.equal(done.copies.length, 3)
@@ -278,7 +278,8 @@ test('titles count spaces, punctuation and emoji while retaining body text', asy
 test('all studio styles carry a shared design across both planning paths', async () => {
   const studio = fs.readFileSync('src/YanxuanXhsStudio.jsx','utf8')
   const styles = [...studio.split('const DECORATION_STYLES = [')[1].split(']')[0].matchAll(/'([^']+)'/g)].map(m=>m[1])
-  assert.equal(styles.length,20)
+  assert.equal(styles.length,19)
+  styles.push('南洋复古风')
   for (const style of styles) {
     const rooms = YANXUAN_XHS_SPACES.map(space=>({space,prompt:space+'自然光下的住宅全景摄影，展示完整通行空间与家具合理布局。'}))
     for(const plans of [fallbackRoomPlans(style),await planWholeHouseRooms({style,complete:async()=>JSON.stringify({rooms})})]){
@@ -290,4 +291,21 @@ test('all studio styles carry a shared design across both planning paths', async
       }
     }
   }
+})
+
+test('room lighting, furniture and framing are distinct', () => {
+  const plans = fallbackRoomPlans('中古风')
+  const rules = ['造型主吊灯','床尾侧方','操作台端部','高位窄磨砂窗','书桌与窗垂直','低矮单人床']
+  plans.forEach(({prompt},i)=>assert.ok(prompt.includes(rules[i])))
+  assert.ok(plans[5].prompt.includes('柔光吸顶灯'))
+})
+
+test('timeout reads retry once, without retrying an expired or denied request', async () => {
+  const {readRoomResult} = await import('../server/roomRead.js')
+  let n=0
+  const timeout = Object.assign(new Error('slow'), {name:'TimeoutError'})
+  assert.equal(await readRoomResult(()=>{if(!n++)throw timeout; return 'ok'}),'ok')
+  await assert.rejects(readRoomResult(()=>{n++;throw timeout},0))
+  await assert.rejects(readRoomResult(()=>{n++;throw new Error('denied')}))
+  assert.equal(n,4)
 })

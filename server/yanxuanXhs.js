@@ -1,4 +1,4 @@
-import { houseStyle } from './houseStyles.js'
+import { houseStyle, roomBrief } from './houseStyles.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -28,7 +28,7 @@ const roomSubjects = {
 }
 
 function roomView(space) {
-  return `${space}必须采用全景远景。相机退至入口或最远墙角，狭小空间可从门外取景，离地约1.4米，沿房间长对角线水平拍摄，使用等效18至22毫米广角镜头。竖版3:4画面同时完整容纳${roomSubjects[space]}，保留适量天花与四周余量。校正垂直线和边缘透视，保持家具真实比例，避免鱼眼、局部特写、近景遮挡和裁切主体。`
+  return `${space}必须采用全景远景。相机离地约${space === '儿童房' ? 1 : 1.4}米，水平拍摄，使用等效18至22毫米广角镜头。竖版3:4画面同时完整容纳${roomSubjects[space]}，保留适量天花与四周余量。校正垂直线和边缘透视，保持家具真实比例，避免鱼眼、局部特写、近景遮挡和裁切主体。\n${roomBrief(space)}`
 }
 
 export function fallbackRoomPlans(style) {
@@ -76,7 +76,7 @@ export async function planWholeHouseRooms({ style, complete }) {
         content: [
           '你是资深全案室内设计师兼建筑空间摄影指导。',
           '根据用户指定的装修风格，先定下整套 110㎡ 住宅统一的主色调、地面墙面材质、木作质感与自然光氛围，再依次为 6 个空间生成高度统一的室内实拍效果图生图提示词：客厅、卧室、厨房、卫生间、书房、儿童房。',
-          '要求：',
+          '各房间遵循指定机位与用灯方式，勿复用同款灯、装饰画、绿植、地毯和窗外视角。只补充本空间的功能布局与生活细节，不另选材料、窗型、灯具和色板。',
           '1）6 个空间必须明显属于同一套房子（色彩体系、材质肌理、光影色温前后呼应）；',
           '2）每条提示词全部使用简体中文，严禁出现英文单词或字母；',
           '3）呈现小红书高赞实拍家居案例质感：3:4 竖版构图、自然日光、克制高级的软装细节，严禁出现文字、水印、LOGO 或人物；',
@@ -219,7 +219,7 @@ export function installYanxuanXhs(app, {
             }
             return {
               ...task,
-              status: succeededCount > 0 ? 'completed' : 'failed',
+              status: succeededCount === totalSlots ? 'completed' : succeededCount ? 'partial' : 'failed',
               statusMessage: succeededCount > 0 ? `服务重启前已完成 ${succeededCount} 张效果图` : '',
               error: succeededCount > 0 ? null : '服务重启导致生成中断，积分已退回，请重新生成',
               refundedCount: (task.refundedCount || 0) + unrefundedCount,
@@ -253,6 +253,16 @@ export function installYanxuanXhs(app, {
         typeof text === 'string' && Array.from(text.split('\n', 1)[0]).length > 20
           ? limitCopyTitle(text, index, task.style) : text)
     }
+    if (copy.status === 'completed' || copy.status === 'partial') {
+      const count = (copy.rooms || []).filter(room => room.status === 'succeeded' && room.url).length
+      if (count < YANXUAN_XHS_SPACES.length) copy.status = count ? 'partial' : 'failed'
+    }
+    copy.rooms = (copy.rooms || []).map(room => {
+      if (room.status === 'succeeded' && room.url) return room
+      if (copy.status === 'running') return room
+      const timeout = /timeout|timed out|超时/i.test(room.error || '')
+      return { ...room, status: 'failed', error: timeout ? '生成超时' : room.error || '生成中断' }
+    })
     delete copy.userId
     delete copy.creditReceipt
     return copy
@@ -286,14 +296,14 @@ export function installYanxuanXhs(app, {
       })
 
       const roomPlans = await planWholeHouseRooms({ style: task.style, complete })
-      markNode('规划 6 空间全屋基调', '正在并行生成 6 个空间 3:4 装修效果图…')
+      markNode('规划 6 空间全屋基调', '正在生成客厅，确定全屋材质与配色…')
 
       patchTask(task.id, (current) => ({
         ...current,
         rooms: roomPlans.map((plan, index) => ({
           index,
           space: plan.space,
-          status: 'running',
+          status: index === 0 ? 'running' : 'pending',
           url: '',
           thumbnailUrl: '',
           error: '',
@@ -304,7 +314,7 @@ export function installYanxuanXhs(app, {
       async function renderRoom(plan, index, reference) {
           const rawBuffer = await generateRoomImage({
             model: YANXUAN_XHS_MODEL,
-            prompt: reference ? plan.prompt + '\n参考图是本宅客厅，仅沿用实际木色、窗框、门套、地面和光照。现在移步到独立的'+plan.space+'，只拍该房间，不能复刻客厅家具或构图。' : plan.prompt,
+            prompt: reference ? plan.prompt + '\n参考图是本宅客厅，只参考木种、窗框材质、门套与白平衡。窗户大小和位置随功能改变，窗外为同一小区不同方向。严禁照搬主灯、挂画、花瓶、窗外树形、房间尺度、光斑和相机位置。厨卫优先遵循防滑地材要求。现在移步到独立的'+plan.space+'，只拍该房间，不能复刻客厅家具或构图。' : plan.prompt,
             images: reference ? [reference] : [],
             ratio: YANXUAN_XHS_RATIO,
             size: YANXUAN_XHS_SIZE,
@@ -336,8 +346,17 @@ export function installYanxuanXhs(app, {
         const jpg = await sharp(png).resize({width:768,withoutEnlargement:true}).jpeg({quality:90}).toBuffer()
         return 'data:image/jpeg;base64,' + jpg.toString('base64')
       }).catch(()=>null)
+      const ready = reference.then(ref => {
+        patchTask(task.id, current => ({
+          ...current,
+          statusMessage: ref ? '正在参考客厅生成其他空间…' : '正在按全屋设计方案生成其他空间…',
+          rooms: current.rooms.map(room => room.index ? {...room,status:'running'} :
+            ref || room.status === 'succeeded' ? room : {...room,status:'failed',error:'客厅生成失败'}),
+        }))
+        return ref
+      })
       const imageOutcomesPromise = Promise.allSettled([living,
-        ...roomPlans.slice(1).map((plan,i)=>reference.then(ref=>renderRoom(plan,i+1,ref)))
+        ...roomPlans.slice(1).map((plan,i)=>ready.then(ref=>renderRoom(plan,i+1,ref)))
       ])
 
       const [imageOutcomes] = await Promise.all([imageOutcomesPromise, copyPromise])
@@ -376,7 +395,7 @@ export function installYanxuanXhs(app, {
         markNode('生成 6 空间装修效果图', `已完成 ${succeededCount} 张效果图与 3 篇种草文案`)
         patchTask(task.id, (current) => ({
           ...current,
-          status: 'completed',
+          status: failedCount ? 'partial' : 'completed',
           statusMessage:
             failedCount > 0
               ? `已完成 ${succeededCount} 张效果图与 3 篇文案（失败 ${failedCount} 张积分已退回）`

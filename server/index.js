@@ -5,6 +5,7 @@ import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
 import { installPulinRecruit } from './pulinRecruit.js'
+import { readRoomResult } from './roomRead.js'
 import { installYanxuanXhs } from './yanxuanXhs.js'
 import { validateChatMessageLength } from '../shared/chatTextLimits.js'
 import { embedHtmlBrand, htmlBrandPrompt } from './htmlBrand.js'
@@ -748,7 +749,8 @@ async function generateImage(config, { signal, sync = false } = {}) {
       while (result.status === 'pending') {
         if (Date.now() >= deadline) throw new Error('Vibbit 等待超时，任务可能仍在生成')
         await delay(5_000, undefined, { signal })
-        result = await pollVibbitImage(result.id, signal)
+        const poll = () => pollVibbitImage(result.id, signal)
+        result = config.roomReadRetry ? await readRoomResult(poll, deadline) : await poll()
       }
     }
     return result
@@ -842,9 +844,12 @@ async function generateRecruitPosterBuffer(config) {
     if (comma < 0) throw new Error('模型返回图片格式无效')
     return Buffer.from(imageUrl.slice(comma + 1), 'base64')
   }
-  const response = await fetch(imageUrl, { signal: AbortSignal.timeout(60_000) })
-  if (!response.ok) throw new Error(`下载生成海报失败（HTTP ${response.status}）`)
-  return Buffer.from(await response.arrayBuffer())
+  const download = async () => {
+    const response = await fetch(imageUrl, { signal: AbortSignal.timeout(60_000) })
+    if (!response.ok) throw Object.assign(new Error(`下载生成图片失败（HTTP ${response.status}）`), {status:response.status})
+    return Buffer.from(await response.arrayBuffer())
+  }
+  return config.roomReadRetry ? readRoomResult(download) : download()
 }
 
 installPulinRecruit(app, {
@@ -868,7 +873,7 @@ installYanxuanXhs(app, {
     const reply = await requestTextUpstream('/v1/chat/completions', { model: LANGUAGE_MODELS[0], messages, max_tokens: 4500 }, 60_000)
     return completionText(reply)?.trim() || ''
   },
-  generateRoomImage: generateRecruitPosterBuffer,
+  generateRoomImage: config => generateRecruitPosterBuffer({...config, roomReadRetry: true}),
 })
 
 function updateWaterfallTask(id, transform) {
