@@ -18,13 +18,19 @@ export function teamDirection(template, count) {
 // Require a unique nearest source for each face. Never force a leftover match.
 export function checkMatches(distances, count) {
   if (distances.length !== count) throw new Error('合照检测到'+distances.length+'人，与上传的'+count+'人不符，请重新生成')
+  const uncertain = new Set()
   const seen = new Set()
   for (const row of distances) {
     const [best, second] = [...row].sort((a,b)=>a-b)
     const index = row.indexOf(best)
     if (row.length !== count || !Number.isFinite(best) || best > .56 || second-best < .04 || seen.has(index))
-      throw new Error('合照中有人脸重复或无法与原照一一对应，请检查照片后重新生成')
+      uncertain.add(index)
     seen.add(index)
+  }
+  for(let i=0;i<count;i++) if(!seen.has(i)) uncertain.add(i)
+  if(uncertain.size) {
+    const positions=[...uncertain].map(i=>i+1).sort((a,b)=>a-b)
+    throw Object.assign(new Error('请核对上传的第 '+positions.join('、')+' 位与合照中的人物是否一致。'),{positions})
   }
 }
 
@@ -40,4 +46,12 @@ export function checkContour(pixels, stride, [x,y,w,h], full) {
       if(run>h*.14) clipped()
     }
   }
+}
+
+// JPEG recompression slightly changes the preview stored by the image service.
+export function samePanel(a,b) {
+  if(!a.length || a.length!==b.length) return false
+  let deviation=0
+  for(let i=0;i<a.length;i++) deviation+=Math.abs(a[i]-b[i])
+  return deviation/a.length<3
 }

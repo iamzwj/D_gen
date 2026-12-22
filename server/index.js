@@ -1,3 +1,4 @@
+import {reportCandidates} from './pulinRecovery.js'
 import { withinGenerationHistory } from '../shared/generationHistory.js'
 import { UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
@@ -2101,6 +2102,11 @@ app.get('/api/waterfall/thumbnails/:fileName', async (req, res, next) => {
 })
 
 app.use('/api/waterfall/assets', express.static(waterfallAssetsDir, { fallthrough: false }))
+
+app.get('/api/pulin/report-candidates',requireAuth,(req,res)=>{
+  res.set('Cache-Control','private, no-store')
+  res.json({items:reportCandidates(waterfallTasks,req.user.id,req.query.template,Number(req.query.count))})
+})
 
 app.get('/api/waterfall/tasks', requireAuth, (req, res) => {
   cleanupExpiredFailedTasks()

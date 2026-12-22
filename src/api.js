@@ -187,6 +187,15 @@ export const createWaterfallTask = async (payload) => {
   return { ...data, task: hydrateWaterfallTask(data.task) }
 }
 
+export async function getReportCandidates(template,count) {
+  const response=await fetch(apiUrl('/api/pulin/report-candidates?'+new URLSearchParams({template,count})),{
+    cache:'no-store',headers:{Authorization:'Bearer '+getAuthToken()}
+  })
+  if(!response.ok) throw new Error('暂时无法读取上次合照')
+  const {items}=await response.json()
+  return items.map(item=>({...item,references:item.references.map(assetUrl)}))
+}
+
 export async function getWaterfallTask(id) {
   const response = await fetch(apiUrl(`/api/waterfall/tasks/${encodeURIComponent(id)}`), { cache: 'no-store', headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {} })
   const data = await response.json().then(localizeErrors).catch(() => ({}))

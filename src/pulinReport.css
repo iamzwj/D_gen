@@ -783,3 +783,10 @@
  .pulin-report .pl-archive{padding:14px}
  .pulin-report .pl-top .pr-history-trigger{padding:7px 9px}
 }
+.pulin-report .pl-review,.pulin-report .pl-failed{padding:16px;border:1px solid var(--dp-rule);border-radius:12px;background:var(--dp-muted-surface);font-size:14px;line-height:1.55;color:var(--dp-ink)}
+.pulin-report .pl-review{margin-top:14px}
+.pulin-report .pl-failed{text-align:center;box-sizing:border-box}
+.pulin-report .pl-failed p,.pulin-report .pl-review p{margin:5px 0 0;color:var(--dp-secondary)}
+.pulin-report .pl-review button{margin-top:10px;padding:8px 12px;font-size:14px}
+.pl-check-index{position:absolute;top:4px;left:4px;border-radius:50%;width:22px;height:22px;line-height:22px;text-align:center;background:#f6d399;color:#231c11;font-weight:bold}
+.pr-selected-person:has(.pl-check-index){outline:2px solid #cf923e}
