@@ -895,7 +895,7 @@ function chromaKeyRgb(value) {
 async function removeChromaBackground(imageBuffer, backgroundColor) {
   const key = chromaKeyRgb(backgroundColor)
   const { data, info } = await sharp(imageBuffer, { failOn: 'none' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  cleanChromaPixels(data, key)
+  cleanChromaPixels(data, key, info.width, info.height)
   return sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer()
 }
 

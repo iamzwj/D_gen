@@ -62,7 +62,7 @@ function poloSeasons(uniform, half) {
   }))
 }
 const allSeasons = [...pulinStyles, ...pulinHalfStyles, genericStyles[1], genericHalfStyles[1], ...poloUniforms.flatMap(uniform => [...poloSeasons(uniform, false), ...poloSeasons(uniform, true)])]
-const initial = { portrait: '', uniformBusiness: '', uniformColor: '', gender: '', framing: 'full', cards: {}, wardrobeHistory: [], selectedWardrobe: [], mode: 'single', people: [], selected: '', title: '业绩战报', subtitle: '', data: '', report: '', region: '', performance: '', team: '', perPerson: '', inventory: '', rentals: '', newHomes: '' }
+const initial = { portrait: '', uniformBusiness: '', uniformColor: '', gender: '', framing: 'full', cards: {}, wardrobeHistory: [], selectedWardrobe: [], mode: 'single', people: [], personGenders: {}, selected: '', title: '业绩战报', subtitle: '', data: '', report: '', region: '', performance: '', team: '', perPerson: '', inventory: '', rentals: '', newHomes: '' }
 function wardrobePhotos(draft) {
   const photos = [...(draft.wardrobeHistory || [])];
   for (const [seasonId, card] of Object.entries(draft.cards || {})) {
@@ -167,8 +167,8 @@ async function initialize(taskId) {
     loadedKey = id
     listeners.forEach(fn => fn(state))
     if (state.reportStatus === 'running') {
-      if (state.teamPipeline && !state.reportTaskId) void runTeamPipeline(id)
-      else if (state.reportTaskId) void finishTeamReport(state.reportTaskId, id)
+      if (state.reportTaskId) void finishTeamReport(state.reportTaskId, id)
+      else if (state.teamPipeline) update({ reportStatus: 'error', reportError: '旧版合影任务已停用，请重新点击生成战报。', teamPipeline: null }, id)
       else update({ reportStatus: 'error', reportError: '提交状态未确认，请先检查生成记录再重试。' }, id)
     }
     for (const [season, card] of Object.entries(state.cards)) {
@@ -184,8 +184,8 @@ export async function resumePulinReportTasks(taskId) {
   const draft = taskStates.get(owner) || await readDraft(owner).catch(() => null)
   if (!draft) return
   taskStates.set(owner, draft)
-  if (draft.reportStatus === 'running' && draft.teamPipeline && !draft.reportTaskId) void runTeamPipeline(owner)
-  else if (draft.reportStatus === 'running' && draft.reportTaskId) void finishTeamReport(draft.reportTaskId, owner)
+  if (draft.reportStatus === 'running' && draft.reportTaskId) void finishTeamReport(draft.reportTaskId, owner)
+  else if (draft.reportStatus === 'running' && draft.teamPipeline) update({ reportStatus: 'error', reportError: '旧版合影任务已停用，请重新点击生成战报。', teamPipeline: null }, owner)
   const cards = Object.entries(draft.cards || {})
   for (const [season, card] of cards) {
     if (card.status === 'running' && card.taskId) void finish(season, card.taskId, owner)
@@ -336,7 +336,7 @@ async function teamIdentityReference(source, index, locate) {
   // Teams use the detected face. Preserve the existing crop for solo reports.
   if (locate) {
     const {detection:{box}} = await locate(image,index)
-    const side = Math.min(image.width,image.height, Math.max(box.width,box.height)*1.6)
+    const side = Math.min(image.width,image.height, Math.max(box.width,box.height)*1.75)
     const left = Math.max(0, Math.min(image.width-side,box.x+(box.width-side)/2))
     const top = Math.max(0, Math.min(image.height-side,box.y+(box.height-side)/2))
     ctx.drawImage(image,left,top,side,side,870,110,910,910)
@@ -547,25 +547,44 @@ async function runTeamPipeline(owner) {
   } catch(error) {update({reportStatus:'error',reportError:error.message},owner)}
   finally {active.delete(runtime)}
 }
-async function collarBoard(team,area=false) {
-  const [collar, emblem] = await Promise.all([
+async function collarBoard(team) {
+  const [collar, emblem, shirt, tie] = await Promise.all([
     loadImage('/pulin-collar-reference.png'),
     loadImage('/pulin-collar-emblem-reference.png'),
+    team ? loadImage('/uniform-examples/pulin-female-pulin-long-half.webp') : Promise.resolve(null),
+    team ? loadImage('/pulin-tie-reference.png') : Promise.resolve(null),
   ])
   const board = document.createElement('canvas')
-  board.width = team ? 1740 : 1100
+  board.width = team ? 2160 : 1100
   board.height = 900
   const ctx = board.getContext('2d')
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, board.width, board.height)
-  const width = 860 * collar.width / collar.height
-  if(area) ctx.drawImage(collar,185,480,440,590,8,30,626,840)
-  else ctx.drawImage(collar, (640-width)/2, 20, width, 860)
-  if (team) {
-    const shirt = await loadImage('/uniform-examples/pulin-female-pulin-long-half.webp')
-    ctx.drawImage(shirt,shirt.width*.29,shirt.height*.43,shirt.width*.44,shirt.height*.32,655,150,600,610)
+  ctx.fillStyle = '#111'
+  ctx.font = 'bold 34px sans-serif'
+  ctx.textAlign = 'center'
+  // Crop out the neck strap & plastic clasp in the upper half of pulin-collar-reference.png.
+  const sx = collar.width * 0.22
+  const sy = collar.height * 0.43
+  const sw = collar.width * 0.56
+  const sh = collar.height * 0.51
+  const drawH = 700
+  const drawW = drawH * sw / sh
+  ctx.fillText('女款领花本体', 310, 60)
+  ctx.drawImage(collar, sx, sy, sw, sh, (620 - drawW) / 2, 110, drawW, drawH)
+  if (team && shirt && tie) {
+    ctx.fillText('白衬衫佩戴效果', 955, 60)
+    ctx.drawImage(shirt, shirt.width * .29, shirt.height * .43, shirt.width * .44, shirt.height * .32, 655, 130, 600, 610)
+    ctx.fillText('顶部圆徽特写', 1490, 60)
+    ctx.drawImage(emblem, 1290, 230, 400, 400)
+    const tieH = 720
+    const tieW = Math.min(360, tieH * tie.width / tie.height)
+    ctx.fillText('男款长领带', 1940, 60)
+    ctx.drawImage(tie, 1940 - tieW / 2, 110, tieW, tieH)
+  } else {
+    ctx.fillText('顶部圆徽特写', 865, 60)
+    ctx.drawImage(emblem, 665, 230, 400, 400)
   }
-  ctx.drawImage(emblem, team ? 1300 : 665, 250, 400, 400)
   return board.toDataURL('image/jpeg', .96)
 }
 
@@ -623,8 +642,10 @@ async function makeReport(account) {
   const owner = loadedKey
   const draft = state
   if (draft.reportStatus === 'running') return
-  const chosen = wardrobePhotos(draft).filter(photo => (draft.selectedWardrobe || []).includes(photo.id)).map(photo=>photo.url)
+  const wardrobe = wardrobePhotos(draft)
+  const chosen = wardrobe.filter(photo => (draft.selectedWardrobe || []).includes(photo.id)).map(photo=>photo.url)
   const sources = draft.mode === 'single' ? (chosen.length ? chosen.slice(0,1) : draft.people.slice(0,1)) : [...chosen, ...draft.people].slice(0,10)
+  const genders = sources.map(src => draft.personGenders?.[src] || wardrobe.find(p => p.url === src)?.gender || '')
   if (!sources.length) throw new Error('请先选择人物形象照')
   if (draft.mode === 'multiple' && sources.length > 8) throw new Error('团队战报最多支持 8 张人物参考照，请减少形象照后重试')
   const template = templateKey(draft)
@@ -641,9 +662,9 @@ async function makeReport(account) {
     for (const [i,src] of sources.entries()) images.push(await teamIdentityReference(src,i,locate))
     images.push(await collarBoard(team,template==='area'))
     const {task} = await createConversationImageTask({
-      prompt: team ? teamDirection(template,sources.length) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花及其圆徽特写，不是人物。男士仅佩戴浅橙色行政长领带。女士严格参照末图左侧版型，衬衫领尖之间佩戴柔和浅蜜桃橙色细密织纹双尖领花，两片扁平短带自然向下垂落，末端尖角，禁止横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，暖金轮廓光，人物不互相遮脸，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影。`,
+      prompt: team ? teamDirection(template, sources.length, genders) : `前${sources.length}张参考板每张对应一个人，板内不同尺寸为同一个人。严格还原每人的五官、年龄、发型与肤色，不重复、不混合。只拍摄这${sources.length}人，${templates[template].pose}。最后一张是女款领花本体与顶部圆徽特写，不是人物。${genders[0] === 'female' ? '该人物为女性，必须佩戴朴邻领花。' : genders[0] === 'male' ? '该人物为男性，必须佩戴浅暖麦橙色行政长领带，禁止领花。' : '男士仅佩戴浅暖麦橙色行政长领带，女士佩戴朴邻领花。'}女款领花严格参照末图左侧本体，衬衫领尖之间佩戴浅暖麦橙色（偏暖黄浅橙，带少量斜向深橙细短纹）粗织纹双尖短领花，两片扁平短带交叠向下垂落，末端尖角，绝不画颈带、白色卡扣、横向蝴蝶结、环形大耳、长飘带和鲜红色。顶部中央固定一枚小巧米色圆徽，深灰色向右飞鸟剪影按末图右侧特写还原，禁止省略、放大或另加胸标。正面棚拍，紧凑居中，四边留出纯绿色边距。纯#00ff00背景，无文字无阴影无绿色反光。`,
       images, model:UNIFORM_IMAGE_MODEL, resolution:'2k', quality:'high',
-      aspectRatio: reportAspect(template,sources.length),
+      aspectRatio: reportAspect(template, sources.length),
       knowledge:{}, removeBackground:true, backgroundColor:'#00ff00'
     })
     update({ reportTaskId:task.id },owner)
@@ -1497,7 +1518,17 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
       <div className="pl-body" key={template}>
       <div className="pl-photo-count"><strong>人物形象照</strong><span>{sources.length} / {template==='single'?1:8}</span></div>
       <input ref={reportFileRef} type="file" accept="image/*" multiple={view.mode === 'multiple'} hidden onChange={e => upload(e)}/>
-      <div className="pr-people">{selectedPhotos.map(photo => <div className="pr-selected-person" key={photo.id}><img src={photo.url} alt={wardrobeName(photo)}/><button type="button" aria-label={`移除${wardrobeName(photo)}`} onClick={() => update(current => ({...current, selectedWardrobe: (current.selectedWardrobe || []).filter(id => id !== photo.id)}))}>×</button></div>)}{view.people.map((src, i) => <div className="pr-selected-person" key={`${i}-${src.slice(-24)}`}>{review?.positions?.includes(i+1+selectedPhotos.length) && <small className="pl-check-index">{i+1+selectedPhotos.length}</small>}<img src={src} alt={`本地照片${i + 1}`}/><button type="button" aria-label={`移除本地照片${i + 1}`} onClick={() => update(current => ({...current, people: current.people.filter((_, index) => index !== i)}))}>×</button></div>)}{sources.length < (template==='single'?1:8) && <button type="button" className="pl-add" aria-label="上传人物形象照" onClick={()=>reportFileRef.current?.click()}>＋</button>}</div>
+      <div className="pr-people">{selectedPhotos.map(photo => {
+        const g = view.personGenders?.[photo.url] || photo.gender || ''
+        const nextG = g === '' ? 'female' : g === 'female' ? 'male' : ''
+        const label = g === 'female' ? '女·领花' : g === 'male' ? '男·领带' : '自动'
+        return <div className="pr-selected-person" key={photo.id}><img src={photo.url} alt={wardrobeName(photo)}/><button type="button" className="pr-person-remove" aria-label={`移除${wardrobeName(photo)}`} onClick={() => update(current => ({...current, selectedWardrobe: (current.selectedWardrobe || []).filter(id => id !== photo.id)}))}>×</button><button type="button" className="pr-person-gender" data-gender={g || 'auto'} title="点击切换该人物性别与领饰" onClick={() => update(current => ({...current, personGenders: {...(current.personGenders || {}), [photo.url]: nextG}}))}>{label}</button></div>
+      })}{view.people.map((src, i) => {
+        const g = view.personGenders?.[src] || ''
+        const nextG = g === '' ? 'female' : g === 'female' ? 'male' : ''
+        const label = g === 'female' ? '女·领花' : g === 'male' ? '男·领带' : '自动'
+        return <div className="pr-selected-person" key={`${i}-${src.slice(-24)}`}>{review?.positions?.includes(i+1+selectedPhotos.length) && <small className="pl-check-index">{i+1+selectedPhotos.length}</small>}<img src={src} alt={`本地照片${i + 1}`}/><button type="button" className="pr-person-remove" aria-label={`移除本地照片${i + 1}`} onClick={() => update(current => ({...current, people: current.people.filter((_, index) => index !== i)}))}>×</button><button type="button" className="pr-person-gender" data-gender={g || 'auto'} title="点击切换该人物性别与领饰" onClick={() => update(current => ({...current, personGenders: {...(current.personGenders || {}), [src]: nextG}}))}>{label}</button></div>
+      })}{sources.length < (template==='single'?1:8) && <button type="button" className="pl-add" aria-label="上传人物形象照" onClick={()=>reportFileRef.current?.click()}>＋</button>}</div>
       <div className="pr-team-fields pl-fields">
         {reportFields(template).map(([id,label,unit]) => <label key={template+id}>
           {label}{unit && '（'+unit+'）'}

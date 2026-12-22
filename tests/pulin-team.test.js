@@ -81,3 +81,13 @@ test('area recheck merges overlapping faces without inventing absent people',()=
   assert.equal(mergeTeamFaces([...first,...tiles.filter(f=>f.x!==445)]).length,7)
   assert.match(teamDirection('area',8),/交叠.*米色圆徽.*向右飞鸟/)
 })
+
+test('teamDirection binds explicit per-person gender accessories and forbids collar strap/bow',()=>{
+  const dir=teamDirection('area',3,['female','male','female'])
+  assert.match(dir,/1号为女性必须佩戴朴邻领花/)
+  assert.match(dir,/2号为男性必须佩戴浅暖麦橙色长领带/)
+  assert.match(dir,/3号为女性必须佩戴朴邻领花/)
+  assert.match(dir,/浅暖麦橙色/)
+  assert.match(dir,/绝不画出颈带、白色卡扣/)
+  assert.match(dir,/男款长领带/)
+})
