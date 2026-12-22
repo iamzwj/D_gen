@@ -1,5 +1,4 @@
 import {reportCandidates} from './pulinRecovery.js'
-import { withinGenerationHistory } from '../shared/generationHistory.js'
 import { UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
@@ -356,7 +355,6 @@ function loadDirectImageRecords() {
 let directImageRecords = loadDirectImageRecords()
 
 function saveDirectImageRecords() {
-  directImageRecords = directImageRecords.filter(record => withinGenerationHistory(record))
   const temporary = directImageStoreFile + '.tmp'
   fs.writeFileSync(temporary, JSON.stringify(directImageRecords, null, 2), { mode: 0o600 })
   fs.renameSync(temporary, directImageStoreFile)
@@ -381,14 +379,13 @@ function refundFailedVideo(task) {
 }
 
 function saveVideoTasks() {
-  const records = [...videoTasks.values()].filter(record => ['PENDING', 'RUNNING'].includes(record.status) || withinGenerationHistory(record))
+  const records = [...videoTasks.values()]
   const temporary = videoTaskStoreFile + '.tmp'
   fs.writeFileSync(temporary, JSON.stringify(records, null, 2), { mode: 0o600 })
   fs.renameSync(temporary, videoTaskStoreFile)
 }
 
 function saveWaterfallTasks() {
-  waterfallTasks = waterfallTasks.filter(task => task.status !== 'succeeded' || withinGenerationHistory(task))
   const temporary = waterfallStoreFile + '.tmp'
   fs.writeFileSync(temporary, JSON.stringify(waterfallTasks), { mode: 0o600 })
   fs.renameSync(temporary, waterfallStoreFile)
@@ -1845,8 +1842,12 @@ app.post('/api/image', requireAuth, imageSkillMiddleware, knowledgeMiddleware('i
     }
     const assetPrefix = `image-${data.id || randomUUID()}`
     const localImages = await Promise.all(urls.map((url, index) => persistWaterfallImage(url, assetPrefix, index, resolvedAspectRatio, { removeBackground, backgroundColor })))
+    const recordId = randomUUID()
+    const referenceImages = await Promise.all(images.map((source, index) =>
+      persistWaterfallReference(source, recordId, index, req.user.id).catch(() => null)))
     directImageRecords = [{
-      id: randomUUID(),
+      id: recordId,
+      referenceImages: referenceImages.filter(Boolean),
       userId: req.user.id,
       prompt: String(req.skillUserPrompt || req.body.__userPrompt || prompt).trim().slice(0, 30_000),
       skillSnapshot: req.skillSnapshot || null,
@@ -2050,7 +2051,7 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
 app.get('/api/video/tasks', requireAuth, (req, res) => {
   const limit = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit) || 20)))
   const tasks = [...videoTasks.values()]
-    .filter(task => task.userId === req.user.id && task.status !== 'FAILED' && withinGenerationHistory(task))
+    .filter(task => task.userId === req.user.id && task.status !== 'FAILED')
     .sort((left, right) => right.createdAt - left.createdAt || right.id.localeCompare(left.id))
     .map(({ userId: _userId, ...task }) => task)
   const cursor = typeof req.query.before === 'string' ? req.query.before : ''
@@ -2098,6 +2099,10 @@ app.get('/api/waterfall/thumbnails/:fileName', async (req, res, next) => {
     const sourcePath = path.join(waterfallAssetsDir, fileName)
     const thumbnailPath = path.join(waterfallAssetsDir, `${fileName}.thumb.webp`)
     await fs.promises.access(sourcePath)
+    const canonical = fileName.replace(/\.(?:png|jpg|jpeg|webp|gif|avif)$/i, '.thumb.webp')
+    if (/^[a-f0-9-]{36}-\d+\.thumb\.webp$/.test(canonical) && fs.existsSync(path.join(waterfallAssetsDir,canonical))) {
+      return res.type('image/webp').sendFile(canonical, {root: waterfallAssetsDir})
+    }
     try {
       await fs.promises.access(thumbnailPath)
     } catch {
@@ -2119,7 +2124,7 @@ app.get('/api/waterfall/tasks', requireAuth, (req, res) => {
   cleanupExpiredFailedTasks()
   const offset = Math.max(0, Number(req.query.offset) || 0)
   const limit = Math.min(300, Math.max(6, Number(req.query.limit) || 8))
-  const ordered = waterfallTasks.filter((task) => task.userId === req.user.id && task.surface !== 'conversation' && (task.status !== 'succeeded' || withinGenerationHistory(task))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+  const ordered = waterfallTasks.filter((task) => task.userId === req.user.id && task.surface !== 'conversation').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
   res.json({ tasks: ordered.slice(offset, offset + limit), total: ordered.length, hasMore: offset + limit < ordered.length, user: req.user })
 })
 
