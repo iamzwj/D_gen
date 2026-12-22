@@ -29,19 +29,31 @@
   const body=()=>document.querySelector('.tiptap[contenteditable=true]')
   const count=()=>Number(document.querySelector('.title-area .status')?.textContent.trim().split('/')[0])
   try{
-    show('正在准备原图')
+    show('正在准备图片')
     const input=await waitFor(()=>{
       if(title() || body())throw Error('已有草稿，未覆盖内容')
       return [...document.querySelectorAll('input[type=file][multiple]')].find(el=>/png|image/i.test(el.accept))
     },'请检查登录状态和上传图文入口')
     const files=new DataTransfer()
-    for(let i=0;i<note.count;i++){
-      show('读取原图 '+(i+1)+' / '+note.count)
-      const result=await send({type:'file',i})
-      if(!result?.png)throw Error('第 '+(i+1)+' 张原图读取失败，请回到 D-Gen 重试')
-      const bytes=Uint8Array.from(atob(result.png),c=>c.charCodeAt(0))
-      files.items.add(new File([bytes],'0'+(i+1)+'.png',{type:'image/png'}))
+    const ordered=new Array(note.count)
+    let cursor=0,done=0,failed=false
+    show('正在读取图片 0 / '+note.count)
+    async function read(){
+      while(!failed && cursor<note.count){
+        const i=cursor++
+        const result=await send({type:'file',i}).catch(()=>null)
+        if(failed)return
+        if(!result?.jpeg){
+          failed=true
+          throw Error('第 '+(i+1)+' 张图片读取失败，请回到 D-Gen 重试')
+        }
+        const bytes=Uint8Array.from(atob(result.jpeg),c=>c.charCodeAt(0))
+        ordered[i]=new File([bytes],'0'+(i+1)+'.jpg',{type:'image/jpeg'})
+        show('已读取图片 '+(++done)+' / '+note.count)
+      }
     }
+    await Promise.all(Array.from({length:Math.min(3,note.count)},read))
+    for(const file of ordered)files.items.add(file)
     if(!input.isConnected || input.files.length || title())throw Error('页面已有改动，未覆盖内容')
     show('正在上传，请暂勿编辑')
     input.files=files.files

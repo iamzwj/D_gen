@@ -194,6 +194,14 @@ test('API end-to-end: generates 6 rooms + 3 copies, charges 6 credits, and delet
       const res = await fetch(`${harness.baseUrl}${room.url}`)
       assert.equal(res.status, 200)
       assert.equal(res.headers.get('content-type'), 'image/png')
+      const original = await sharp(Buffer.from(await res.arrayBuffer())).metadata()
+      const share = harness.baseUrl + room.url.slice(0,-4) + '.share.jpg'
+      const copies = await Promise.all([fetch(share),fetch(share)])
+      for (const copy of copies) {
+        assert.equal(copy.headers.get('content-type'), 'image/jpeg')
+        const meta = await sharp(Buffer.from(await copy.arrayBuffer())).metadata()
+        assert.deepEqual([meta.width,meta.height],[original.width,original.height])
+      }
     }
 
     const del = await fetch(`${harness.baseUrl}/api/yanxuan-xhs/tasks/${created.task.id}`, {

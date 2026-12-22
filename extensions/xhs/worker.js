@@ -38,13 +38,20 @@ async function handle(m,sender){
   }
   if(m.type==='clear') {await clear(id);return {ok:true}}
   if(m.type==='file'&&Number.isInteger(m.i)&&note.images[m.i]){
-    const response=await fetch(source+note.images[m.i],{credentials:'omit',redirect:'error'})
-    if(!response.ok)throw Error()
-    const bytes=new Uint8Array(await response.arrayBuffer())
-    if(bytes.length>32*1024*1024||bytes[0]!==137||bytes[1]!==80)throw Error()
+    const url=source+note.images[m.i].replace(/\.png$/,'.share.jpg')
+    let bytes
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const response=await fetch(url,{credentials:'omit',redirect:'error',cache:'force-cache',signal:AbortSignal.timeout(27000)})
+        if(!response.ok)throw Error()
+        bytes=new Uint8Array(await response.arrayBuffer())
+        if(bytes.length>32*1024*1024||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)throw Error()
+        break
+      }catch(error){if(attempt)throw error}
+    }
     let data=''
     for(let i=0;i<bytes.length;i+=32768)data+=String.fromCharCode(...bytes.subarray(i,i+32768))
-    return {png:btoa(data)}
+    return {jpeg:btoa(data)}
   }
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{

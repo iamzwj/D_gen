@@ -405,6 +405,27 @@ export function installYanxuanXhs(app, {
     }
   }
 
+  // Immutable room IDs. Cache only the share copy, never overwrite the PNG.
+  const sharing = new Map()
+  app.get(/^\/api\/yanxuan-xhs\/assets\/(room-[a-f0-9-]{36}-[1-6])\.share\.jpg$/, async (req, res, next) => {
+    const name = req.params[0]
+    const dest = path.join(assetsDir, name + '.share.jpg')
+    try {
+      if (!fs.existsSync(dest)) {
+        const original = path.join(assetsDir, name + '.png')
+        if (!fs.existsSync(original)) return res.sendStatus(404)
+        if (!sharing.has(name)) {
+          const tmp = dest + '.' + randomUUID()
+          sharing.set(name, sharp(original).flatten({background:'#fff'}).jpeg({quality:92, chromaSubsampling:'4:4:4'})
+            .toFile(tmp).then(() => fs.promises.rename(tmp, dest))
+            .finally(() => { sharing.delete(name); fs.promises.unlink(tmp).catch(() => {}) }))
+        }
+        await sharing.get(name)
+      }
+      next()
+    } catch (error) { next(error) }
+  })
+
   app.use('/api/yanxuan-xhs/assets', express.static(assetsDir, { fallthrough: false, maxAge: '7d' }))
 
   app.get('/api/yanxuan-xhs/tasks', requireAuth, (req, res) => {

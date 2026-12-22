@@ -5,7 +5,7 @@ import vm from 'node:vm'
 import JSZip from 'jszip'
 
 test('download matches reviewed extension sources and has no file or cookie permissions',async()=>{
-  const archive=await JSZip.loadAsync(fs.readFileSync('public/dgen-xhs-1.0.0.zip'))
+  const archive=await JSZip.loadAsync(fs.readFileSync('public/dgen-xhs-1.0.1.zip'))
   for(const file of ['manifest.json','bridge.js','worker.js','editor.js'])
     assert.equal(await archive.file(file).async('string'),fs.readFileSync('extensions/xhs/'+file,'utf8'))
   const manifest=JSON.parse(await archive.file('manifest.json').async('string'))

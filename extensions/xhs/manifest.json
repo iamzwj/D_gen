@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "D-Gen 小红书发布助手",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "将研选家成图与文案送至小红书编辑页，发布前由本人审核。",
   "permissions": ["storage","alarms"],
   "host_permissions": ["https://17design.fun/*"],

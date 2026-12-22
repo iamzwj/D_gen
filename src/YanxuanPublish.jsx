@@ -37,7 +37,7 @@ export default function YanxuanPublish({rooms,copy,base}) {
       </div>)}</div>
       <label>标题 <span>{title.length}/20</span><input value={title} onChange={e=>setTitle(e.target.value)}/></label>
       <label>正文 <span>{body.length}/1000</span><textarea rows="6" value={body} onChange={e=>setBody(e.target.value)}/></label>
-      {!installed ? <section><a href="/dgen-xhs-1.0.0.zip" download>下载 Chrome 发布助手</a>
+      {!installed ? <section><a href="/dgen-xhs-1.0.1.zip" download>下载 Chrome 发布助手</a>
         <p>解压后，打开 Chrome 扩展程序管理页，开启开发者模式，点击“加载已解压的扩展程序”，选择解压目录，再刷新 D-Gen。</p></section> :
         <footer><span>{!valid?'请补全标题和正文并检查字数':'在小红书核对账号、图片和话题后手动发布'}</span>
         <button type="button" key={session} disabled={!valid} data-dgen-note={JSON.stringify(note)}>打开小红书并填写</button></footer>}
