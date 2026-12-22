@@ -15,30 +15,17 @@ jobs:
           ssh-keyscan -H 49.235.121.231 >> ~/.ssh/known_hosts
       - name: Inspect remaining disk usage without deletion
         run: |
-          ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 'cd /home/ubuntu/17_design/data && python3 -c "
-          import os, re, time
-          cutoff = time.time() - 15 * 86400
-          id_re = r\"[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\"
-          out_re = re.compile(rf\"^(?:{id_re}|image-[a-zA-Z0-9_-]+)-[0-9]+(?:\.before-logo)?(?:\.(?:png|jpg|jpeg|webp|gif|avif))?(?:\.thumb\.webp)?$\", re.I)
-          ref_re = re.compile(rf\"^{id_re}-reference-[0-9]+\.(png|jpe?g|webp)$\", re.I)
-          referenced = set()
-          for jf in os.listdir(\".\"):
-            if jf.endswith(\".json\"):
-              txt = open(jf, \"r\", errors=\"ignore\").read()
-              for m in re.findall(r\"/api/waterfall/assets/([^\\s\\x27\\x22?\\\\]+)\", txt):
-                referenced.add(os.path.basename(m))
-          misc = []
-          for f in os.listdir(\"waterfall-assets\"):
-            p = os.path.join(\"waterfall-assets\", f)
-            if not os.path.isfile(p) or os.path.islink(p): continue
-            st = os.stat(p)
-            if st.st_mtime >= cutoff or ref_re.match(f): continue
-            if out_re.match(f) and re.search(r\"\.(png|jpe?g|webp|gif|avif)$\", f, re.I): continue
-            misc.append((f, st.st_size, f in referenced))
-          total = sum(s for _, s, _ in misc)
-          ref_cnt = sum(1 for _, _, r in misc if r)
-          ref_bytes = sum(s for _, s, r in misc if r)
-          print(f\"MISC total={len(misc)} ({total/1048576:.1f} MiB), referenced={ref_cnt} ({ref_bytes/1048576:.1f} MiB)\")
-          for f, s, r in sorted(misc, key=lambda x: -x[1])[:20]:
-            print(f\"  {s/1048576:.2f} MiB | ref={r} | {f}\")
-          "'
+          ssh -i ~/.ssh/id_ed25519 ubuntu@49.235.121.231 <<'REMOTE'
+            df -h /
+            echo "=== / (depth 1) ==="
+            sudo du -x -h -d 1 / 2>/dev/null | sort -h
+            echo "=== /opt & /var (top 30) ==="
+            sudo du -x -h -d 2 /opt /var 2>/dev/null | sort -h | tail -30
+            echo "=== /home/ubuntu (depth 1) ==="
+            du -x -h -d 1 /home/ubuntu 2>/dev/null | sort -h
+            echo "=== /home/ubuntu/17_design (depth 2, top 30) ==="
+            du -x -h -d 2 /home/ubuntu/17_design 2>/dev/null | sort -h | tail -30
+            echo "=== journalctl ==="
+            sudo journalctl --disk-usage
+            true
+          REMOTE
