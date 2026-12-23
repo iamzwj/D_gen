@@ -1,0 +1,452 @@
+:root .main.has-workspace-title:has(> .zg-workspace) > .workspace-title-slot {
+  width: min(1240px, calc(100% - 56px));
+  margin: 18px auto 8px;
+}
+
+.zg-workspace {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 28px 80px;
+}
+
+.zg-layout {
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.zg-form-card,
+.zg-empty-card,
+.zg-result-card {
+  background: var(--dp-panel, #141519);
+  border: 1px solid var(--dp-rule, rgba(255, 255, 255, 0.08));
+  border-radius: 16px;
+}
+
+.zg-form-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 12px;
+}
+
+.zg-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.zg-badge-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dp-color-accent, #3b82f6);
+  background: color-mix(in srgb, var(--dp-color-accent, #3b82f6) 14%, transparent);
+}
+
+.zg-card-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--dp-ink, #f4f4f5);
+}
+
+.zg-card-head p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--dp-secondary, #9ca3af);
+}
+
+.zg-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.zg-presets > span,
+.zg-field > span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dp-ink, #e5e7eb);
+}
+
+.zg-field > span em {
+  font-style: normal;
+  color: #f97316;
+}
+
+.zg-preset-pills,
+.zg-mode-pills,
+.zg-attire-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.zg-preset-pills button,
+.zg-mode-pills button,
+.zg-attire-pills button {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--dp-rule, rgba(255, 255, 255, 0.1));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--dp-ink, #e5e7eb);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.zg-preset-pills button.active,
+.zg-mode-pills button.active,
+.zg-attire-pills button.active {
+  border-color: var(--dp-color-accent, #3b82f6);
+  background: color-mix(in srgb, var(--dp-color-accent, #3b82f6) 20%, transparent);
+  color: #ffffff;
+}
+
+.zg-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.zg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zg-field input,
+.zg-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--dp-rule, rgba(255, 255, 255, 0.1));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--dp-ink, #f4f4f5);
+  font-size: 13.5px;
+  font-family: inherit;
+  outline: none;
+}
+
+.zg-field input:focus,
+.zg-field textarea:focus {
+  border-color: var(--dp-color-accent, #3b82f6);
+}
+
+.zg-dropzone {
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.zg-dropzone:hover,
+.zg-dropzone.dragging {
+  border-color: var(--dp-color-accent, #3b82f6);
+  background: color-mix(in srgb, var(--dp-color-accent, #3b82f6) 8%, transparent);
+}
+
+.zg-photo-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+  color: var(--dp-secondary, #9ca3af);
+  padding: 6px 0;
+}
+
+.zg-photo-empty strong {
+  font-size: 13px;
+  color: var(--dp-ink, #f4f4f5);
+}
+
+.zg-photo-empty span {
+  font-size: 12px;
+}
+
+.zg-photo-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.zg-photo-preview img {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 9px;
+  background: #1f2229;
+}
+
+.zg-photo-preview > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.zg-photo-preview strong {
+  font-size: 13px;
+  color: var(--dp-ink, #f4f4f5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zg-photo-preview span {
+  font-size: 11.5px;
+  color: var(--dp-secondary, #9ca3af);
+}
+
+.zg-error {
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+}
+
+.zg-submit-btn {
+  height: 42px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--dp-color-accent, #3b82f6);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.zg-submit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.zg-results-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.zg-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.zg-results-head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--dp-ink, #f4f4f5);
+}
+
+.zg-clear-btn {
+  border: 0;
+  background: transparent;
+  color: var(--dp-secondary, #9ca3af);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.zg-empty-card {
+  padding: 56px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--dp-secondary, #9ca3af);
+}
+
+.zg-empty-card h3 {
+  margin: 4px 0 0;
+  font-size: 16px;
+  color: var(--dp-ink, #f4f4f5);
+}
+
+.zg-empty-card p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.zg-secondary-btn {
+  margin-top: 6px;
+  padding: 8px 18px;
+  border-radius: 9px;
+  border: 1px solid var(--dp-color-accent, #3b82f6);
+  background: color-mix(in srgb, var(--dp-color-accent, #3b82f6) 15%, transparent);
+  color: var(--dp-ink, #f4f4f5);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.zg-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.zg-result-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.zg-result-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.zg-result-meta > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.zg-result-meta strong {
+  font-size: 14px;
+  color: var(--dp-ink, #f4f4f5);
+}
+
+.zg-result-meta small {
+  font-size: 11.5px;
+  color: var(--dp-secondary, #9ca3af);
+}
+
+.zg-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zg-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--dp-rule, rgba(255, 255, 255, 0.1));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dp-ink, #e5e7eb);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.zg-del-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--dp-secondary, #9ca3af);
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.zg-del-btn:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
+/* Checkerboard preview highlights the PNG transparent rounded corners */
+.zg-checker-stage {
+  padding: 14px;
+  border-radius: 12px;
+  cursor: zoom-in;
+  background-color: #1a1d24;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.045) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.045) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+.zg-checker-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.zg-running-box {
+  padding: 28px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--dp-secondary, #9ca3af);
+}
+
+.zg-failed-box {
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.zg-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-top-color: var(--dp-color-accent, #3b82f6);
+  animation: zg-spin 0.8s linear infinite;
+}
+
+@keyframes zg-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 980px) {
+  .zg-layout {
+    grid-template-columns: 1fr;
+  }
+  .zg-form-card {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  :root .main.has-workspace-title:has(> .zg-workspace) > .workspace-title-slot {
+    width: calc(100% - 28px);
+    margin: 12px auto 6px;
+  }
+  .zg-workspace {
+    padding: 10px 14px 56px;
+  }
+  .zg-row-2 {
+    grid-template-columns: 1fr;
+  }
+}

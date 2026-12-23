@@ -6,6 +6,7 @@ import { installWeeklyReports } from './weeklyReports.js'
 import { installPulinRecruit } from './pulinRecruit.js'
 import { readRoomResult } from './roomRead.js'
 import { installYanxuanXhs } from './yanxuanXhs.js'
+import { installZhuguangCard } from './zhuguangCard.js'
 import { validateChatMessageLength } from '../shared/chatTextLimits.js'
 import { embedHtmlBrand, htmlBrandPrompt } from './htmlBrand.js'
 import { applyHtmlDeckDesign, formatHtmlDeckPlan, htmlPresentationPhase, isCurrentWeatherQuery, HTML_ATTRIBUTION_RULE, HTML_DESIGN_PROMPT, HTML_PLAN_MARKER, HTML_PLAN_PROMPT, parseHtmlDeck, readHtmlDeckPlan, renderHtmlDeck } from './htmlDeck.js'
@@ -500,6 +501,7 @@ app.use('/api/conversation-history', express.json({ limit: '20mb' }))
 app.use('/api/text', express.json({ limit: '20mb' }))
 app.use('/api/pulin-recruit', express.json({ limit: '20mb' }))
 app.use('/api/yanxuan-xhs', express.json({ limit: '2mb' }))
+app.use('/api/zhuguang-card', express.json({ limit: '20mb' }))
 app.use('/api/skills', express.json({ limit: '1mb' }))
 app.use(express.json({ limit: '2mb' }))
 const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary } = installAuth(app, { dataDir: waterfallDataDir })
@@ -871,6 +873,14 @@ installYanxuanXhs(app, {
     return completionText(reply)?.trim() || ''
   },
   generateRoomImage: config => generateRecruitPosterBuffer({...config, roomReadRetry: true}),
+})
+
+installZhuguangCard(app, {
+  dataDir: waterfallDataDir,
+  requireAuth,
+  spendCredits,
+  refundCredits,
+  generatePortraitImage: generateRecruitPosterBuffer,
 })
 
 function updateWaterfallTask(id, transform) {
