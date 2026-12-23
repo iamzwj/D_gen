@@ -93,7 +93,7 @@ export async function composeBrandLogo(image, logo, { boxes = [], alternateLogo 
     cleaned = await sharp(image).composite([{ input: await sharp({ create: { width: region.width, height: region.height, channels: 3, background } }).png().toBuffer(), left: region.left, top: region.top }]).png().toBuffer()
     // Moving an old mark must not cover a title or subject at the new anchor.
     const area = await sharp(cleaned).extract({ left, top, width: meta.width, height: meta.height }).removeAlpha().stats()
-    if (area.channels.slice(0, 3).some((c) => c.max - c.min > 18)) throw new Error('等距Logo位置包含文字或复杂画面，未自动覆盖，请人工核对')
+    if (area.channels.slice(0, 3).some((c) => c.max - c.min > 36)) throw new Error('等距Logo位置包含文字或复杂画面，未自动覆盖，请人工核对')
   }
   const background = await backgroundAt(cleaned, { left, top, width: meta.width, height: meta.height }, base, false)
   let ink = await logoInkRgb(mark)
@@ -114,10 +114,25 @@ export async function composeBrandLogo(image, logo, { boxes = [], alternateLogo 
     }
   }
   const white = isWhiteInk(ink)
+  const finalContrast = contrastRatio(ink, background)
+  const lightBackground = relativeLuminance(background) > 0.45
   const layers = []
-  // A white mark on a light background needs a compact charcoal plate; colored marks and auto-reversed marks stay transparent.
-  const backdrop = white && !switchedToAlternate && (background.r + background.g + background.b) / 3 > 120 ? '#24222a' : null
-  if (backdrop) layers.push({ input: await sharp({ create: { width: meta.width, height: meta.height, channels: 3, background: backdrop } }).png().toBuffer(), left, top })
-  layers.push({ input: mark, left, top })
+  // A white mark on a light background needs a compact charcoal plate when contrast stays too low (e.g. bright sky), while preserving transparent marks on mid-tone brand gradients.
+  const needsDarkPlate = white && ((!switchedToAlternate && (background.r + background.g + background.b) / 3 > 120) || (lightBackground && finalContrast < 2.1))
+  const backdrop = needsDarkPlate ? '#24222a' : null
+  if (backdrop) {
+    const padX = Math.max(8, Math.round(meta.height * 0.22))
+    const padY = Math.max(5, Math.round(meta.height * 0.14))
+    const plateW = meta.width + padX * 2
+    const plateH = meta.height + padY * 2
+    const plateLeft = Math.max(0, left - Math.min(padX, left))
+    const plateTop = Math.max(0, top - Math.min(padY, top))
+    const radius = Math.min(10, Math.round(plateH * 0.22))
+    const plateSvg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${plateW}" height="${plateH}"><rect x="0" y="0" width="${plateW}" height="${plateH}" rx="${radius}" fill="${backdrop}" fill-opacity="0.86"/></svg>`)
+    layers.push({ input: plateSvg, left: plateLeft, top: plateTop })
+    layers.push({ input: mark, left: plateLeft + padX, top: plateTop + padY })
+  } else {
+    layers.push({ input: mark, left, top })
+  }
   return { buffer: await sharp(cleaned).composite(layers).png().toBuffer(), placement: { left, top, width: meta.width, height: meta.height, backdrop, switchedToAlternate, clearedRegion: region } }
 }

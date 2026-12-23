@@ -122,3 +122,13 @@ test('natural outdoor foliage or textured top-left background still composites l
   assert.equal(result.placement.left, Math.floor(900 * 0.055))
   assert.equal(result.placement.top, Math.floor(900 * 0.055))
 })
+
+test('bright sky background with low-contrast color/white logos switches to white logo on a compact dark pill', async () => {
+  const skySvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="941" height="1672"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ecae8"/><stop offset="1" stop-color="#dff0fb"/></linearGradient></defs><rect width="941" height="1672" fill="url(#sky)"/></svg>')
+  const skyBg = await sharp(skySvg).png().toBuffer()
+  const vankeColor = await sharp({ create: { width: 320, height: 100, channels: 4, background: '#94b860' } }).png().toBuffer()
+  const vankeWhite = await sharp({ create: { width: 320, height: 100, channels: 4, background: '#ffffff' } }).png().toBuffer()
+  const result = await composeBrandLogo(skyBg, vankeColor, { boxes: [], alternateLogo: vankeWhite })
+  assert.equal(result.placement.switchedToAlternate, true)
+  assert.equal(result.placement.backdrop, '#24222a')
+})

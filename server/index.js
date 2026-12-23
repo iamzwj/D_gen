@@ -554,7 +554,7 @@ function knowledgeMiddleware(tool) {
         if (String(req.body.prompt || '').length + context.prompt.length > 29000) throw Object.assign(new Error('提示词和品牌规则超过长度预算，请精简提示词'), { status: 400 })
         req.body.__userPrompt = req.body.prompt
         if (req.path === '/api/image') req.body.images = [...images, ...context.images]
-        req.body.prompt = `${req.body.prompt}\n\n${context.prompt}`
+        req.body.prompt = `【核心画面主体与用户需求（最高优先级，必须围绕此主体创作，严禁被品牌资料内容替代）】\n${req.body.prompt}\n\n【品牌视觉与规范约束（仅用于约束色调、IP形象和角落留白；除非用户需求中明确提及，否则严禁将知识库中的具体业务词、设备名或宣传口号硬塞进画面）】\n${context.prompt}`
       }
       next()
     } catch (error) { next(error) }

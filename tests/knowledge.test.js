@@ -140,3 +140,19 @@ test('queued and interrupted ingestion resumes from persisted document versions 
     assert.equal(kb.db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE version_id=?').get(versionId).n, 1)
   } finally { await kb.close(); fs.rmSync(dataDir, { recursive: true, force: true }) }
 })
+
+test('short image prompt skips noisy unrelated document retrieval while keeping visual guardrails', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-short-image-'))
+  const auth = (req, res, next) => { req.user = users[0]; next() }
+  const kb = installKnowledge(express(), { automaticVision: false, reviewLogo: async () => ({ boxes: [], model: 'test' }), dataDir, requireAuth: auth, requireAdmin: auth, listUsers: () => users, embed })
+  try {
+    const brandId = JSON.parse(kb.db.prepare('SELECT json FROM brands LIMIT 1').get().json).id
+    const docId = 'device-doc', verId = 'device-v1'
+    kb.db.prepare('INSERT INTO documents(id,brand_id,json) VALUES(?,?,?)').run(docId, brandId, JSON.stringify({ id: docId, brandId, latestVersionId: verId, publishedVersionId: verId }))
+    kb.db.prepare('INSERT INTO versions(id,document_id,json) VALUES(?,?,?)').run(verId, docId, JSON.stringify({ id: verId, documentId: docId, brandId, title: '智慧通行', kind: 'document', content: '智慧通行黑猫门禁设备', status: 'ready', number: 1 }))
+    kb.db.prepare('INSERT INTO chunks(id,version_id,json) VALUES(?,?,?)').run('c1', verId, JSON.stringify({ id: 'c1', versionId: verId, enabled: true, source: '第1页', text: '智慧通行黑猫门禁设备', vector: [0, 1] }))
+    const ctx = await kb.prepare(users[0], { prompt: '猫', knowledge: { brandId } }, 'image')
+    assert.equal(ctx.sources.some((s) => s.documentId === docId), false)
+    assert.match(ctx.prompt, /核心主体/)
+  } finally { await kb.close(); fs.rmSync(dataDir, { recursive: true, force: true }) }
+})
