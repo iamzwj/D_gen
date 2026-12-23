@@ -695,7 +695,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
         </div> : item.id === 'more' ? <div className="more-tool-nav" key={item.id}>
           <button disabled={item.disabled} className={active === item.id ? 'active' : ''} aria-expanded={expandedMenu === 'more'} onClick={() => { if (item.disabled) return; toggleMenu('more'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
           {expandedMenu === 'more' && <div className="module-submenu" role="menu" aria-label="实用工具列表">
-            {isSuperAdmin(user) && <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>}
+            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-recruit' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-recruit' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-recruit'); onClose() }}>朴邻招聘海报</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'yanxuan-xhs' ? 'true' : undefined} className={active === 'more' && moreTool === 'yanxuan-xhs' ? 'active' : ''} onClick={() => { onSelectMoreTool('yanxuan-xhs'); onClose() }}>研选小红书图文</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'uniform-photo' ? 'true' : undefined} className={active === 'more' && moreTool === 'uniform-photo' ? 'active' : ''} onClick={() => { onSelectMoreTool('uniform-photo'); onClose() }}>工装照制作</button>
@@ -2300,7 +2300,7 @@ export default function App() {
   accountScope.current = user?.id
   const conversationStorageKey = user ? `${STORAGE_KEY}:${user.email}` : STORAGE_KEY
   const activeConversation = conversations.find((conversation) => conversation.id === activeConversationId) || null
-  const visibleConversations = isSuperAdmin(user) ? conversations : conversations.filter(conversation => conversation.type !== 'pulin-report')
+  const visibleConversations = conversations
   const activeConversations = visibleConversations.filter((conversation) => !conversation.archived && !conversation.deleted && pendingArchives.current.get(conversation.id) !== conversationStorageKey)
   const archivedConversations = visibleConversations.filter((conversation) => conversation.archived && !conversation.deleted)
   const latestConversations = useRef(conversations)
@@ -2517,7 +2517,7 @@ export default function App() {
     }
     window.addEventListener('pulin-report-status', statusChanged)
     let active = true
-    const ids = conversations.filter(item => (item.type === 'uniform-photo' || (item.type === 'pulin-report' && isSuperAdmin(user))) && item.status === 'running').map(item => item.id)
+    const ids = conversations.filter(item => (item.type === 'uniform-photo' || item.type === 'pulin-report') && item.status === 'running').map(item => item.id)
     if (ids.length) void import('./PulinReport.jsx').then(({ resumePulinReportTasks }) => { if (active) ids.forEach(id => void resumePulinReportTasks(id)) })
     return () => { active = false; window.removeEventListener('pulin-report-status', statusChanged) }
   }, [user, historyReady, conversationStorageKey]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2581,8 +2581,7 @@ export default function App() {
   }
 
   function selectMoreTool(tool) {
-    if (tool === 'pulin-report' && !isSuperAdmin(user)) return
-    if (!user && !['please-day', 'qr', 'uniform-photo', 'pulin-recruit', 'yanxuan-xhs'].includes(tool)) { setLoginPromptModule('more-qr'); return }
+    if (!user && !['please-day', 'qr', 'uniform-photo', 'pulin-report', 'pulin-recruit', 'yanxuan-xhs'].includes(tool)) { setLoginPromptModule('more-qr'); return }
     const url = new URL(window.location.href)
     if (tool === 'please-day') url.searchParams.set('tool', 'avatar')
     else url.searchParams.delete('tool')
@@ -2635,7 +2634,6 @@ export default function App() {
   }
 
   async function selectConversation(conversation) {
-    if (conversation.type === 'pulin-report' && !isSuperAdmin(user)) return
     const request = ++openingConversation.current
     if (conversation.cloudSummary) {
       try {
@@ -2769,8 +2767,6 @@ export default function App() {
       ? <WeeklyReports key={workspaceToken} copyLink={copyToClipboard}/>
     : active === 'admin' && isSuperAdmin(user)
       ? <AdminStudio key={workspaceToken}/>
-    : active === 'more' && moreTool === 'pulin-report' && !isSuperAdmin(user)
-      ? <section className="workspace"><p>朴邻战报暂未开放。</p></section>
     : active === 'more' && moreTool === 'pulin-report' && user && historyReady !== conversationStorageKey
       ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading>
     : active === 'more'
