@@ -56,5 +56,10 @@ test('marketing department accounts get 500 daily credits while higher overrides
   // Yanxuanjia and unassigned whitelist accounts remain 30.
   assert.equal(auth.getUserCredits('yx'),30);
   assert.equal(auth.getUserCredits('unassigned'),30);
+  const identities=new Map(auth.listAccountIdentities().map((item)=>[item.email,item.identity]));
+  for(const email of ['yexf08@onewo.com','ducy06@onewo.com','wangnf@onewo.com','zhangwj159@onewo.com','zhoumt10@onewo.com']){
+   assert.equal(identities.has(email),true);
+   assert.equal(identities.get(email),null);
+  }
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

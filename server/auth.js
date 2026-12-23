@@ -27,9 +27,9 @@ const DAILY_CREDIT_OVERRIDES = new Map([
 ])
 export const REGISTRATION_WHITELIST = new Set([
   'caoyh21@onewo.com', 'chenj529@onewo.com', 'chent05@onewo.com', 'huangpd01@onewo.com', 'shenxx09@onewo.com', 'tangf16@onewo.com', 'wangyc48@onewo.com',
-  'zhoumt10@onewo.com', 'chenjl76@onewo.com', 'cheny453@onewo.com',
+  'chenjl76@onewo.com', 'cheny453@onewo.com',
   'helg03@onewo.com', 'huangjq59@onewo.com', 'ligy70@onewo.com',
-  'lind01@onewo.com', 'changyy06@onewo.com', 'yem15@onewo.com', SUPER_ADMIN_EMAIL, 'zhouz76@onewo.com', 'wangnf@onewo.com',
+  'lind01@onewo.com', 'changyy06@onewo.com', 'yem15@onewo.com', SUPER_ADMIN_EMAIL, 'zhouz76@onewo.com',
   ...UNASSIGNED_MARKETING_ACCOUNTS,
 ])
 
