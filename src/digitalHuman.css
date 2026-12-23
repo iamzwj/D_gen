@@ -1,3 +1,8 @@
+:root .main.has-workspace-title:has(> .dh-workspace) > .workspace-title-slot {
+  width: min(1380px, calc(100% - 52px));
+  margin: 18px auto 12px;
+}
+
 .dh-workspace {
   flex: 1;
   min-height: 0;
@@ -24,6 +29,7 @@
 
 .dh-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -668,6 +674,9 @@
 }
 
 @media (max-width: 980px) {
+  :root .main.has-workspace-title:has(> .dh-workspace) > .workspace-title-slot {
+    width: calc(100% - 28px);
+  }
   .dh-workspace {
     padding: 6px 14px 32px;
   }
