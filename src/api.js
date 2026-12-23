@@ -246,6 +246,26 @@ export async function deleteDigitalHumanAvatar(id) {
   return data
 }
 
+export async function extractDigitalHumanAudio(file, purpose = 'clone') {
+  let response
+  try {
+    response = await fetch(apiUrl(`/api/digital-human/extract-audio?purpose=${encodeURIComponent(purpose)}`), {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-File-Name': encodeURIComponent(file.name || 'video.mp4'),
+        ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
+      },
+      body: file,
+    })
+  } catch {
+    throw Object.assign(new Error('网络连接暂时不可用，请稍后重试'), { status: 0 })
+  }
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.error || `视频人声提取失败 (${response.status})`), { status: response.status })
+  return data
+}
+
 export async function previewDigitalHumanSpeech(payload) {
   const data = await post('/api/digital-human/preview-speech', payload)
   return { ...data, audioUrl: assetUrl(data.audioUrl) }

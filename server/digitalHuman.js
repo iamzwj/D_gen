@@ -23,6 +23,7 @@ export const MAX_CLONE_AUDIO_SECONDS = 300
 export const MIN_CLONE_AUDIO_SECONDS = 10
 export const MAX_LIPSYNC_AUDIO_SECONDS = 180
 export const MAX_AUDIO_UPLOAD_BYTES = 20 * 1024 * 1024
+export const MAX_VIDEO_EXTRACT_BYTES = 200 * 1024 * 1024
 export const MAX_SCRIPT_CHARS = 1000
 export const SYNC_TTS_MAX_UTF8_BYTES = 1900
 
@@ -328,14 +329,32 @@ export function parseMediaDataUrl(value) {
   }
 }
 
-function extensionForAudioMime(mimeType) {
+function extensionForMediaMime(mimeType, fileName = '') {
   const mime = String(mimeType || '').toLowerCase()
   if (mime.includes('wav')) return 'wav'
-  if (mime.includes('mp4') || mime.includes('m4a') || mime.includes('aac')) return 'm4a'
+  if (mime.includes('quicktime')) return 'mov'
+  if (mime.includes('x-matroska') || mime.includes('mkv')) return 'mkv'
+  if (mime.includes('x-msvideo') || mime.includes('avi')) return 'avi'
+  if (mime.includes('video/mp4') || mime.includes('x-m4v')) return 'mp4'
+  if (mime.includes('audio/mp4') || mime.includes('m4a') || mime.includes('aac')) return 'm4a'
   if (mime.includes('webm')) return 'webm'
   if (mime.includes('ogg')) return 'ogg'
   if (mime.includes('flac')) return 'flac'
+  const extMatch = String(fileName || '').toLowerCase().match(/\.([a-z0-9]{2,5})$/)
+  if (extMatch && ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac', 'webm', 'mp4', 'mov', 'm4v', 'mkv', 'avi'].includes(extMatch[1])) {
+    return extMatch[1]
+  }
   return 'mp3'
+}
+
+async function probeHasAudioStream(filePath) {
+  const { stdout } = await execFileAsync(
+    'ffprobe',
+    ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=codec_type', '-of', 'json', filePath],
+    { timeout: 30_000 },
+  )
+  const parsed = JSON.parse(stdout || '{}')
+  return Array.isArray(parsed?.streams) && parsed.streams.length > 0
 }
 
 export async function probeAudioDuration(filePath) {
@@ -347,9 +366,35 @@ export async function probeAudioDuration(filePath) {
   const parsed = JSON.parse(stdout || '{}')
   const duration = Number(parsed?.format?.duration)
   if (!Number.isFinite(duration) || duration <= 0) {
-    throw Object.assign(new Error('无法识别音频时长，请确认上传的是有效人声音频'), { status: 400 })
+    throw Object.assign(new Error('无法识别音频时长，请确认上传的是有效音视频文件'), { status: 400 })
   }
   return duration
+}
+
+export async function extractAudioFromMediaFile(inputPath) {
+  const hasAudio = await probeHasAudioStream(inputPath)
+  if (!hasAudio) {
+    throw Object.assign(new Error('该视频中没有检测到音轨，请上传包含清晰人声的视频或音频'), { status: 400 })
+  }
+  const outputPath = `${inputPath}.extracted.mp3`
+  try {
+    await execFileAsync(
+      'ffmpeg',
+      ['-v', 'error', '-y', '-i', inputPath, '-vn', '-ac', '1', '-ar', '32000', '-b:a', '128k', '-f', 'mp3', outputPath],
+      { timeout: 180_000 },
+    )
+    const durationSeconds = await probeAudioDuration(outputPath)
+    const buffer = await fs.promises.readFile(outputPath)
+    if (buffer.length > MAX_AUDIO_UPLOAD_BYTES) {
+      throw Object.assign(new Error('提取后的音频超过 20MB 上限，请缩短音视频时长后重试'), { status: 400 })
+    }
+    return { buffer, durationSeconds, mimeType: 'audio/mpeg' }
+  } catch (error) {
+    if (error.status) throw error
+    throw Object.assign(new Error('音视频解析或人声提取失败，请使用常见 MP4 / MOV / MP3 / WAV / M4A 格式'), { status: 400 })
+  } finally {
+    await fs.promises.unlink(outputPath).catch(() => {})
+  }
 }
 
 export async function normalizeAudioToMp3(inputBuffer, mimeType = 'audio/mpeg') {
@@ -357,30 +402,59 @@ export async function normalizeAudioToMp3(inputBuffer, mimeType = 'audio/mpeg') 
     throw Object.assign(new Error('音频文件内容为空'), { status: 400 })
   }
   if (inputBuffer.length > 35 * 1024 * 1024) {
-    throw Object.assign(new Error('原始音频文件过大，请上传 30MB 以内的音频'), { status: 400 })
+    throw Object.assign(new Error('原始文件过大，请通过视频提音入口或压缩后上传'), { status: 400 })
   }
   const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'dgen-dh-audio-'))
-  const inputPath = path.join(tmpDir, `input.${extensionForAudioMime(mimeType)}`)
-  const outputPath = path.join(tmpDir, 'normalized.mp3')
+  const inputPath = path.join(tmpDir, `input.${extensionForMediaMime(mimeType)}`)
   try {
     await fs.promises.writeFile(inputPath, inputBuffer)
-    await execFileAsync(
-      'ffmpeg',
-      ['-v', 'error', '-y', '-i', inputPath, '-vn', '-ac', '1', '-ar', '32000', '-b:a', '128k', '-f', 'mp3', outputPath],
-      { timeout: 120_000 },
-    )
-    const durationSeconds = await probeAudioDuration(outputPath)
-    const buffer = await fs.promises.readFile(outputPath)
-    if (buffer.length > MAX_AUDIO_UPLOAD_BYTES) {
-      throw Object.assign(new Error('转换后的音频超过 20MB 上限，请缩短音频时长后重试'), { status: 400 })
-    }
-    return { buffer, durationSeconds, mimeType: 'audio/mpeg' }
-  } catch (error) {
-    if (error.status) throw error
-    throw Object.assign(new Error('音频解析或转码失败，请使用 MP3、WAV 或 M4A 格式的人声音频'), { status: 400 })
+    return await extractAudioFromMediaFile(inputPath)
   } finally {
+    // Always remove temporary input (including any uploaded video) immediately.
     await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {})
   }
+}
+
+function streamRequestToFile(req, filePath, maxBytes) {
+  return new Promise((resolve, reject) => {
+    let totalBytes = 0
+    let settled = false
+    const out = fs.createWriteStream(filePath)
+    const fail = (err) => {
+      if (settled) return
+      settled = true
+      out.destroy()
+      reject(err)
+    }
+    req.on('data', (chunk) => {
+      totalBytes += chunk.length
+      if (totalBytes > maxBytes) {
+        req.pause()
+        fail(Object.assign(new Error('上传的音视频文件超过 200MB 上限，请裁剪后重试'), { status: 413 }))
+        return
+      }
+      if (!out.write(chunk)) req.pause()
+    })
+    out.on('drain', () => {
+      if (!settled) req.resume()
+    })
+    req.on('end', () => {
+      if (settled) return
+      out.end()
+    })
+    req.on('error', fail)
+    req.on('aborted', () => fail(Object.assign(new Error('上传连接中断，请重试'), { status: 400 })))
+    out.on('error', fail)
+    out.on('finish', () => {
+      if (settled) return
+      settled = true
+      if (!totalBytes) {
+        reject(Object.assign(new Error('上传的文件内容为空'), { status: 400 }))
+        return
+      }
+      resolve(totalBytes)
+    })
+  })
 }
 
 function readJsonFile(filePath, fallback) {
@@ -412,6 +486,7 @@ export function installDigitalHuman(app, {
   publicBaseUrl = () => process.env.VIBBIT_PUBLIC_BASE_URL || '',
   createClient = () => createMaiziDigitalHumanClient(),
   normalizeAudio = normalizeAudioToMp3,
+  extractAudioFromFile = extractAudioFromMediaFile,
   probeAudio = probeAudioDuration,
 } = {}) {
   const rootDir = path.join(dataDir, 'digital-human')
@@ -594,6 +669,44 @@ export function installDigitalHuman(app, {
 
   app.use('/api/digital-human', express.json({ limit: '45mb' }))
 
+  app.post('/api/digital-human/extract-audio', requireAuth, async (req, res, next) => {
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'dgen-dh-extract-'))
+    try {
+      const purpose = req.query.purpose === 'lipsync' ? 'lipsync' : 'clone'
+      const rawName = (() => {
+        try { return decodeURIComponent(String(req.headers['x-file-name'] || '')) } catch { return '' }
+      })()
+      const ext = extensionForMediaMime(req.headers['content-type'], rawName)
+      const tempVideoPath = path.join(tmpDir, `upload.${ext}`)
+      await streamRequestToFile(req, tempVideoPath, MAX_VIDEO_EXTRACT_BYTES)
+      const extracted = await extractAudioFromFile(tempVideoPath)
+      if (purpose === 'clone' && extracted.durationSeconds < MIN_CLONE_AUDIO_SECONDS) {
+        return res.status(400).json({
+          error: `从视频中提取到约 ${Math.floor(extracted.durationSeconds)} 秒人声，音色克隆至少需要 ${MIN_CLONE_AUDIO_SECONDS} 秒`,
+        })
+      }
+      const maxSeconds = purpose === 'clone' ? MAX_CLONE_AUDIO_SECONDS : MAX_LIPSYNC_AUDIO_SECONDS
+      if (extracted.durationSeconds > maxSeconds) {
+        return res.status(400).json({
+          error: `提取到的音频时长约 ${Math.ceil(extracted.durationSeconds)} 秒，超出当前上限（${maxSeconds} 秒），请裁剪视频后重试`,
+        })
+      }
+      const baseName = rawName.replace(/\.[^.]+$/, '').trim() || '提取人声'
+      return res.json({
+        audioDataUrl: `data:audio/mpeg;base64,${extracted.buffer.toString('base64')}`,
+        durationSeconds: Number(extracted.durationSeconds.toFixed(1)),
+        sizeBytes: extracted.buffer.length,
+        fileName: `${baseName}_提取人声.mp3`,
+        extractedFromVideo: true,
+      })
+    } catch (error) {
+      next(error)
+    } finally {
+      // Strictly discard the uploaded video and all temporary files immediately.
+      await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {})
+    }
+  })
+
   app.get('/api/digital-human/assets/:file', (req, res) => {
     const file = String(req.params.file || '')
     if (!ASSET_FILENAME_RE.test(file)) return res.status(404).end()
@@ -695,8 +808,8 @@ export function installDigitalHuman(app, {
         return res.status(400).json({ error: '请上传或录制 10 秒至 5 分钟的清晰人声音频' })
       }
       const parsedAudio = parseMediaDataUrl(sampleAudio)
-      if (!parsedAudio || (!parsedAudio.mimeType.startsWith('audio/') && !parsedAudio.mimeType.startsWith('video/webm'))) {
-        return res.status(400).json({ error: '请上传 MP3、WAV、M4A 或网页录制的人声音频' })
+      if (!parsedAudio || (!parsedAudio.mimeType.startsWith('audio/') && !parsedAudio.mimeType.startsWith('video/'))) {
+        return res.status(400).json({ error: '请上传音频或视频文件（视频将自动提取人声且不保留原视频）' })
       }
       const normalized = await normalizeAudio(parsedAudio.buffer, parsedAudio.mimeType)
       if (normalized.durationSeconds < MIN_CLONE_AUDIO_SECONDS) {
@@ -950,8 +1063,8 @@ export function installDigitalHuman(app, {
       if (audioSource === 'upload') {
         if (!directAudio) return res.status(400).json({ error: '请上传或录制口播配音音频' })
         const parsed = parseMediaDataUrl(directAudio)
-        if (!parsed || (!parsed.mimeType.startsWith('audio/') && !parsed.mimeType.startsWith('video/webm'))) {
-          return res.status(400).json({ error: '请上传 MP3、WAV、M4A 或网页录制的配音音频' })
+        if (!parsed || (!parsed.mimeType.startsWith('audio/') && !parsed.mimeType.startsWith('video/'))) {
+          return res.status(400).json({ error: '请上传音频或视频文件（视频将自动提取人声且不保留原视频）' })
         }
         const normalized = await normalizeAudio(parsed.buffer, parsed.mimeType)
         if (normalized.durationSeconds > MAX_LIPSYNC_AUDIO_SECONDS) {

@@ -5,6 +5,7 @@ import {
   createDigitalHumanTask,
   deleteDigitalHumanAvatar,
   deleteDigitalHumanTask,
+  extractDigitalHumanAudio,
   fileToDataUrl,
   getDigitalHumanTask,
   listDigitalHumanAvatars,
@@ -57,6 +58,12 @@ function estimateScriptSeconds(text, speed = 1) {
   if (!clean) return 0
   const chars = Array.from(clean.replace(/\s+/g, '')).length
   return Math.max(2, Math.ceil(chars / (4.1 * (Number(speed) || 1))))
+}
+
+function isVideoMediaFile(file) {
+  if (!file) return false
+  if (String(file.type || '').toLowerCase().startsWith('video/')) return true
+  return /\.(?:mp4|mov|m4v|mkv|avi|webm)$/i.test(String(file.name || ''))
 }
 
 function readAudioDuration(src) {
@@ -173,7 +180,8 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
   const [previewImageUrl, setPreviewImageUrl] = useState('')
   const [cloneVoiceMode, setCloneVoiceMode] = useState('clone') // 'clone' | 'preset'
   const [cloneVoiceModel, setCloneVoiceModel] = useState('speech-2.8-hd')
-  const [cloneAudio, setCloneAudio] = useState(null) // { name, dataUrl, duration }
+  const [cloneAudio, setCloneAudio] = useState(null) // { name, dataUrl, duration, extractedFromVideo }
+  const [extractingCloneAudio, setExtractingCloneAudio] = useState(false)
   const [clonePresetVoiceId, setClonePresetVoiceId] = useState('Chinese (Mandarin)_News_Anchor')
   const [cloning, setCloning] = useState(false)
   const [cloneError, setCloneError] = useState('')
@@ -184,7 +192,8 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
   const [speed, setSpeed] = useState(1.0)
   const [voiceModel, setVoiceModel] = useState('speech-2.8-hd')
   const [motionPrompt, setMotionPrompt] = useState('')
-  const [directAudio, setDirectAudio] = useState(null) // { name, dataUrl, duration }
+  const [directAudio, setDirectAudio] = useState(null) // { name, dataUrl, duration, extractedFromVideo }
+  const [extractingDirectAudio, setExtractingDirectAudio] = useState(false)
   const [preview, setPreview] = useState(null) // { previewId, audioUrl, durationSeconds, estimatedVideoCredits, signature }
   const [previewing, setPreviewing] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -398,27 +407,43 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    const setTargetError = target === 'clone' ? setCloneError : setStudioError
+    const setTargetAudio = target === 'clone' ? setCloneAudio : setDirectAudio
+    const setExtracting = target === 'clone' ? setExtractingCloneAudio : setExtractingDirectAudio
+    const isVideo = isVideoMediaFile(file)
+    if (isVideo) {
+      if (file.size > 200 * 1024 * 1024) {
+        setTargetError('视频文件超过 200MB 上限，请裁剪后再上传提取人声')
+        return
+      }
+      setExtracting(true)
+      setTargetError('')
+      try {
+        const extracted = await extractDigitalHumanAudio(file, target === 'clone' ? 'clone' : 'lipsync')
+        setTargetAudio({
+          name: extracted.fileName || `${file.name.replace(/\.[^.]+$/, '')}_提取人声.mp3`,
+          dataUrl: extracted.audioDataUrl,
+          duration: extracted.durationSeconds,
+          extractedFromVideo: true,
+        })
+      } catch (error) {
+        setTargetError(userError(error.message) || '视频提取人声失败，请重试')
+      } finally {
+        setExtracting(false)
+      }
+      return
+    }
     if (file.size > 30 * 1024 * 1024) {
-      const msg = '音频文件超过 30MB，请压缩或裁剪后上传'
-      if (target === 'clone') setCloneError(msg)
-      else setStudioError(msg)
+      setTargetError('音频文件超过 30MB，请压缩或裁剪后上传')
       return
     }
     try {
       const dataUrl = await fileToDataUrl(file)
       const duration = await readAudioDuration(dataUrl)
-      const item = { name: file.name, dataUrl, duration }
-      if (target === 'clone') {
-        setCloneAudio(item)
-        setCloneError('')
-      } else {
-        setDirectAudio(item)
-        setStudioError('')
-      }
+      setTargetAudio({ name: file.name, dataUrl, duration, extractedFromVideo: false })
+      setTargetError('')
     } catch (error) {
-      const msg = userError(error.message) || '音频读取失败，请重试'
-      if (target === 'clone') setCloneError(msg)
-      else setStudioError(msg)
+      setTargetError(userError(error.message) || '音频读取失败，请重试')
     }
   }
 
@@ -1059,13 +1084,13 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                   <div className="dh-field">
                     <span className="dh-field-label">
                       <span>口播配音文件</span>
-                      <span className="dh-field-hint">支持 MP3 / WAV / M4A 或现场录音，最长 3 分钟</span>
+                      <span className="dh-field-hint">支持音频或视频（自动提取人声，不保留原视频），最长 3 分钟</span>
                     </span>
                     <input
                       ref={directAudioInputRef}
                       type="file"
                       hidden
-                      accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm"
+                      accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.mp4,.mov,.m4v,.mkv,.avi"
                       onChange={(event) => handleSelectAudioFile(event, 'direct')}
                     />
                     <div className="dh-audio-actions">
@@ -1073,16 +1098,16 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                         type="button"
                         className="dh-ghost-btn"
                         onClick={() => directAudioInputRef.current?.click()}
-                        disabled={submitting || directRecorder.recording}
+                        disabled={submitting || extractingDirectAudio || directRecorder.recording}
                       >
                         <Icon name="upload" size={14}/>
-                        上传配音音频
+                        {extractingDirectAudio ? '正在从视频提取人声…' : '上传音频 / 视频'}
                       </button>
                       <button
                         type="button"
                         className={`dh-ghost-btn dh-record-btn ${directRecorder.recording ? 'is-recording' : ''}`}
                         onClick={directRecorder.toggle}
-                        disabled={submitting}
+                        disabled={submitting || extractingDirectAudio}
                       >
                         <Icon name={directRecorder.recording ? 'x' : 'spark'} size={14}/>
                         {directRecorder.recording ? `停止录音 ${formatClock(directRecorder.seconds)}` : '麦克风直接录制口播'}
@@ -1091,7 +1116,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                     {directAudio && (
                       <div className="dh-audio-preview">
                         <div className="dh-audio-preview-top">
-                          <span>{directAudio.name}</span>
+                          <span>{directAudio.name}{directAudio.extractedFromVideo ? ' · 已丢弃原视频仅留音源' : ''}</span>
                           <span>{directAudio.duration ? `时长 ${formatDuration(directAudio.duration)}` : '已就绪'}</span>
                         </div>
                         <audio controls src={directAudio.dataUrl} preload="metadata"/>
@@ -1145,6 +1170,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                         !selectedAvatar
                         || submitting
                         || previewing
+                        || extractingDirectAudio
                         || (audioSource === 'tts' && (selectedAvatar.status !== 'ready' || !script.trim()))
                         || (audioSource === 'upload' && !directAudio?.dataUrl)
                       }
@@ -1403,13 +1429,13 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
               <div className="dh-field">
                 <span className="dh-field-label">
                   <span>人声克隆样本</span>
-                  <span className="dh-field-hint">10 秒 – 5 分钟清晰无伴奏人声</span>
+                  <span className="dh-field-hint">支持音频或视频（自动提取声音，不保留原视频），10 秒 – 5 分钟</span>
                 </span>
                 <input
                   ref={sampleAudioInputRef}
                   type="file"
                   hidden
-                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm"
+                  accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.mp4,.mov,.m4v,.mkv,.avi"
                   onChange={(event) => handleSelectAudioFile(event, 'clone')}
                 />
                 <div className="dh-audio-actions">
@@ -1417,16 +1443,16 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                     type="button"
                     className="dh-ghost-btn"
                     onClick={() => sampleAudioInputRef.current?.click()}
-                    disabled={cloning || cloneRecorder.recording}
+                    disabled={cloning || extractingCloneAudio || cloneRecorder.recording}
                   >
                     <Icon name="upload" size={14}/>
-                    上传音频文件
+                    {extractingCloneAudio ? '正在从视频提取人声…' : '上传音频 / 视频'}
                   </button>
                   <button
                     type="button"
                     className={`dh-ghost-btn dh-record-btn ${cloneRecorder.recording ? 'is-recording' : ''}`}
                     onClick={cloneRecorder.toggle}
-                    disabled={cloning}
+                    disabled={cloning || extractingCloneAudio}
                   >
                     <Icon name={cloneRecorder.recording ? 'x' : 'spark'} size={14}/>
                     {cloneRecorder.recording ? `停止录音 ${formatClock(cloneRecorder.seconds)}` : '麦克风现场录制'}
@@ -1435,7 +1461,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                 {cloneAudio && (
                   <div className="dh-audio-preview">
                     <div className="dh-audio-preview-top">
-                      <span>{cloneAudio.name}</span>
+                      <span>{cloneAudio.name}{cloneAudio.extractedFromVideo ? ' · 已丢弃原视频仅留音源' : ''}</span>
                       <span>{cloneAudio.duration ? `时长 ${formatDuration(cloneAudio.duration)}` : '已就绪'}</span>
                     </div>
                     <audio controls src={cloneAudio.dataUrl} preload="metadata"/>
@@ -1500,7 +1526,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
               >
                 取消
               </button>
-              <button type="submit" className="dh-primary-btn" disabled={cloning || cloneRecorder.recording}>
+              <button type="submit" className="dh-primary-btn" disabled={cloning || extractingCloneAudio || cloneRecorder.recording}>
                 {cloning
                   ? '正在上传并克隆音色，请稍候…'
                   : cloneVoiceMode === 'clone'

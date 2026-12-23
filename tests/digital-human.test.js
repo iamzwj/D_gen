@@ -4,8 +4,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import http from 'node:http'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import express from 'express'
 import sharp from 'sharp'
+
+const execFileAsync = promisify(execFile)
 import {
   createMaiziDigitalHumanClient,
   installDigitalHuman,
@@ -371,5 +375,90 @@ test('Digital human end-to-end clone, preview reuse, lipsync polling, refund on 
     assert.equal(adminEdit.status, 200)
   } finally {
     await srv.close()
+  }
+})
+
+test('Extract audio from uploaded video via ffmpeg without retaining the video file', async () => {
+  const tmpMediaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dgen-dh-vidtest-'))
+  const srv = await startTestServer()
+  try {
+    const validVideoPath = path.join(tmpMediaDir, 'speaker-12s.mp4')
+    const shortVideoPath = path.join(tmpMediaDir, 'speaker-4s.mp4')
+    const silentVideoPath = path.join(tmpMediaDir, 'silent-12s.mp4')
+
+    await execFileAsync('ffmpeg', [
+      '-v', 'error', '-y',
+      '-f', 'lavfi', '-i', 'color=c=black:s=160x120:d=12',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=12',
+      '-c:v', 'libx264', '-t', '12', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-shortest',
+      validVideoPath,
+    ], { timeout: 60_000 })
+
+    await execFileAsync('ffmpeg', [
+      '-v', 'error', '-y',
+      '-f', 'lavfi', '-i', 'color=c=black:s=160x120:d=4',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4',
+      '-c:v', 'libx264', '-t', '4', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-shortest',
+      shortVideoPath,
+    ], { timeout: 60_000 })
+
+    await execFileAsync('ffmpeg', [
+      '-v', 'error', '-y',
+      '-f', 'lavfi', '-i', 'color=c=black:s=160x120:d=12',
+      '-c:v', 'libx264', '-t', '12', '-pix_fmt', 'yuv420p', '-an',
+      silentVideoPath,
+    ], { timeout: 60_000 })
+
+    // 1. Valid 12s video -> extracts MP3 audio, zero video stored in assets
+    const validBytes = fs.readFileSync(validVideoPath)
+    const okRes = await fetch(`${srv.baseUrl}/api/digital-human/extract-audio?purpose=clone`, {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer u1',
+        'Content-Type': 'video/mp4',
+        'X-File-Name': encodeURIComponent('人物采访.mp4'),
+      },
+      body: validBytes,
+    })
+    assert.equal(okRes.status, 200)
+    const okData = await okRes.json()
+    assert.equal(okData.extractedFromVideo, true)
+    assert.ok(okData.audioDataUrl.startsWith('data:audio/mpeg;base64,'))
+    assert.ok(okData.durationSeconds >= 11 && okData.durationSeconds <= 13)
+    assert.equal(okData.fileName, '人物采访_提取人声.mp3')
+
+    // Confirm zero files (and especially zero videos) were retained in digital-human assets
+    const retainedAssets = fs.readdirSync(path.join(srv.dataDir, 'digital-human', 'assets'))
+    assert.equal(retainedAssets.length, 0)
+
+    // 2. Short 4s video rejected for voice clone, allowed for direct lipsync audio
+    const shortBytes = fs.readFileSync(shortVideoPath)
+    const shortCloneRes = await fetch(`${srv.baseUrl}/api/digital-human/extract-audio?purpose=clone`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer u1', 'Content-Type': 'video/mp4', 'X-File-Name': 'short.mp4' },
+      body: shortBytes,
+    })
+    assert.equal(shortCloneRes.status, 400)
+
+    const shortLipsyncRes = await fetch(`${srv.baseUrl}/api/digital-human/extract-audio?purpose=lipsync`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer u1', 'Content-Type': 'video/mp4', 'X-File-Name': 'short.mp4' },
+      body: shortBytes,
+    })
+    assert.equal(shortLipsyncRes.status, 200)
+
+    // 3. Silent video cleanly returns 400
+    const silentBytes = fs.readFileSync(silentVideoPath)
+    const silentRes = await fetch(`${srv.baseUrl}/api/digital-human/extract-audio?purpose=clone`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer u1', 'Content-Type': 'video/mp4', 'X-File-Name': 'silent.mp4' },
+      body: silentBytes,
+    })
+    assert.equal(silentRes.status, 400)
+  } finally {
+    await srv.close()
+    fs.rmSync(tmpMediaDir, { recursive: true, force: true })
   }
 })
