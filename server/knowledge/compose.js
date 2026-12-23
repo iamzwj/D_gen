@@ -30,6 +30,18 @@ async function backgroundAt(image, region, base, requireFlat) {
   return { r: rgb[0], g: rgb[1], b: rgb[2] }
 }
 
+async function innerLuminanceStats(image, region) {
+  const { data, info } = await sharp(image).extract(region).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const lums = []
+  for (let i = 0; i < data.length; i += info.channels) {
+    lums.push(relativeLuminance({ r: data[i], g: data[i + 1], b: data[i + 2] }))
+  }
+  lums.sort((a, b) => a - b)
+  const p15 = lums[Math.floor(lums.length * 0.15)] ?? 0
+  const p85 = lums[Math.floor(lums.length * 0.85)] ?? 0
+  return { p15, p85, spread: p85 - p15 }
+}
+
 // Compute mean RGB over opaque pixels only (avoiding skew from transparent padding).
 async function logoInkRgb(mark) {
   const { data, info } = await sharp(mark).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
@@ -96,17 +108,20 @@ export async function composeBrandLogo(image, logo, { boxes = [], alternateLogo 
     if (area.channels.slice(0, 3).some((c) => c.max - c.min > 36)) throw new Error('等距Logo位置包含文字或复杂画面，未自动覆盖，请人工核对')
   }
   const background = await backgroundAt(cleaned, { left, top, width: meta.width, height: meta.height }, base, false)
+  const innerStats = await innerLuminanceStats(cleaned, { left, top, width: meta.width, height: meta.height })
+  const brightInnerSpot = innerStats.p85 > 0.42 && (1.05 / (innerStats.p85 + 0.05)) < 2.25
+  const mottledInner = innerStats.spread > 0.22 && innerStats.p85 > 0.38
   let ink = await logoInkRgb(mark)
   let switchedToAlternate = false
   const primaryContrast = contrastRatio(ink, background)
   const primaryDist = colorDistance(ink, background)
-  const lowContrast = primaryContrast < 2.2 || (!isWhiteInk(ink) && primaryDist < 90)
+  const lowContrast = primaryContrast < 2.2 || (!isWhiteInk(ink) && primaryDist < 90) || (!isWhiteInk(ink) && mottledInner)
   if (lowContrast && alternateLogo) {
     const altMark = await sharp(await tightLogo(alternateLogo)).resize(maxWidth, maxHeight, { fit: 'inside', withoutEnlargement: true }).png().toBuffer()
     const altInk = await logoInkRgb(altMark)
     const altContrast = contrastRatio(altInk, background)
     const altDist = colorDistance(altInk, background)
-    if (altContrast > primaryContrast * 1.15 || altDist > primaryDist + 45) {
+    if (altContrast > primaryContrast * 1.15 || altDist > primaryDist + 45 || (mottledInner && isWhiteInk(altInk))) {
       mark = altMark
       meta = await sharp(mark).metadata()
       ink = altInk
@@ -117,8 +132,8 @@ export async function composeBrandLogo(image, logo, { boxes = [], alternateLogo 
   const finalContrast = contrastRatio(ink, background)
   const lightBackground = relativeLuminance(background) > 0.45
   const layers = []
-  // A white mark on a light background needs a compact charcoal plate when contrast stays too low (e.g. bright sky), while preserving transparent marks on mid-tone brand gradients.
-  const needsDarkPlate = white && ((!switchedToAlternate && (background.r + background.g + background.b) / 3 > 120) || (lightBackground && finalContrast < 2.1))
+  // A white mark on a light or mottled bright/foliage corner needs a compact charcoal plate when contrast stays too low, while preserving transparent marks on mid-tone brand gradients.
+  const needsDarkPlate = white && ((!switchedToAlternate && (background.r + background.g + background.b) / 3 > 120) || (lightBackground && finalContrast < 2.1) || brightInnerSpot || mottledInner)
   const backdrop = needsDarkPlate ? '#24222a' : null
   if (backdrop) {
     const padX = Math.max(8, Math.round(meta.height * 0.22))

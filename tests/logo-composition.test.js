@@ -132,3 +132,13 @@ test('bright sky background with low-contrast color/white logos switches to whit
   assert.equal(result.placement.switchedToAlternate, true)
   assert.equal(result.placement.backdrop, '#24222a')
 })
+
+test('mottled dark foliage + bright sky in top-left adds compact dark pill behind white logo', async () => {
+  const mixedSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="941" height="1672"><rect width="941" height="1672" fill="#b9e2fa"/><circle cx="65" cy="65" r="55" fill="#3a6b24"/><circle cx="115" cy="48" r="28" fill="#5b9636"/></svg>')
+  const mixedBg = await sharp(mixedSvg).png().toBuffer()
+  const vankeColor = await sharp({ create: { width: 320, height: 100, channels: 4, background: '#94b860' } }).png().toBuffer()
+  const vankeWhite = await sharp({ create: { width: 320, height: 100, channels: 4, background: '#ffffff' } }).png().toBuffer()
+  const result = await composeBrandLogo(mixedBg, vankeColor, { boxes: [], alternateLogo: vankeWhite })
+  assert.equal(result.placement.switchedToAlternate, true)
+  assert.equal(result.placement.backdrop, '#24222a')
+})
