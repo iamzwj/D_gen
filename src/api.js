@@ -182,6 +182,105 @@ export async function getVideoTask(id) {
   if (!response.ok) throw Object.assign(new Error(data.error || `加载视频任务失败 (${response.status})`), { status: response.status })
   return data
 }
+
+function hydrateDigitalHumanAvatar(avatar) {
+  if (!avatar) return avatar
+  return {
+    ...avatar,
+    portraitUrl: assetUrl(avatar.portraitUrl),
+    sampleAudioUrl: assetUrl(avatar.sampleAudioUrl),
+  }
+}
+
+function hydrateDigitalHumanTask(task) {
+  if (!task) return task
+  return {
+    ...task,
+    portraitUrl: assetUrl(task.portraitUrl),
+    audioUrl: assetUrl(task.audioUrl),
+    videoUrl: assetUrl(task.videoUrl),
+  }
+}
+
+export async function listDigitalHumanAvatars() {
+  let response
+  try {
+    response = await fetch(apiUrl('/api/digital-human/avatars'), {
+      cache: 'no-store',
+      headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {},
+    })
+  } catch {
+    throw Object.assign(new Error('网络连接暂时不可用，请稍后重试'), { status: 0 })
+  }
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.error || `加载数字人失败 (${response.status})`), { status: response.status })
+  return { ...data, avatars: (data.avatars || []).map(hydrateDigitalHumanAvatar) }
+}
+
+export async function createDigitalHumanAvatar(payload) {
+  const data = await post('/api/digital-human/avatars', payload)
+  return { ...data, avatar: hydrateDigitalHumanAvatar(data.avatar) }
+}
+
+export async function deleteDigitalHumanAvatar(id) {
+  const response = await fetch(apiUrl(`/api/digital-human/avatars/${encodeURIComponent(id)}`), {
+    method: 'DELETE',
+    headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {},
+  })
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.error || `删除数字人失败 (${response.status})`), { status: response.status })
+  return data
+}
+
+export async function previewDigitalHumanSpeech(payload) {
+  const data = await post('/api/digital-human/preview-speech', payload)
+  return { ...data, audioUrl: assetUrl(data.audioUrl) }
+}
+
+export async function listDigitalHumanTasks() {
+  let response
+  try {
+    response = await fetch(apiUrl('/api/digital-human/tasks'), {
+      cache: 'no-store',
+      headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {},
+    })
+  } catch {
+    throw Object.assign(new Error('网络连接暂时不可用，请稍后重试'), { status: 0 })
+  }
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.error || `加载口播任务失败 (${response.status})`), { status: response.status })
+  return { ...data, tasks: (data.tasks || []).map(hydrateDigitalHumanTask) }
+}
+
+export async function createDigitalHumanTask(payload) {
+  const data = await post('/api/digital-human/tasks', payload)
+  return { ...data, task: hydrateDigitalHumanTask(data.task) }
+}
+
+export async function getDigitalHumanTask(id) {
+  let response
+  try {
+    response = await fetch(apiUrl(`/api/digital-human/tasks/${encodeURIComponent(id)}`), {
+      cache: 'no-store',
+      headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {},
+    })
+  } catch {
+    throw Object.assign(new Error('网络连接暂时不可用，请稍后重试'), { status: 0 })
+  }
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.error || `查询口播任务失败 (${response.status})`), { status: response.status })
+  return { ...data, task: hydrateDigitalHumanTask(data.task) }
+}
+
+export async function deleteDigitalHumanTask(id) {
+  const response = await fetch(apiUrl(`/api/digital-human/tasks/${encodeURIComponent(id)}`), {
+    method: 'DELETE',
+    headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {},
+  })
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.error || `删除口播任务失败 (${response.status})`), { status: response.status })
+  return data
+}
 export const createWaterfallTask = async (payload) => {
   const data = await post('/api/waterfall/tasks', payload)
   return { ...data, task: hydrateWaterfallTask(data.task) }

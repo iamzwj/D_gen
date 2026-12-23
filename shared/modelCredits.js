@@ -32,4 +32,13 @@ export function videoCreditCost(model, resolution, billableSeconds) {
   return videoCreditsPerSecond(model, resolution) * billableSeconds
 }
 
+export const DIGITAL_HUMAN_CLONE_CREDITS = 10
+export const DIGITAL_HUMAN_SPEECH_CREDITS = 1
+export const DIGITAL_HUMAN_VIDEO_CREDITS_PER_SECOND = 2
+
+export function digitalHumanVideoCreditCost(durationSeconds) {
+  const billableSeconds = Math.max(1, Math.ceil(Number(durationSeconds) || 0))
+  return billableSeconds * DIGITAL_HUMAN_VIDEO_CREDITS_PER_SECOND
+}
+
 export const UNIFORM_IMAGE_MODEL = 'gpt-image-2.5'

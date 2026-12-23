@@ -18,6 +18,7 @@ import { LANGUAGE_MODELS, availableLanguageModels, languageImageParts, requestLa
 import { validateFilmDurationAnalysis } from './filmDurationAnalysis.js'
 import { parseCustomImageSize, validateCustomImageSize } from '../shared/customImageSize.js'
 import { installFilms } from './films.js'
+import { installDigitalHuman } from './digitalHuman.js'
 import { installConversationHistory } from './conversationHistory.js'
 import { probe as probeFilmMedia } from './filmEditing.js'
 import { installExternalSkills } from './externalSkills.js'
@@ -492,6 +493,7 @@ app.use('/api/compliance/tasks', express.json({ limit: '1mb' }))
 app.use('/api/compliance/uploads', express.json({ limit: '18mb' }))
 app.use('/api/video', express.json({ limit: '280mb' }))
 app.use('/api/films', express.json({ limit: '280mb' }))
+app.use('/api/digital-human', express.json({ limit: '45mb' }))
 app.use('/api/knowledge', express.json({ limit: '140mb' }))
 app.use('/api/waterfall', express.json({ limit: '60mb' }))
 app.use('/api/image', express.json({ limit: '60mb' }))
@@ -2400,6 +2402,7 @@ installFilms(app, { dataDir: waterfallDataDir, requireAuth, chargeAvailableCredi
   const skill = input.skillId ? skillLibrary.resolve(user, input.skillId, 'video') : null
   return { prompt: context?.prompt || '', sources: context?.sources || [], knowledgeTraceId: context?.id || null, skill: skill?.markdown || '', skillTitle: skill?.title || '' }
 } })
+installDigitalHuman(app, { dataDir: waterfallDataDir, requireAuth, spendCredits, refundCredits })
 
 const distDir = path.join(rootDir, 'dist')
 if (fs.existsSync(distDir)) {

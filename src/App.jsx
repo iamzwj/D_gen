@@ -43,6 +43,7 @@ import PleaseDayAvatarStudio from './PleaseDayAvatarStudio.jsx'
 import WeeklyReports from './WeeklyReports.jsx'
 import AdminStudio from './AdminStudio.jsx'
 import VideoStudio from './VideoStudio.jsx'
+const DigitalHumanStudio = lazy(() => import('./DigitalHumanStudio.jsx'))
 import GenerationWelcome from './GenerationWelcome.jsx'
 import ImagePreview from './ImagePreview.jsx'
 import MaterialLibrary from './MaterialLibrary.jsx'
@@ -83,6 +84,7 @@ const KNOWLEDGE_SECTIONS = [
 
 const WORKSPACE_TITLES = {
   film: ['AI FILM STUDIO', '故事成片'],
+  'digital-human': ['DIGITAL HUMAN', '数字人'],
   skills: ['SKILL LIBRARY', '团队 Skill'],
   'discover-skills': ['SKILL LIBRARY', '发现 Skill'],
   'brand-knowledge': ['KNOWLEDGE BASE', '品牌规范'],
@@ -636,7 +638,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
   const toggleHistory = (open, setOpen, key) => { const next = !open; setOpen(next); writeWorkspaceStorage(key, String(next)) }
   const [accountExpanded, setAccountExpanded] = useState(false)
   const knowledgeActive = KNOWLEDGE_SECTIONS.some((item) => item.id === active)
-  const [expandedMenu, setExpandedMenu] = useState(() => ['video', 'film'].includes(active) ? 'video' : knowledgeActive ? 'knowledge' : ['skills', 'discover-skills'].includes(active) ? 'skills' : null)
+  const [expandedMenu, setExpandedMenu] = useState(() => ['video', 'film', 'digital-human'].includes(active) ? 'video' : knowledgeActive ? 'knowledge' : ['skills', 'discover-skills'].includes(active) ? 'skills' : null)
   const toggleMenu = (menu) => setExpandedMenu((current) => current === menu ? null : menu)
   const accountCloseTimer = useRef(null)
   const [confirmLogout, setConfirmLogout] = useState(false)
@@ -678,10 +680,11 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
             <button type="button" role="menuitem" aria-current={active === 'image' && imageMode === 'waterfall' ? 'true' : undefined} className={active === 'image' && imageMode === 'waterfall' ? 'active' : ''} onClick={() => { onSelectImageMode('waterfall'); onClose() }}>批量生图</button>
           </div>}
         </div> : item.id === 'video' ? <div className="more-tool-nav" key={item.id}>
-          <button disabled={item.disabled} className={['video', 'film'].includes(active) ? 'active' : ''} aria-expanded={expandedMenu === 'video'} onClick={() => { if (item.disabled) return; toggleMenu('video'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
+          <button disabled={item.disabled} className={['video', 'film', 'digital-human'].includes(active) ? 'active' : ''} aria-expanded={expandedMenu === 'video'} onClick={() => { if (item.disabled) return; toggleMenu('video'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
           {expandedMenu === 'video' && <div className="module-submenu" role="menu" aria-label="视频生成模式">
             <button type="button" role="menuitem" aria-current={active === 'video' ? 'true' : undefined} className={active === 'video' ? 'active' : ''} onClick={() => { onChange('video'); onClose() }}>生成视频</button>
             <button type="button" role="menuitem" aria-current={active === 'film' ? 'true' : undefined} className={active === 'film' ? 'active' : ''} onClick={() => { onChange('film'); onClose() }}>故事成片</button>
+            <button type="button" role="menuitem" aria-current={active === 'digital-human' ? 'true' : undefined} className={active === 'digital-human' ? 'active' : ''} onClick={() => { onChange('digital-human'); onClose() }}>数字人</button>
           </div>}
         </div> : item.id === 'skills' ? <div className="more-tool-nav" key={item.id}>
           <button className={['skills', 'discover-skills'].includes(active) ? 'active' : ''} aria-expanded={expandedMenu === 'skills'} aria-controls="skills-submenu" onClick={() => { toggleMenu('skills'); onChange('skills') }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
@@ -2268,15 +2271,15 @@ export default function App() {
   const [user, setUser] = useState(null)
   useEffect(() => { if (authState !== 'checking') applyAccentTheme(readAccentTheme(user)) }, [authState, user?.id, user?.identity])
   const [loginPromptModule, setLoginPromptModule] = useState(null)
-  const [active, setActive] = useState(() => localPreviewParams.get('module') === 'strategy' ? 'strategy' : localPreviewParams.get('module') === 'film' ? 'film' : directSkills ? directSkills : directKnowledgeSection ? directKnowledgeSection : directCompliance ? 'compliance' : (directAvatarTool || directPulinReport) ? 'more' : 'image')
+  const [active, setActive] = useState(() => localPreviewParams.get('module') === 'strategy' ? 'strategy' : localPreviewParams.get('module') === 'film' ? 'film' : localPreviewParams.get('module') === 'digital-human' ? 'digital-human' : directSkills ? directSkills : directKnowledgeSection ? directKnowledgeSection : directCompliance ? 'compliance' : (directAvatarTool || directPulinReport) ? 'more' : 'image')
   useEffect(() => {
     if (active === 'brand-knowledge' && authState !== 'checking' && !canViewBrandStandards(user)) setActive('assets')
   }, [active, authState, user])
   useEffect(() => {
     const url = new URL(window.location.href)
     if (active !== 'film') url.searchParams.delete('filmProject')
-    if (active === 'strategy' || active === 'film' || KNOWLEDGE_SECTIONS.some((item) => item.id === active)) url.searchParams.set('module', active)
-    else if (url.searchParams.get('module') === 'strategy' || url.searchParams.get('module') === 'film' || (['pulin-report', 'uniform-photo', 'pulin-recruit', 'yanxuan-xhs', 'zhuguang-card'].includes(url.searchParams.get('module')) && active !== 'more') || KNOWLEDGE_SECTIONS.some((item) => item.id === url.searchParams.get('module'))) {
+    if (active === 'strategy' || active === 'film' || active === 'digital-human' || KNOWLEDGE_SECTIONS.some((item) => item.id === active)) url.searchParams.set('module', active)
+    else if (url.searchParams.get('module') === 'strategy' || url.searchParams.get('module') === 'film' || url.searchParams.get('module') === 'digital-human' || (['pulin-report', 'uniform-photo', 'pulin-recruit', 'yanxuan-xhs', 'zhuguang-card'].includes(url.searchParams.get('module')) && active !== 'more') || KNOWLEDGE_SECTIONS.some((item) => item.id === url.searchParams.get('module'))) {
       for (const key of ['module', 'brand', 'document', 'version', 'material', 'filmProject', 'conversation']) url.searchParams.delete(key)
     }
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
@@ -2787,6 +2790,8 @@ export default function App() {
         ? <MaterialLibrary key={user?.id || 'guest'} user={user} onLogin={() => openLogin('assets')}/>
       : active === 'video'
         ? <VideoStudio key={workspaceToken} onUserUpdate={setUser}/>
+      : active === 'digital-human'
+        ? <DigitalHumanStudio key={workspaceToken} user={user} onUserUpdate={setUser} onLogin={() => openLogin('digital-human')}/>
       : active === 'film' ? <FilmStudio key={`film:${user?.id || 'guest'}:${workspaceToken}`} user={user} projectId={activeConversation?.projectId || filmDeepLink} onCreated={recordFilm} onNew={() => startNew('film')} onLogin={() => openLogin('film')}/> : (authState === 'checking' || historyReady !== conversationStorageKey) ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading> : <TextStudio key={`${user?.id || 'guest'}:${workspaceToken}`} user={user} type={active} conversation={activeConversation} onSave={saveConversation} onUserUpdate={setUser}/>
 
   async function logout() {
