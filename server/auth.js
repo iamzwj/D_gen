@@ -1,3 +1,4 @@
+import { migrateSession, sessionExpiry } from './sessionExpiry.js'
 import { UNASSIGNED_MARKETING_ACCOUNTS } from './unassignedMarketingAccounts.js'
 import { isSuperAdmin, SUPER_ADMIN_EMAIL } from '../shared/adminAccount.js'
 import { DEFAULT_DAILY_CREDITS } from '../shared/modelCredits.js'
@@ -10,8 +11,6 @@ const REMOVED_TEST_EMAILS = new Set(['yanxuanjia@onewo.com', 'pulin@onewo.com'])
 
 const EMAIL_PATTERN = /^[^\s@]+@onewo\.com$/i
 const CODE_TTL = 10 * 60 * 1000
-const SHORT_SESSION_TTL = 12 * 60 * 60 * 1000
-const REMEMBER_SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 // This account is seeded once so it can log in without the registration flow.
 // Store only a slow password hash here; a user-selected password is never reset on restart.
 const BUILTIN_USERS = [
@@ -78,6 +77,10 @@ export function installAuth(app, { dataDir }) {
   }
   function save() { writeStore(store) }
   let storeChanged = false
+  const startupTime = Date.now()
+  for (const session of store.sessions) {
+    if (migrateSession(session, startupTime)) storeChanged = true
+  }
   // Issue once per existing installation. Never restore redeemed or retired cards.
   if (fs.existsSync(storeFile) && !store.cloudBatch20261215) {
     const batch = JSON.parse(fs.readFileSync(new URL('./cloudBatch20261215.json', import.meta.url), 'utf8'))
@@ -255,8 +258,8 @@ export function installAuth(app, { dataDir }) {
   function issueSession(user, remember) {
     refreshDailyCredits(user)
     const token = randomBytes(32).toString('base64url')
-    const expiresAt = Date.now() + (remember ? REMEMBER_SESSION_TTL : SHORT_SESSION_TTL)
-    store.sessions.push({ tokenHash: tokenHash(token), userId: user.id, expiresAt })
+    const expiresAt = sessionExpiry(Date.now(), remember)
+    store.sessions.push({ tokenHash: tokenHash(token), userId: user.id, remember, expiresAt })
     save()
     return { token, expiresAt, user: publicUser(user) }
   }
@@ -404,7 +407,7 @@ export function installAuth(app, { dataDir }) {
   app.get('/api/auth/me', (req, res) => {
     const auth = sessionFor(req)
     if (!auth) return res.status(401).json({ error: '登录已过期，请重新登录' })
-    res.json({ user: publicUser(auth.user), expiresAt: auth.session.expiresAt })
+    res.json({ user: publicUser(auth.user), expiresAt: auth.session.expiresAt, serverNow: Date.now() })
   })
 
   app.post('/api/auth/logout', (req, res) => {

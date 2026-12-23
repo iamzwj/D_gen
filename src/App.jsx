@@ -744,7 +744,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
 const EMAIL_LOCAL_PATTERN = /^[^\s@]+$/
 const DISCLAIMER_REQUIRED_MESSAGE = '请阅读后勾选同意《免责声明》再登录'
 
-function AuthScreen({ onAuthenticated, onClose }) {
+function AuthScreen({ onAuthenticated, onClose, expired }) {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [remember, setRemember] = useState(true)
@@ -752,7 +752,7 @@ function AuthScreen({ onAuthenticated, onClose }) {
   const [showDisclaimer, setShowDisclaimer] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(expired ? '登录已过期，请重新登录' : '')
 
   function updateEmailLocal(value) {
     setEmail(value.trim().toLowerCase())
@@ -783,7 +783,7 @@ function AuthScreen({ onAuthenticated, onClose }) {
       if (!/^\d{6}$/.test(code)) throw new Error('请输入 6 位验证码')
       const result = await loginAccount({ email: normalizedEmail, code, remember, acceptedDisclaimer })
       saveAuthToken(result.token, remember)
-      onAuthenticated(result.user)
+      onAuthenticated(result.user, result.expiresAt)
     })
   }
 
@@ -2261,6 +2261,7 @@ export default function App() {
   const directKnowledgeSection = KNOWLEDGE_SECTIONS.find((item) => item.id === localPreviewParams.get('module'))?.id
   const localBatchPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname) && localPreviewParams.get('preview') === 'batch'
   const localAvatarPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname) && localPreviewParams.get('preview') === 'avatar'
+  const [sessionDeadline, setSessionDeadline] = useState(0)
   const [authState, setAuthState] = useState(() => getAuthToken() ? 'checking' : 'guest')
   const [user, setUser] = useState(null)
   useEffect(() => { if (authState !== 'checking') applyAccentTheme(readAccentTheme(user)) }, [authState, user?.id, user?.identity])
@@ -2307,8 +2308,47 @@ export default function App() {
 
   useEffect(() => {
     if (authState !== 'checking') return
-    getCurrentAccount().then(({ user: account }) => { setUser(account); setAuthState('authenticated') }).catch(() => { clearAuthToken(); setAuthState('guest') })
+    let active = true
+    function check() {
+      const token = getAuthToken()
+      getCurrentAccount().then(({ user: account, expiresAt, serverNow = Date.now() }) => {
+        if (!active) return
+        if (token !== getAuthToken()) { check(); return }
+        setSessionDeadline(expiresAt ? Date.now() + Math.max(1, expiresAt - serverNow) : 0)
+        setUser(account)
+        setAuthState('authenticated')
+      }).catch(error => {
+        if (!active) return
+        if (token !== getAuthToken()) { check(); return }
+        if (error.status === 401) {
+          clearAuthToken()
+          setLoginPromptModule('expired')
+        }
+        setUser(null)
+        setAuthState('guest')
+      })
+    }
+    check()
+    return () => { active = false }
   }, [authState])
+
+  useEffect(() => {
+    if (authState !== 'authenticated' || !sessionDeadline) return
+    let timer
+    function checkDeadline() {
+      clearTimeout(timer)
+      const remaining = sessionDeadline - Date.now()
+      // Long sessions exceed the browser's signed 32-bit timeout limit.
+      if (remaining > 0) timer = setTimeout(checkDeadline, Math.min(remaining, 86400000))
+      else setAuthState('checking')
+    }
+    checkDeadline()
+    document.addEventListener('visibilitychange', checkDeadline)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', checkDeadline)
+    }
+  }, [authState, sessionDeadline])
 
   useEffect(() => {
     if (authState === 'checking') return
@@ -2579,7 +2619,8 @@ export default function App() {
     setLoginPromptModule(module)
   }
 
-  function completeLogin(account) {
+  function completeLogin(account, expiresAt) {
+    setSessionDeadline(expiresAt ? Math.max(Date.now() + 1000, expiresAt) : 0)
     const requestedModule = loginPromptModule
     setUser(account); setAuthState('authenticated'); setLoginPromptModule(null)
     if (requestedModule === 'more-qr') { setMoreTool('qr'); startNew('more') }
@@ -2590,7 +2631,7 @@ export default function App() {
         setPendingImageMode(null)
       }
       startNew('image')
-    } else if (requestedModule && requestedModule !== 'general') startNew(requestedModule)
+    } else if (requestedModule && requestedModule !== 'general' && requestedModule !== 'expired') startNew(requestedModule)
   }
 
   async function selectConversation(conversation) {
@@ -2757,6 +2798,6 @@ export default function App() {
 
   if (localBatchPreview) return <div className="app-shell batch-preview-shell"><div className="atmosphere"/><main className="main"><Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}><QrBatchStudio/></Suspense></main></div>
   if (localAvatarPreview) return <div className="app-shell batch-preview-shell"><div className="atmosphere"/><main className="main"><PleaseDayAvatarStudio/></main></div>
-  if (authState === 'checking') return <div className="auth-loading"><span className="brand-avatar"><BrandIcon alt="D-Gen"/></span><i/></div>
-  return <div className="app-shell"><div className="atmosphere"/><Sidebar active={active} onChange={changeModule} imageMode={imageMode} onSelectImageMode={selectImageMode} moreTool={moreTool} onSelectMoreTool={selectMoreTool} onNew={() => user || active === 'compliance' || active === 'more' ? startNew(active, { createHistory: true }) : openLogin('image')} conversations={activeConversations} activeConversationId={activeConversationId} onSelectConversation={selectConversation} onPinConversation={togglePinConversation} onArchiveConversation={archiveConversation} onRenameConversation={renameConversation} onOpenArchive={openArchiveView} onOpenAdmin={openAdmin} onOpenWeeklyReports={() => openAdmin('weekly-reports')} open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onUserUpdate={setUser} onLogout={logout} onLogin={() => openLogin('general')}/><main className={`main${pageTitle ? " has-workspace-title" : ""}`}><Topbar onMenu={() => setSidebarOpen(true)}/>{storageWarning && <p role="alert" style={{padding: "10px 18px", margin: 0}}>浏览器本地空间已满，未提交的草稿在刷新或关闭后可能丢失，请及时保存。</p>}{pageTitle && <div className="workspace-title-slot"><ToolPageHeader eyebrow={pageTitle[0]} title={pageTitle[1]}/></div>}<Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}>{content}</Suspense></main>{loginPromptModule && <AuthScreen onClose={() => { setLoginPromptModule(null); setPendingImageMode(null) }} onAuthenticated={completeLogin}/>}</div>
+  if (authState === 'checking' && !user) return <div className="auth-loading"><span className="brand-avatar"><BrandIcon alt="D-Gen"/></span><i/></div>
+  return <div className="app-shell"><div className="atmosphere"/><Sidebar active={active} onChange={changeModule} imageMode={imageMode} onSelectImageMode={selectImageMode} moreTool={moreTool} onSelectMoreTool={selectMoreTool} onNew={() => user || active === 'compliance' || active === 'more' ? startNew(active, { createHistory: true }) : openLogin('image')} conversations={activeConversations} activeConversationId={activeConversationId} onSelectConversation={selectConversation} onPinConversation={togglePinConversation} onArchiveConversation={archiveConversation} onRenameConversation={renameConversation} onOpenArchive={openArchiveView} onOpenAdmin={openAdmin} onOpenWeeklyReports={() => openAdmin('weekly-reports')} open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onUserUpdate={setUser} onLogout={logout} onLogin={() => openLogin('general')}/><main className={`main${pageTitle ? " has-workspace-title" : ""}`}><Topbar onMenu={() => setSidebarOpen(true)}/>{storageWarning && <p role="alert" style={{padding: "10px 18px", margin: 0}}>浏览器本地空间已满，未提交的草稿在刷新或关闭后可能丢失，请及时保存。</p>}{pageTitle && <div className="workspace-title-slot"><ToolPageHeader eyebrow={pageTitle[0]} title={pageTitle[1]}/></div>}<Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}>{content}</Suspense></main>{loginPromptModule && <AuthScreen expired={loginPromptModule === 'expired'} onClose={() => { setLoginPromptModule(null); setPendingImageMode(null) }} onAuthenticated={completeLogin}/>}</div>
 }

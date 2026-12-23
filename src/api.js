@@ -123,7 +123,7 @@ export async function getCurrentAccount() {
     headers: getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {},
   })
   const data = await response.json().then(localizeErrors).catch(() => ({}))
-  if (!response.ok) throw new Error(data.error || `登录状态无效 (${response.status})`)
+  if (!response.ok) throw Object.assign(new Error(data.error || `登录状态无效 (${response.status})`), { status: response.status })
   return data
 }
 
