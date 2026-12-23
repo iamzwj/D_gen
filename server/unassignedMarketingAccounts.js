@@ -173,7 +173,6 @@ export const UNASSIGNED_MARKETING_ACCOUNTS = new Set([
   'zhangl921@onewo.com',
   'zhangls17@onewo.com',
   'zhangmf27@onewo.com',
-  'zhangrs02@onewo.com',
   'zhangsq36@onewo.com',
   'zhangs250@onewo.com',
   'zhangshuaigz@onewo.com',

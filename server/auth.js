@@ -25,11 +25,19 @@ const DAILY_CREDIT_OVERRIDES = new Map([
   [SUPER_ADMIN_EMAIL, 999],
   ['yem15@onewo.com', 500],
 ])
+const PULIN_ACCOUNTS = new Set([
+  'shaox01@onewo.com',
+  'zhangrs02@onewo.com',
+  'wangw78@onewo.com',
+  'caily@onewo.com',
+  'xieyjz01@onewo.com',
+])
 export const REGISTRATION_WHITELIST = new Set([
   'caoyh21@onewo.com', 'chenj529@onewo.com', 'chent05@onewo.com', 'huangpd01@onewo.com', 'shenxx09@onewo.com', 'tangf16@onewo.com', 'wangyc48@onewo.com',
   'chenjl76@onewo.com', 'cheny453@onewo.com',
   'helg03@onewo.com', 'huangjq59@onewo.com', 'ligy70@onewo.com',
   'lind01@onewo.com', 'changyy06@onewo.com', 'yem15@onewo.com', SUPER_ADMIN_EMAIL, 'zhouz76@onewo.com',
+  ...PULIN_ACCOUNTS,
   ...UNASSIGNED_MARKETING_ACCOUNTS,
 ])
 
@@ -40,7 +48,9 @@ function isLoginEmail(email) {
 function normalizeEmail(value) { return String(value || '').trim().toLowerCase() }
 function identityFor(email) {
   const normalized = normalizeEmail(email)
-  return ['lind01@onewo.com', 'changyy06@onewo.com'].includes(normalized) ? 'yanxuanjia' : REGISTRATION_WHITELIST.has(normalized) ? 'marketing' : null
+  if (['lind01@onewo.com', 'changyy06@onewo.com'].includes(normalized)) return 'yanxuanjia'
+  if (PULIN_ACCOUNTS.has(normalized)) return 'pulin'
+  return REGISTRATION_WHITELIST.has(normalized) ? 'marketing' : null
 }
 function isMarketingDepartmentAccount(email) {
   const normalized = normalizeEmail(email)

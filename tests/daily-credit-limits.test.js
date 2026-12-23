@@ -42,6 +42,8 @@ test('marketing department accounts get 500 daily credits while higher overrides
   {id:'vip1',email:'cheny453@onewo.com',credits:999,creditLimit:999,creditsUpdatedOn:today},
   {id:'vip2',email:'zhangwj159@onewo.com',credits:999,creditLimit:999,creditsUpdatedOn:today},
   {id:'yx',email:'lind01@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:today},
+  {id:'pulin1',email:'shaox01@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:today},
+  {id:'pulin2',email:'zhangrs02@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:today},
   {id:'unassigned',email:'bail24@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:today},
  ];
  fs.writeFileSync(path.join(dir,'auth.json'),JSON.stringify({users,sessions:[],codes:[]}));
@@ -53,13 +55,19 @@ test('marketing department accounts get 500 daily credits while higher overrides
   // Special higher-quota accounts stay 999.
   assert.equal(auth.getUserCredits('vip1'),999);
   assert.equal(auth.getUserCredits('vip2'),999);
-  // Yanxuanjia and unassigned whitelist accounts remain 30.
+  // Yanxuanjia, Pulin, and unassigned whitelist accounts remain 30.
   assert.equal(auth.getUserCredits('yx'),30);
+  assert.equal(auth.getUserCredits('pulin1'),30);
+  assert.equal(auth.getUserCredits('pulin2'),30);
   assert.equal(auth.getUserCredits('unassigned'),30);
   const identities=new Map(auth.listAccountIdentities().map((item)=>[item.email,item.identity]));
   for(const email of ['yexf08@onewo.com','ducy06@onewo.com','wangnf@onewo.com','zhangwj159@onewo.com','zhoumt10@onewo.com']){
    assert.equal(identities.has(email),true);
    assert.equal(identities.get(email),null);
+  }
+  for(const email of ['shaox01@onewo.com','zhangrs02@onewo.com','wangw78@onewo.com','caily@onewo.com','xieyjz01@onewo.com']){
+   assert.equal(identities.has(email),true);
+   assert.equal(identities.get(email),'pulin');
   }
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
