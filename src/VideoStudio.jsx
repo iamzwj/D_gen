@@ -1,4 +1,5 @@
 import { countGeneration } from './api.js'
+import { isSuperAdmin } from '../shared/adminAccount.js'
 import { SEEDANCE_MODELS } from '../shared/filmVideoModels.js'
 import { videoCreditCost, videoCreditsPerSecond } from '../shared/modelCredits.js'
 import { userError } from './userErrors.js'
@@ -13,10 +14,12 @@ import { useGenerationSkill } from './generationSkills.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import ImagePreview from './ImagePreview.jsx'
 
+const MONTAGE_MODEL = { value: 'image-montage', label: '原图动效混剪', resolutions: ['480p', '720p', '1080p'], minimum: 4, maximum: 45, montage: true }
 const MODELS = [
   SEEDANCE_MODELS[0],
   { value: 'happywan', label: 'HappyWan', resolutions: ['480p', '720p', '1080p'], minimum: 2, maximum: 45, happywan: true },
   { value: 'minimax-h3', label: 'MiniMax H3', resolutions: ['480p', '768p', '1080p'], minimum: 1, maximum: 15, minimax: true, aspectRatios: [{ value: 'landscape', label: '横屏' }, { value: 'portrait', label: '竖屏' }, { value: 'square', label: '方屏' }] },
+  MONTAGE_MODEL,
 ]
 
 const ACTIVE = new Set(['PENDING', 'RUNNING'])
@@ -27,6 +30,7 @@ const REFERENCE_MODES = {
   image: { label: '首帧图片', hint: '让一张图片动起来' },
   frames: { label: '首尾帧', hint: '指定开始与结束画面' },
   reference: { label: '默认模式', hint: '图片、视频共同参考' },
+  montage: { label: '图片混剪', hint: '多张图片+描述生成演示视频' },
   edit: { label: '视频编辑', hint: '改画面或音频，保留镜头运动' },
   extend: { label: '视频延长', hint: '从原视频继续向前或向后' },
 }
@@ -37,16 +41,26 @@ function taskStatus(task) {
   return task.error || '视频生成失败'
 }
 
-function availableModes(model) {
-  if (model.minimax) return ['reference']
-  if (model.seedance25) return ['frames', 'reference', 'edit', 'extend']
-  return ['frames', 'reference']
+function availableModes(model, allowMontage = false) {
+  const base = model.montage ? ['montage']
+    : model.minimax ? ['reference']
+    : model.seedance25 ? ['frames', 'reference', 'edit', 'extend']
+    : ['frames', 'reference']
+  if (allowMontage && !base.includes('montage')) base.push('montage')
+  return base
 }
 
 function mediaLimit(model, mode, kind) {
   if (mode === 'image') return kind === 'image' ? 1 : 0
   if (mode === 'frames') return kind === 'image' ? 2 : 0
   if (mode === 'edit' || mode === 'extend') return kind === 'video' ? 1 : 0
+  if (mode === 'montage') {
+    if (kind !== 'image') return 0
+    if (model.montage) return 20
+    if (model.minimax) return 9
+    if (model.happywan) return 50
+    return model.seedance25 ? 30 : 9
+  }
   if (mode === 'reference') {
     if (model.minimax) return kind === 'image' ? 9 : 0
     if (model.happywan) return kind === 'image' ? 50 : 10
@@ -65,7 +79,8 @@ function VideoSelect({ value, options, onChange, label }) {
   return <ComposerSelect className="video-select" label={label} value={value} options={options} onChange={onChange}/>
 }
 
-export default function VideoStudio({ onUserUpdate }) {
+export default function VideoStudio({ user, onUserUpdate }) {
+  const canUseMontage = isSuperAdmin(user)
   const skillState = useGenerationSkill('video')
   const [tasks, setTasks] = useState([])
   const [loadingTasks, setLoadingTasks] = useState(true)
@@ -91,8 +106,11 @@ export default function VideoStudio({ onUserUpdate }) {
   const composerRef = useRef(null)
   const followingLatest = useRef(true)
   const lastResultsTop = useRef(0)
-  const selectedModel = MODELS.find((item) => item.value === model) || MODELS[0]
-  const modes = availableModes(selectedModel)
+  const visibleModels = useMemo(() => (
+    canUseMontage && referenceMode === 'montage' ? MODELS : MODELS.filter((item) => !item.montage)
+  ), [canUseMontage, referenceMode])
+  const selectedModel = visibleModels.find((item) => item.value === model) || visibleModels[0]
+  const modes = availableModes(selectedModel, canUseMontage)
   const legacyMode = referenceMode === 'text' || referenceMode === 'image'
   if (legacyMode) modes.unshift(referenceMode)
   const aspectRatios = useMemo(() => selectedModel.aspectRatios || STANDARD_ASPECT_RATIOS, [selectedModel])
@@ -166,13 +184,15 @@ export default function VideoStudio({ onUserUpdate }) {
   }, [hasTasks, orderedTasks])
 
   useEffect(() => {
+    if (!canUseMontage && referenceMode === 'montage') { setReferenceMode('reference'); setReferences([]) }
+    if (!visibleModels.some((item) => item.value === model)) setModel(visibleModels[0].value)
     if (!modes.includes(referenceMode)) { setReferenceMode('reference'); setReferences([]) }
     if (!selectedModel.resolutions.includes(resolution)) setResolution(selectedModel.resolutions.includes('720p') ? '720p' : selectedModel.resolutions[0])
     if (locksAspectRatio) setAspectRatio('adaptive')
     else if (!aspectRatios.some((item) => item.value === aspectRatio)) setAspectRatio(aspectRatios[0].value)
     if (locksDuration) setDuration(-1)
     else if (duration < durationMin || duration > durationMax) setDuration(Math.min(durationMax, Math.max(durationMin, duration)))
-  }, [aspectRatio, aspectRatios, duration, durationMax, durationMin, locksAspectRatio, locksDuration, modes, referenceMode, resolution, selectedModel])
+  }, [aspectRatio, aspectRatios, canUseMontage, duration, durationMax, durationMin, locksAspectRatio, locksDuration, model, modes, referenceMode, resolution, selectedModel, visibleModels])
 
   useEffect(() => {
     const activeTaskIds = tasks.filter((task) => ACTIVE.has(task.status) && !String(task.id).startsWith('local-')).map((task) => task.id)
@@ -222,7 +242,13 @@ export default function VideoStudio({ onUserUpdate }) {
     } catch (uploadError) { setError(userError(uploadError.message) || '视频读取失败') }
   }
 
-  function selectMode(nextMode) { setReferenceMode(nextMode); setReferences([]); setError('') }
+  function selectMode(nextMode) {
+    setReferenceMode(nextMode)
+    if (nextMode === 'montage') setModel(MONTAGE_MODEL.value)
+    else if (model === MONTAGE_MODEL.value) setModel(MODELS[0].value)
+    setReferences([])
+    setError('')
+  }
 
   function editTask(task) {
     const taskModel = MODELS.find((item) => item.value === task.model)
@@ -261,6 +287,7 @@ export default function VideoStudio({ onUserUpdate }) {
     if (!prompt.trim()) return
     if (referenceMode === 'image' && images.length !== 1) { setError('请添加一张首帧图片'); return }
     if (referenceMode === 'frames' && !images.length) { setError('请至少添加一张首帧图片'); return }
+    if (referenceMode === 'montage' && images.length < 2) { setError('图片混剪请至少添加 2 张图片'); return }
     if (['edit', 'extend'].includes(referenceMode) && !videos.length) { setError('视频编辑和视频延长都需要上传一段源视频'); return }
     const request = { skillId: skillState.id, prompt: prompt.trim(), model, resolution, duration, aspectRatio: locksAspectRatio ? 'adaptive' : aspectRatio, referenceMode, references: [...references] }
     const optimistic = { skillSnapshot: skillState.selected ? { id: skillState.selected.id, title: skillState.selected.title } : null, id: `local-${Date.now()}`, prompt: request.prompt, model, resolution, durationSeconds: request.duration, aspectRatio: request.aspectRatio, referenceMode, referenceImages: images.map((item) => item.src), referenceVideos: videos.map((item) => item.src), status: 'PENDING', createdAt: Date.now() }
@@ -330,8 +357,8 @@ export default function VideoStudio({ onUserUpdate }) {
       <div className={`composer waterfall-composer glass-strong ${draggingFiles ? 'is-dragging-files' : ''}`} onDragEnter={(event) => { if (!Array.from(event.dataTransfer.types).includes('Files')) return; event.preventDefault(); dragDepth.current += 1; setDraggingFiles(true) }} onDragOver={(event) => { if (!Array.from(event.dataTransfer.types).includes('Files')) return; event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onDragLeave={(event) => { if (!Array.from(event.dataTransfer.types).includes('Files')) return; event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDraggingFiles(false) }} onDrop={(event) => { if (!Array.from(event.dataTransfer.types).includes('Files')) return; event.preventDefault(); event.stopPropagation(); dragDepth.current = 0; setDraggingFiles(false); const files = Array.from(event.dataTransfer.files); const imageFiles = files.filter((file) => file.type.startsWith('image/')); const videoFiles = files.filter((file) => file.type.startsWith('video/')); let handled = false; if (imageFiles.length && mediaLimit(selectedModel, referenceMode, 'image') > 0) { void appendImages(imageFiles); handled = true } if (videoFiles.length && mediaLimit(selectedModel, referenceMode, 'video') > 0) { void appendVideos(videoFiles); handled = true } if (!handled) setError(videoFiles.length ? '当前模式不支持视频参考，请切换参考方式' : imageFiles.length ? '当前模式不支持图片参考，请切换参考方式' : '仅支持拖入图片或视频文件') }}>
         {draggingFiles && <div className="image-drop-zone" aria-hidden="true"><span><Icon name="plus" size={16}/></span><b>松开以上传参考素材</b><small>支持图片与视频</small></div>}
         {references.length > 0 && <div className="reference-strip sortable-reference-strip video-reference-strip" aria-label="视频参考素材，拖动可调整顺序">{references.map((item, index) => <div key={`${item.name}-${index}`} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', String(index))} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { if (Array.from(event.dataTransfer.types).includes('Files')) return; event.preventDefault(); event.stopPropagation(); const from = Number(event.dataTransfer.getData('text/plain')); if (Number.isInteger(from) && from !== index) reorderReferences(from, index) }}><button type="button" className="reference-preview">{item.kind === 'video' ? <video muted preload="metadata" src={item.src}/> : <img src={item.src} alt="参考图"/>}</button><span className="reference-order">{referenceLabel(referenceMode, item, index)}</span><button type="button" className="reference-remove" onClick={() => setReferences((current) => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="移除参考素材"><Icon name="x" size={13}/></button></div>)}</div>}
-        <textarea ref={promptRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={referenceMode === 'edit' ? '描述要怎样编辑源视频，例如：将背景换成雨夜，同时保留人物动作和运镜…' : referenceMode === 'extend' ? '描述接下来的视频内容，例如：从视频 1 的结尾继续，人物走进车站…' : referenceMode === 'reference' ? '可以上传参考图片、视频或者直接输入提示词生成视频' : '描述你想生成的视频…'} rows="2"/>
-        <div className="composer-tools"><div className="tool-group">{mediaLimit(selectedModel, referenceMode, 'image') > images.length && <><button className="tool-button reference-add" type="button" onClick={() => setImagePicker(true)} aria-label="添加图片参考"><Icon name="image" size={17}/></button><input ref={imageRef} hidden type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => { void appendImages(event.target.files); event.target.value = '' }}/></>}{mediaLimit(selectedModel, referenceMode, 'video') > videos.length && <><button className="tool-button reference-add video-reference-add" type="button" onClick={() => videoRef.current?.click()} aria-label="添加视频参考"><Icon name="video" size={17}/></button><input ref={videoRef} hidden type="file" accept="video/mp4,video/quicktime,video/webm" multiple onChange={(event) => { void appendVideos(event.target.files); event.target.value = '' }}/></>}<VideoSelect label="视频模型" value={model} onChange={setModel} options={MODELS.map((item) => ({ value: item.value, label: item.label }))}/>{locksAspectRatio ? <span className="video-locked-setting">自适应画幅</span> : <VideoSelect label="视频画幅" value={aspectRatio} onChange={setAspectRatio} options={aspectRatios}/>}<VideoSelect label="视频清晰度" value={resolution} onChange={setResolution} options={selectedModel.resolutions.map((item) => ({ value: item, label: item }))}/>{locksDuration ? <span className="video-locked-setting">自动时长</span> : <label className="video-duration-control"><input type="range" min={durationMin} max={durationMax} step="1" value={duration} onChange={(event) => setDuration(Number(event.target.value))} aria-label="视频时长"/><output>{duration}秒</output></label>}<GenerationSkillPicker target="video" state={skillState}/></div><span className="generation-credit-cost">{locksDuration ? <>按源视频时长向上取整 · <b>{videoCreditsPerSecond(model, resolution)}</b> 分/秒</> : selectedModel.happywan && videos.length > 0 ? <>生成 <b>{videoCreditCost(model, resolution, duration)}</b> 分 + 参考视频同价（<b>{videoCreditsPerSecond(model, resolution)}</b> 分/秒）</> : <>消耗 <b>{videoCreditCost(model, resolution, duration)}</b> 分</>}</span><button className="send-button" type="button" onClick={() => void submit()} disabled={!prompt.trim()} onClickCapture={() => countGeneration(referenceMode === 'reference' ? (references.length ? 'reference' : 'textVideo') : referenceMode === 'image' ? 'imageVideo' : referenceMode === 'text' ? 'textVideo' : referenceMode)} aria-label="生成视频"><Icon name="arrowUp" size={18}/></button></div>
+        <textarea ref={promptRef} value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={referenceMode === 'montage' ? '按顺序上传 2 张以上图片（拖动可调序），再描述演示节奏、转场和重点，例如：前两张快速展示门店门头，中间推进细节，最后定格海报…' : referenceMode === 'edit' ? '描述要怎样编辑源视频，例如：将背景换成雨夜，同时保留人物动作和运镜…' : referenceMode === 'extend' ? '描述接下来的视频内容，例如：从视频 1 的结尾继续，人物走进车站…' : referenceMode === 'reference' ? '可以上传参考图片、视频或者直接输入提示词生成视频' : '描述你想生成的视频…'} rows="2"/>
+        <div className="composer-tools"><div className="tool-group">{mediaLimit(selectedModel, referenceMode, 'image') > images.length && <><button className="tool-button reference-add" type="button" onClick={() => setImagePicker(true)} aria-label="添加图片参考"><Icon name="image" size={17}/></button><input ref={imageRef} hidden type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => { void appendImages(event.target.files); event.target.value = '' }}/></>}{mediaLimit(selectedModel, referenceMode, 'video') > videos.length && <><button className="tool-button reference-add video-reference-add" type="button" onClick={() => videoRef.current?.click()} aria-label="添加视频参考"><Icon name="video" size={17}/></button><input ref={videoRef} hidden type="file" accept="video/mp4,video/quicktime,video/webm" multiple onChange={(event) => { void appendVideos(event.target.files); event.target.value = '' }}/></>}<VideoSelect label="视频模型" value={model} onChange={setModel} options={visibleModels.map((item) => ({ value: item.value, label: item.label }))}/>{locksAspectRatio ? <span className="video-locked-setting">自适应画幅</span> : <VideoSelect label="视频画幅" value={aspectRatio} onChange={setAspectRatio} options={aspectRatios}/>}<VideoSelect label="视频清晰度" value={resolution} onChange={setResolution} options={selectedModel.resolutions.map((item) => ({ value: item, label: item }))}/>{locksDuration ? <span className="video-locked-setting">自动时长</span> : <label className="video-duration-control"><input type="range" min={durationMin} max={durationMax} step="1" value={duration} onChange={(event) => setDuration(Number(event.target.value))} aria-label="视频时长"/><output>{duration}秒</output></label>}<GenerationSkillPicker target="video" state={skillState}/></div><span className="generation-credit-cost">{locksDuration ? <>按源视频时长向上取整 · <b>{videoCreditsPerSecond(model, resolution)}</b> 分/秒</> : selectedModel.happywan && videos.length > 0 ? <>生成 <b>{videoCreditCost(model, resolution, duration)}</b> 分 + 参考视频同价（<b>{videoCreditsPerSecond(model, resolution)}</b> 分/秒）</> : <>消耗 <b>{videoCreditCost(model, resolution, duration)}</b> 分</>}</span><button className="send-button" type="button" onClick={() => void submit()} disabled={!prompt.trim()} onClickCapture={() => countGeneration(referenceMode === 'reference' ? (references.length ? 'reference' : 'textVideo') : referenceMode === 'image' ? 'imageVideo' : referenceMode === 'text' ? 'textVideo' : referenceMode)} aria-label="生成视频"><Icon name="arrowUp" size={18}/></button></div>
       </div>{error && <small className="composer-note error">{error}</small>}
     </div>
     {previewImage && <ImagePreview url={previewImage} onClose={() => setPreviewImage('')}/>}

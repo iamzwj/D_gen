@@ -2789,7 +2789,7 @@ export default function App() {
       : active === 'assets'
         ? <MaterialLibrary key={user?.id || 'guest'} user={user} onLogin={() => openLogin('assets')}/>
       : active === 'video'
-        ? <VideoStudio key={workspaceToken} onUserUpdate={setUser}/>
+        ? <VideoStudio key={workspaceToken} user={user} onUserUpdate={setUser}/>
       : active === 'digital-human'
         ? <DigitalHumanStudio key={workspaceToken} user={user} onUserUpdate={setUser} onLogin={() => openLogin('digital-human')}/>
       : active === 'film' ? <FilmStudio key={`film:${user?.id || 'guest'}:${workspaceToken}`} user={user} projectId={activeConversation?.projectId || filmDeepLink} onCreated={recordFilm} onNew={() => startNew('film')} onLogin={() => openLogin('film')}/> : (authState === 'checking' || historyReady !== conversationStorageKey) ? <WorkspaceLoading>正在恢复对话…</WorkspaceLoading> : <TextStudio key={`${user?.id || 'guest'}:${workspaceToken}`} user={user} type={active} conversation={activeConversation} onSave={saveConversation} onUserUpdate={setUser}/>

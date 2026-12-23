@@ -1,3 +1,5 @@
+import { isSuperAdmin } from '../shared/adminAccount.js'
+import { montageDimensions, planImageMontage, buildAiMontagePrompt, renderImageMontage } from './videoMontage.js'
 import {reportCandidates} from './pulinRecovery.js'
 import { UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared/modelCredits.js'
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
@@ -1897,8 +1899,84 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
   const creditReceipt = {}
   try {
     prepareGenerationSkill(req, 'video')
-    const { model, prompt: originalVideoPrompt, durationSeconds, resolution, aspectRatio, referenceMode = 'text', imageUrl, firstFrameImageUrl, lastFrameImageUrl, referenceImageUrls = [], referenceVideoUrls = [], omniReferenceTaskType } = req.body || {}
-    const prompt = req.localSkillRules ? skillLibrary.prompt(req.localSkillRules, originalVideoPrompt, 'video') : originalVideoPrompt
+    const { model, prompt: originalVideoPrompt, durationSeconds, resolution, aspectRatio, referenceMode: rawReferenceMode = 'text', imageUrl, firstFrameImageUrl, lastFrameImageUrl, referenceImageUrls = [], referenceVideoUrls = [], omniReferenceTaskType } = req.body || {}
+    const isMontageRequest = rawReferenceMode === 'montage' || model === 'image-montage'
+    if (isMontageRequest && !isSuperAdmin(req.user)) return res.status(403).json({ error: '图片混剪暂仅对超级管理员开放' })
+    let prompt = req.localSkillRules ? skillLibrary.prompt(req.localSkillRules, originalVideoPrompt, 'video') : originalVideoPrompt
+    let referenceMode = rawReferenceMode
+    if (model === 'image-montage') {
+      if (!String(prompt || '').trim()) return res.status(400).json({ error: '请填写混剪演示描述' })
+      if (!['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'].includes(aspectRatio)) return res.status(400).json({ error: '图片混剪画幅参数不支持' })
+      if (!['480p', '720p', '1080p'].includes(resolution)) return res.status(400).json({ error: '图片混剪仅支持 480p、720p 或 1080p' })
+      const seconds = Number(durationSeconds)
+      if (!Number.isInteger(seconds) || seconds < 4 || seconds > 45) return res.status(400).json({ error: '图片混剪时长应为 4–45 秒' })
+      if (!Array.isArray(referenceImageUrls) || referenceImageUrls.length < 2 || referenceImageUrls.length > 20) return res.status(400).json({ error: '图片混剪请上传 2–20 张图片' })
+      const publicOrigin = new URL(publicVideoUrl('/')).origin
+      const imagePaths = []
+      for (const url of referenceImageUrls) {
+        let source
+        try { source = new URL(url) } catch { return res.status(400).json({ error: '请重新上传混剪图片' }) }
+        const match = source.origin === publicOrigin && /^\/api\/video\/assets\/([a-f0-9-]+\.(?:png|jpe?g|webp))$/i.exec(source.pathname)
+        if (!match) return res.status(400).json({ error: '请重新上传混剪图片后生成' })
+        imagePaths.push(path.join(videoAssetsDir, match[1]))
+      }
+      const cost = videoCreditCost('image-montage', resolution, seconds)
+      const chargedUser = spendCredits(req.user.id, cost, creditReceipt)
+      chargedCredits = cost
+      const taskId = `montage-${randomUUID()}`
+      const record = {
+        id: taskId,
+        userId: req.user.id,
+        provider: 'montage',
+        skillSnapshot: req.skillSnapshot,
+        prompt: String(req.skillUserPrompt || originalVideoPrompt || '').trim().slice(0, 30_000),
+        model: 'image-montage',
+        resolution,
+        durationSeconds: seconds,
+        chargedCredits,
+        creditReceipt,
+        aspectRatio,
+        referenceMode: 'montage',
+        referenceImages: referenceImageUrls,
+        referenceVideos: [],
+        status: 'RUNNING',
+        createdAt: Date.now(),
+      }
+      videoTasks.set(taskId, record); saveVideoTasks()
+      chargedCredits = 0
+      setImmediate(async () => {
+        try {
+          const plan = await planImageMontage({
+            prompt,
+            imageCount: imagePaths.length,
+            totalDuration: seconds,
+            complete: (body) => requestLanguageModel(requestTextUpstream, body, { timeout: 30_000 }),
+          })
+          const [width, height] = montageDimensions(aspectRatio, resolution)
+          const outputFile = `${taskId}.mp4`
+          await renderImageMontage({ imagePaths, outputPath: path.join(videoAssetsDir, outputFile), width, height, plan })
+          const latest = videoTasks.get(taskId) || record
+          videoTasks.set(taskId, { ...latest, status: 'COMPLETED', videoUrl: publicVideoUrl(`/api/video/assets/${outputFile}`) })
+          saveVideoTasks()
+        } catch (error) {
+          const latest = videoTasks.get(taskId) || record
+          const failed = { ...latest, status: 'FAILED', error: error.message || '图片混剪渲染失败' }
+          failed.refunded = refundFailedVideo(failed)
+          videoTasks.set(taskId, failed); saveVideoTasks()
+        }
+      })
+      return res.status(202).json({ taskId, status: 'RUNNING', user: chargedUser })
+    }
+    if (isMontageRequest) {
+      if (!Array.isArray(referenceImageUrls) || referenceImageUrls.length < 2) return res.status(400).json({ error: '图片混剪请至少上传 2 张图片' })
+      prompt = await buildAiMontagePrompt({
+        prompt,
+        imageCount: referenceImageUrls.length,
+        totalDuration: Number(durationSeconds) || 8,
+        complete: (body) => requestLanguageModel(requestTextUpstream, body, { timeout: 30_000 }),
+      })
+      referenceMode = 'reference'
+    }
     if (model === 'minimax-h3') {
       if (!String(prompt || '').trim()) return res.status(400).json({ error: '视频提示词不能为空' })
       if (!['portrait', 'landscape', 'square'].includes(aspectRatio)) return res.status(400).json({ error: 'MiniMax H3 仅支持横屏、竖屏或方屏' })
@@ -2076,6 +2154,9 @@ app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
   try {
     const localTask = videoTasks.get(req.params.id)
     if (!localTask || localTask.userId !== req.user.id) return res.status(404).json({ error: '视频任务不存在或无权访问' })
+    if (localTask.provider === 'montage') {
+      return res.json({ ...localTask, taskId: localTask.id, ...(localTask.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
+    }
     if (localTask.provider === 'minimax' || localTask.provider === 'grsai') {
       if (['PENDING', 'RUNNING'].includes(localTask.status)) {
         // Query the saved provider ID; never resubmit a generation on refresh.

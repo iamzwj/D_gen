@@ -21,6 +21,7 @@ export function imageCreditCost(model, count = 1) {
 }
 
 export function videoCreditsPerSecond(model, resolution) {
+  if (model === 'image-montage') return 0
   const rate = videoRates[model]?.[resolution]
   if (rate) return Math.ceil(rate / GRS_CREDITS_PER_POINT)
   if (model === 'doubao-seedance-2-5-260628') return 30
@@ -29,6 +30,7 @@ export function videoCreditsPerSecond(model, resolution) {
 }
 
 export function videoCreditCost(model, resolution, billableSeconds) {
+  if (model === 'image-montage') return 1
   return videoCreditsPerSecond(model, resolution) * billableSeconds
 }
 
