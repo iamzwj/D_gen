@@ -1136,7 +1136,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
     }
   }
 
-  if (!user) return <section className="pulin-report"><h1>工装照制作</h1><p>登录后即可制作工装照。</p><button onClick={onLogin}>登录</button></section>
+  if (!user) return <section className="pulin-report"><h1>商务/工装照制作</h1><p>登录后即可制作商务/工装照。</p><button onClick={onLogin}>登录</button></section>
   if (!ready) return <WorkspaceLoading>正在读取工装照记录…</WorkspaceLoading>
 
   const composer = view.composer || uniformInitial.composer
@@ -1199,7 +1199,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
 
   return <section className="pulin-report pr-uniform-workspace">
     <header className="pr-intro">
-      <h1>工装照制作</h1>
+      <h1>商务/工装照制作</h1>
       <p>上传正面形象照，选择业务后生成，支持连续提交多组任务。</p>
       <button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button>
     </header>
