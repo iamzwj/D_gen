@@ -222,6 +222,20 @@ export async function createDigitalHumanAvatar(payload) {
   return { ...data, avatar: hydrateDigitalHumanAvatar(data.avatar) }
 }
 
+export async function updateDigitalHumanAvatar(id, payload) {
+  const response = await fetch(apiUrl(`/api/digital-human/avatars/${encodeURIComponent(id)}`), {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(getAuthToken() ? { Authorization: `Bearer ${getAuthToken()}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  })
+  const data = await response.json().then(localizeErrors).catch(() => ({}))
+  if (!response.ok) throw Object.assign(new Error(data.error || `更新数字人失败 (${response.status})`), { status: response.status })
+  return { ...data, avatar: hydrateDigitalHumanAvatar(data.avatar) }
+}
+
 export async function deleteDigitalHumanAvatar(id) {
   const response = await fetch(apiUrl(`/api/digital-human/avatars/${encodeURIComponent(id)}`), {
     method: 'DELETE',

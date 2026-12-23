@@ -40,6 +40,12 @@ async function startTestServer(options = {}) {
   const creditsByUser = new Map([
     ['u1', 100],
     ['u2', 100],
+    ['admin', 100],
+  ])
+  const emailByUser = new Map([
+    ['u1', 'u1@onewo.com'],
+    ['u2', 'u2@onewo.com'],
+    ['admin', 'zhangwj159@onewo.com'],
   ])
   const requireAuth = (req, res, next) => {
     const auth = String(req.headers.authorization || '')
@@ -47,7 +53,7 @@ async function startTestServer(options = {}) {
     if (!token || !creditsByUser.has(token)) {
       return res.status(401).json({ error: '请先登录' })
     }
-    req.user = { id: token, email: `${token}@onewo.com` }
+    req.user = { id: token, email: emailByUser.get(token) }
     return next()
   }
   const spendCredits = (userId, amount, receipt = {}) => {
@@ -304,6 +310,65 @@ test('Digital human end-to-end clone, preview reuse, lipsync polling, refund on 
       headers: { Authorization: 'Bearer u1' },
     })
     assert.equal(srv.creditsByUser.get('u1'), beforeFailCredits)
+
+    // 9. Team library sharing & permissions
+    // While private, u2 cannot see u1's avatar
+    const u2Before = await (await fetch(`${srv.baseUrl}/api/digital-human/avatars`, {
+      headers: { Authorization: 'Bearer u2' },
+    })).json()
+    assert.equal(u2Before.avatars.length, 0)
+
+    // u1 shares avatar to team library and updates description
+    const patchRes = await fetch(`${srv.baseUrl}/api/digital-human/avatars/${avatar.id}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer u1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '品牌主理人', description: '社区活动口播', visibility: 'team' }),
+    })
+    assert.equal(patchRes.status, 200)
+    const patched = await patchRes.json()
+    assert.equal(patched.avatar.visibility, 'team')
+    assert.equal(patched.avatar.name, '品牌主理人')
+    assert.equal(patched.avatar.description, '社区活动口播')
+
+    // u2 can now see and use the team avatar, but cannot edit or delete it
+    const u2After = await (await fetch(`${srv.baseUrl}/api/digital-human/avatars`, {
+      headers: { Authorization: 'Bearer u2' },
+    })).json()
+    assert.equal(u2After.avatars.length, 1)
+    assert.equal(u2After.avatars[0].isOwner, false)
+    assert.equal(u2After.avatars[0].canManage, false)
+
+    const u2Preview = await fetch(`${srv.baseUrl}/api/digital-human/preview-speech`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer u2', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ avatarId: avatar.id, script: '团队成员试用共享数字人' }),
+    })
+    assert.equal(u2Preview.status, 200)
+
+    const u2Edit = await fetch(`${srv.baseUrl}/api/digital-human/avatars/${avatar.id}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer u2', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '非法改名' }),
+    })
+    assert.equal(u2Edit.status, 403)
+
+    const u2Delete = await fetch(`${srv.baseUrl}/api/digital-human/avatars/${avatar.id}`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer u2' },
+    })
+    assert.equal(u2Delete.status, 403)
+
+    // Super-admin can manage team avatars
+    const adminList = await (await fetch(`${srv.baseUrl}/api/digital-human/avatars`, {
+      headers: { Authorization: 'Bearer admin' },
+    })).json()
+    assert.equal(adminList.avatars[0].canManage, true)
+    const adminEdit = await fetch(`${srv.baseUrl}/api/digital-human/avatars/${avatar.id}`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer admin', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visibility: 'private' }),
+    })
+    assert.equal(adminEdit.status, 200)
   } finally {
     await srv.close()
   }

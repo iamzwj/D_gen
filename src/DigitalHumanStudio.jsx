@@ -10,6 +10,7 @@ import {
   listDigitalHumanAvatars,
   listDigitalHumanTasks,
   previewDigitalHumanSpeech,
+  updateDigitalHumanAvatar,
 } from './api.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import { Icon } from './icons.jsx'
@@ -144,6 +145,9 @@ function useAudioRecorder({ onRecorded, onError }) {
 }
 
 export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
+  const [view, setView] = useState('library') // 'library' | 'studio'
+  const [libraryScope, setLibraryScope] = useState('all') // 'all' | 'mine' | 'team'
+  const [searchQuery, setSearchQuery] = useState('')
   const [avatars, setAvatars] = useState([])
   const [presetVoices, setPresetVoices] = useState([])
   const [pricing, setPricing] = useState({
@@ -154,10 +158,15 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
   const [tasks, setTasks] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedAvatarId, setSelectedAvatarId] = useState('')
-  const [showCloneForm, setShowCloneForm] = useState(false)
+  const [cloneModalOpen, setCloneModalOpen] = useState(false)
+  const [editingAvatar, setEditingAvatar] = useState(null) // { id, name, description, visibility }
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editError, setEditError] = useState('')
 
-  // Clone form state
+  // Clone modal state
   const [cloneName, setCloneName] = useState('')
+  const [cloneDescription, setCloneDescription] = useState('')
+  const [cloneVisibility, setCloneVisibility] = useState('private')
   const [clonePortrait, setClonePortrait] = useState(null) // { name, dataUrl }
   const [cloneVoiceMode, setCloneVoiceMode] = useState('clone') // 'clone' | 'preset'
   const [cloneVoiceModel, setCloneVoiceModel] = useState('speech-2.8-hd')
@@ -220,8 +229,6 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
         setTasks(taskData.tasks || [])
         if (nextAvatars.length) {
           setSelectedAvatarId((current) => current || nextAvatars[0].id)
-        } else {
-          setShowCloneForm(true)
         }
       })
       .catch((error) => {
@@ -233,10 +240,34 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     return () => { active = false }
   }, [user, onUserUpdate])
 
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      if (cloneModalOpen && !cloning) setCloneModalOpen(false)
+      if (editingAvatar && !savingEdit) setEditingAvatar(null)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [cloneModalOpen, cloning, editingAvatar, savingEdit])
+
   const selectedAvatar = useMemo(
     () => avatars.find((item) => item.id === selectedAvatarId) || null,
     [avatars, selectedAvatarId],
   )
+
+  const filteredAvatars = useMemo(() => {
+    const keyword = searchQuery.trim().toLowerCase()
+    return avatars.filter((avatar) => {
+      if (libraryScope === 'mine' && !avatar.isOwner) return false
+      if (libraryScope === 'team' && avatar.visibility !== 'team') return false
+      if (!keyword) return true
+      return [avatar.name, avatar.description, avatar.ownerLabel, avatar.voiceLabel]
+        .some((field) => String(field || '').toLowerCase().includes(keyword))
+    })
+  }, [avatars, libraryScope, searchQuery])
+
+  const myAvatarCount = useMemo(() => avatars.filter((a) => a.isOwner).length, [avatars])
+  const teamAvatarCount = useMemo(() => avatars.filter((a) => a.visibility === 'team').length, [avatars])
 
   useEffect(() => {
     if (selectedAvatar?.voiceModel) setVoiceModel(selectedAvatar.voiceModel)
@@ -311,6 +342,17 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
 
   const estimatedVideoCredits = estimatedDuration > 0 ? digitalHumanVideoCreditCost(estimatedDuration) : 0
 
+  function openCloneModal() {
+    setCloneError('')
+    setCloneModalOpen(true)
+  }
+
+  function pickAvatarForBroadcast(avatar) {
+    setSelectedAvatarId(avatar.id)
+    setView('studio')
+    setStudioError('')
+  }
+
   async function handleSelectPortrait(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
@@ -376,6 +418,8 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
       countGeneration('digital-human-clone')
       const result = await createDigitalHumanAvatar({
         name,
+        description: cloneDescription.trim(),
+        visibility: cloneVisibility,
         portrait: clonePortrait.dataUrl,
         voiceMode: cloneVoiceMode,
         voiceModel: cloneVoiceModel,
@@ -389,13 +433,15 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
         setSelectedAvatarId(result.avatar.id)
       }
       setCloneName('')
+      setCloneDescription('')
+      setCloneVisibility('private')
       setClonePortrait(null)
       setCloneAudio(null)
-      setShowCloneForm(false)
+      setCloneModalOpen(false)
       setStudioNotice(
         result.avatar?.status === 'creating'
-          ? '数字人形象已保存，音色正在云端完成最后训练（约 10–30 秒），就绪后即可直接口播。'
-          : '数字人形象与声音已克隆完成！现在可以在右侧输入文案试听或生成口播视频。',
+          ? '已加入数字人库，音色正在云端完成最后训练（约 10–30 秒），就绪后即可直接口播。'
+          : '已克隆并保存到数字人库！现在可以随时选用它生成口播视频。',
       )
     } catch (error) {
       setCloneError(userError(error.message))
@@ -404,9 +450,51 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     }
   }
 
+  async function handleToggleVisibility(avatar, event) {
+    event?.stopPropagation?.()
+    const nextVisibility = avatar.visibility === 'team' ? 'private' : 'team'
+    try {
+      const result = await updateDigitalHumanAvatar(avatar.id, { visibility: nextVisibility })
+      if (result.avatar) {
+        setAvatars((current) => current.map((item) => item.id === avatar.id ? result.avatar : item))
+      }
+      setStudioNotice(
+        nextVisibility === 'team'
+          ? `「${avatar.name}」已共享至团队数字人库，团队成员现在可以直接选用口播。`
+          : `「${avatar.name}」已设为仅自己可见。`,
+      )
+    } catch (error) {
+      setStudioError(userError(error.message))
+    }
+  }
+
+  async function handleSaveEdit(event) {
+    event.preventDefault()
+    if (!editingAvatar || savingEdit) return
+    const cleanName = editingAvatar.name.trim()
+    if (!cleanName) { setEditError('数字人名称不能为空'); return }
+    setSavingEdit(true)
+    setEditError('')
+    try {
+      const result = await updateDigitalHumanAvatar(editingAvatar.id, {
+        name: cleanName,
+        description: editingAvatar.description.trim(),
+        visibility: editingAvatar.visibility,
+      })
+      if (result.avatar) {
+        setAvatars((current) => current.map((item) => item.id === editingAvatar.id ? result.avatar : item))
+      }
+      setEditingAvatar(null)
+    } catch (error) {
+      setEditError(userError(error.message))
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
   async function handleDeleteAvatar(avatar, event) {
-    event.stopPropagation()
-    if (!window.confirm(`确定删除数字人「${avatar.name}」吗？已生成的历史视频不会被删除。`)) return
+    event?.stopPropagation?.()
+    if (!window.confirm(`确定从数字人库删除「${avatar.name}」吗？已生成的历史视频不会被删除。`)) return
     try {
       await deleteDigitalHumanAvatar(avatar.id)
       setAvatars((current) => {
@@ -513,9 +601,9 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     return (
       <section className="dh-workspace" aria-label="数字人口播工作台">
         <div className="dh-card" style={{ maxWidth: 520, margin: '40px auto', textAlign: 'center', padding: 32 }}>
-          <h2 style={{ margin: '0 0 8px' }}>登录后使用数字人口播</h2>
+          <h2 style={{ margin: '0 0 8px' }}>登录后使用数字人与数字人库</h2>
           <p style={{ margin: '0 0 18px', color: 'var(--dp-secondary)', fontSize: 13.5, lineHeight: 1.6 }}>
-            上传人物正面照与 10 秒以上清晰人声，即可克隆专属数字人形象与声音，并输入文案一键生成对口型口播视频。
+            上传人物正面照与 10 秒以上清晰人声，即可克隆并沉淀到个人或团队数字人库，随时选用生成口播视频。
           </p>
           <button type="button" className="dh-primary-btn" onClick={onLogin}>
             <Icon name="lock" size={15}/>
@@ -528,546 +616,185 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
 
   return (
     <section className="dh-workspace" aria-label="数字人口播工作台">
-      <div className="dh-grid">
-        {/* Left column: Digital Human Avatar Library & Cloning */}
-        <div className="dh-card">
-          <div className="dh-card-head">
-            <div>
-              <h2>我的数字人</h2>
-              <small>上传正面照与人声音频，一次克隆反复口播</small>
-            </div>
+      <div className="dh-shell">
+        <div className="dh-topbar">
+          <div className="dh-view-tabs" role="tablist" aria-label="数字人功能视图">
             <button
               type="button"
-              className={showCloneForm ? 'dh-ghost-btn' : 'dh-primary-btn'}
-              onClick={() => { setShowCloneForm((v) => !v); setCloneError('') }}
+              role="tab"
+              aria-selected={view === 'library'}
+              className={view === 'library' ? 'active' : ''}
+              onClick={() => setView('library')}
             >
-              <Icon name={showCloneForm ? 'x' : 'plus'} size={15}/>
-              {showCloneForm ? '收起' : '克隆数字人'}
+              <Icon name="person" size={15}/>
+              数字人库
+              <span className="dh-count-pill">{avatars.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'studio'}
+              className={view === 'studio' ? 'active' : ''}
+              onClick={() => setView('studio')}
+            >
+              <Icon name="video" size={15}/>
+              口播制作
+              {runningTaskIds.length > 0 && <span className="dh-count-pill">{runningTaskIds.length} 进行中</span>}
             </button>
           </div>
-
-          {showCloneForm && (
-            <form className="dh-clone-form" onSubmit={handleCreateAvatar}>
-              <div className="dh-field">
-                <label htmlFor="dh-avatar-name">
-                  <span>1. 数字人名称</span>
-                  <span className="dh-field-hint">最多 40 字</span>
-                </label>
-                <input
-                  id="dh-avatar-name"
-                  className="dh-input"
-                  maxLength={40}
-                  value={cloneName}
-                  onChange={(event) => setCloneName(event.target.value)}
-                  placeholder="例如：张经理口播、品牌主理人"
-                  disabled={cloning}
-                />
-              </div>
-
-              <div className="dh-field">
-                <span className="dh-field-label">
-                  <span>2. 正面清晰照片</span>
-                  <span className="dh-field-hint">支持 JPG / PNG / WebP</span>
-                </span>
-                <input
-                  ref={portraitInputRef}
-                  type="file"
-                  hidden
-                  accept="image/png,image/jpeg,image/webp,image/*"
-                  onChange={handleSelectPortrait}
-                />
-                <div
-                  className="dh-upload-box"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => !cloning && portraitInputRef.current?.click()}
-                  onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !cloning) { event.preventDefault(); portraitInputRef.current?.click() } }}
-                >
-                  {clonePortrait?.dataUrl ? (
-                    <img className="dh-portrait-thumb" src={clonePortrait.dataUrl} alt="数字人正面照预览"/>
-                  ) : (
-                    <div className="dh-portrait-placeholder"><Icon name="person" size={24}/></div>
-                  )}
-                  <div className="dh-upload-meta">
-                    <b>{clonePortrait ? clonePortrait.name : '点击上传人物正面照'}</b>
-                    <span>建议正脸平视、五官无遮挡、光线均匀的半身或特写照片，上传时自动高清压缩。</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="dh-field">
-                <span className="dh-field-label">
-                  <span>3. 声音来源</span>
-                </span>
-                <div className="dh-tabs" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={cloneVoiceMode === 'clone'}
-                    className={cloneVoiceMode === 'clone' ? 'active' : ''}
-                    onClick={() => setCloneVoiceMode('clone')}
-                    disabled={cloning}
-                  >
-                    声音克隆（推荐）
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={cloneVoiceMode === 'preset'}
-                    className={cloneVoiceMode === 'preset' ? 'active' : ''}
-                    onClick={() => setCloneVoiceMode('preset')}
-                    disabled={cloning}
-                  >
-                    内置中文音色
-                  </button>
-                </div>
-              </div>
-
-              {cloneVoiceMode === 'clone' ? (
-                <div className="dh-field">
-                  <span className="dh-field-label">
-                    <span>人声克隆样本</span>
-                    <span className="dh-field-hint">10 秒 – 5 分钟清晰无伴奏人声</span>
-                  </span>
-                  <input
-                    ref={sampleAudioInputRef}
-                    type="file"
-                    hidden
-                    accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm"
-                    onChange={(event) => handleSelectAudioFile(event, 'clone')}
-                  />
-                  <div className="dh-audio-actions">
-                    <button
-                      type="button"
-                      className="dh-ghost-btn"
-                      onClick={() => sampleAudioInputRef.current?.click()}
-                      disabled={cloning || cloneRecorder.recording}
-                    >
-                      <Icon name="upload" size={14}/>
-                      上传音频文件
-                    </button>
-                    <button
-                      type="button"
-                      className={`dh-ghost-btn dh-record-btn ${cloneRecorder.recording ? 'is-recording' : ''}`}
-                      onClick={cloneRecorder.toggle}
-                      disabled={cloning}
-                    >
-                      <Icon name={cloneRecorder.recording ? 'x' : 'spark'} size={14}/>
-                      {cloneRecorder.recording ? `停止录音 ${formatClock(cloneRecorder.seconds)}` : '麦克风现场录制'}
-                    </button>
-                  </div>
-                  {cloneAudio && (
-                    <div className="dh-audio-preview">
-                      <div className="dh-audio-preview-top">
-                        <span>{cloneAudio.name}</span>
-                        <span>{cloneAudio.duration ? `时长 ${formatDuration(cloneAudio.duration)}` : '已就绪'}</span>
-                      </div>
-                      <audio controls src={cloneAudio.dataUrl} preload="metadata"/>
-                    </div>
-                  )}
-                  <label htmlFor="dh-clone-model">
-                    <span>音色模型</span>
-                  </label>
-                  <select
-                    id="dh-clone-model"
-                    className="dh-select"
-                    value={cloneVoiceModel}
-                    onChange={(event) => setCloneVoiceModel(event.target.value)}
-                    disabled={cloning}
-                  >
-                    {VOICE_MODEL_OPTIONS.map((option) => (
-                      <option key={option.value} value={option.value}>{option.label}</option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div className="dh-field">
-                  <label htmlFor="dh-preset-voice">
-                    <span>选择内置中文音色</span>
-                    <span className="dh-field-hint">创建不扣积分</span>
-                  </label>
-                  <select
-                    id="dh-preset-voice"
-                    className="dh-select"
-                    value={clonePresetVoiceId}
-                    onChange={(event) => setClonePresetVoiceId(event.target.value)}
-                    disabled={cloning}
-                  >
-                    {presetVoices.map((voice) => (
-                      <option key={voice.id} value={voice.id}>{voice.label} · {voice.desc}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {cloneError && <div className="dh-alert is-error" role="alert">{cloneError}</div>}
-
-              <button type="submit" className="dh-primary-btn" disabled={cloning || cloneRecorder.recording}>
-                {cloning
-                  ? '正在上传并克隆音色，请稍候…'
-                  : cloneVoiceMode === 'clone'
-                    ? `一键克隆数字人（${pricing.cloneCredits} 积分）`
-                    : '保存数字人形象（免费）'}
-              </button>
-            </form>
-          )}
-
-          {loading ? (
-            <div className="dh-empty">正在加载数字人形象库…</div>
-          ) : avatars.length === 0 ? (
-            <div className="dh-empty">
-              还没有保存的数字人。<br/>
-              在上方上传一张正面照片和一段 10 秒以上清晰人声，即可克隆专属数字人。
-            </div>
-          ) : (
-            <div className="dh-avatar-list">
-              {avatars.map((avatar) => {
-                const status = avatarStatusMeta(avatar)
-                const isSelected = avatar.id === selectedAvatarId
-                return (
-                  <div
-                    key={avatar.id}
-                    className={`dh-avatar-item ${isSelected ? 'active' : ''}`}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setSelectedAvatarId(avatar.id)}
-                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedAvatarId(avatar.id) } }}
-                  >
-                    <img src={avatar.portraitUrl} alt={avatar.name}/>
-                    <div className="dh-avatar-body">
-                      <div className="dh-avatar-title">
-                        <b>{avatar.name}</b>
-                        <span className={`dh-badge ${status.cls}`}>{status.text}</span>
-                      </div>
-                      <div className="dh-avatar-meta">
-                        <span>{avatar.voiceModel === 'speech-2.8-turbo' ? '极速音色' : '高清音色'}</span>
-                        {avatar.sampleDurationSeconds ? <span>· 样本 {formatDuration(avatar.sampleDurationSeconds)}</span> : null}
-                      </div>
-                      <div className="dh-avatar-actions" onClick={(event) => event.stopPropagation()}>
-                        {avatar.sampleAudioUrl && (
-                          <audio controls src={avatar.sampleAudioUrl} preload="none"/>
-                        )}
-                        <button
-                          type="button"
-                          className="dh-icon-btn"
-                          title="删除数字人"
-                          aria-label={`删除数字人 ${avatar.name}`}
-                          onClick={(event) => handleDeleteAvatar(avatar, event)}
-                        >
-                          <Icon name="trash" size={14}/>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+          <button type="button" className="dh-primary-btn" onClick={openCloneModal}>
+            <Icon name="plus" size={15}/>
+            克隆新数字人
+          </button>
         </div>
 
-        {/* Right column: Oral Broadcast Composer + Task History */}
-        <div className="dh-main-stack">
+        {studioNotice && view === 'library' && (
+          <div className="dh-alert is-info" role="status" style={{ marginTop: 0 }}>{studioNotice}</div>
+        )}
+        {studioError && view === 'library' && (
+          <div className="dh-alert is-error" role="alert" style={{ marginTop: 0 }}>{studioError}</div>
+        )}
+
+        {view === 'library' ? (
           <div className="dh-card">
-            <div className="dh-card-head">
-              <div>
-                <h2>口播视频制作</h2>
-                <small>选择左侧数字人，输入口播文案或直接上传配音，自动对口型生成视频</small>
-              </div>
-              <div className="dh-tabs" role="tablist">
+            <div className="dh-library-toolbar">
+              <div className="dh-tabs" role="tablist" aria-label="数字人库分类">
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={audioSource === 'tts'}
-                  className={audioSource === 'tts' ? 'active' : ''}
-                  onClick={() => { setAudioSource('tts'); setStudioError('') }}
+                  aria-selected={libraryScope === 'all'}
+                  className={libraryScope === 'all' ? 'active' : ''}
+                  onClick={() => setLibraryScope('all')}
                 >
-                  文字转口播
+                  全部（{avatars.length}）
                 </button>
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={audioSource === 'upload'}
-                  className={audioSource === 'upload' ? 'active' : ''}
-                  onClick={() => { setAudioSource('upload'); setStudioError('') }}
+                  aria-selected={libraryScope === 'mine'}
+                  className={libraryScope === 'mine' ? 'active' : ''}
+                  onClick={() => setLibraryScope('mine')}
                 >
-                  直接上传配音
+                  我的数字人（{myAvatarCount}）
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={libraryScope === 'team'}
+                  className={libraryScope === 'team' ? 'active' : ''}
+                  onClick={() => setLibraryScope('team')}
+                >
+                  团队共享（{teamAvatarCount}）
                 </button>
               </div>
-            </div>
-
-            {selectedAvatar ? (
-              <div className="dh-selected-bar">
-                <div className="dh-selected-info">
-                  <img src={selectedAvatar.portraitUrl} alt={selectedAvatar.name}/>
-                  <div>
-                    <b>{selectedAvatar.name}</b>
-                    <span>
-                      {selectedAvatar.mode === 'cloned'
-                        ? '使用该人物专属克隆音色进行口播'
-                        : `使用内置音色：${selectedAvatar.voiceLabel || '中文主播'}`}
-                    </span>
-                  </div>
-                </div>
-                <span className={`dh-badge ${avatarStatusMeta(selectedAvatar).cls}`}>
-                  {avatarStatusMeta(selectedAvatar).text}
-                </span>
-              </div>
-            ) : (
-              <div className="dh-empty" style={{ marginBottom: 14 }}>
-                请先在左侧选择或克隆一个数字人形象。
-              </div>
-            )}
-
-            {audioSource === 'tts' ? (
-              <div className="dh-field" style={{ gap: 12 }}>
-                <div className="dh-field">
-                  <label htmlFor="dh-script-input">
-                    <span>口播文案</span>
-                    <span className="dh-field-hint">
-                      {script.trim().length} / 1000 字
-                      {estimatedDuration > 0 ? ` · 预计约 ${formatDuration(estimatedDuration)}` : ''}
-                    </span>
-                  </label>
-                  <textarea
-                    id="dh-script-input"
-                    className="dh-textarea"
-                    maxLength={1000}
-                    value={script}
-                    onChange={(event) => { setScript(event.target.value); setStudioError('') }}
-                    placeholder="输入你想让数字人播报的口播稿，例如：大家好，欢迎来到我们的品牌焕新分享会，今天为大家介绍三项贴心社区服务……"
-                    disabled={submitting}
-                  />
-                </div>
-
-                <div className="dh-controls-row">
-                  <div className="dh-field">
-                    <label htmlFor="dh-speed-select"><span>语速调节</span></label>
-                    <select
-                      id="dh-speed-select"
-                      className="dh-select"
-                      value={speed}
-                      onChange={(event) => setSpeed(Number(event.target.value))}
-                      disabled={submitting || previewing}
-                    >
-                      {SPEED_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="dh-field">
-                    <label htmlFor="dh-voice-model-select"><span>合成音质</span></label>
-                    <select
-                      id="dh-voice-model-select"
-                      className="dh-select"
-                      value={voiceModel}
-                      onChange={(event) => setVoiceModel(event.target.value)}
-                      disabled={submitting || previewing}
-                    >
-                      {VOICE_MODEL_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>{option.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {activePreview && (
-                  <div className="dh-audio-preview">
-                    <div className="dh-audio-preview-top">
-                      <span>克隆配音试听已生成（生成视频将直接复用本段音频）</span>
-                      <span>实际时长 {formatDuration(activePreview.durationSeconds)} · 预计视频 {activePreview.estimatedVideoCredits} 积分</span>
-                    </div>
-                    <audio controls src={activePreview.audioUrl} preload="metadata"/>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="dh-field">
-                <span className="dh-field-label">
-                  <span>口播配音文件</span>
-                  <span className="dh-field-hint">支持 MP3 / WAV / M4A 或现场录音，最长 3 分钟</span>
-                </span>
+              <div className="dh-search-wrap">
+                <Icon name="search" size={15}/>
                 <input
-                  ref={directAudioInputRef}
-                  type="file"
-                  hidden
-                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm"
-                  onChange={(event) => handleSelectAudioFile(event, 'direct')}
+                  className="dh-search-input"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="搜索数字人名称、角色或创建人…"
+                  aria-label="搜索数字人"
                 />
-                <div className="dh-audio-actions">
-                  <button
-                    type="button"
-                    className="dh-ghost-btn"
-                    onClick={() => directAudioInputRef.current?.click()}
-                    disabled={submitting || directRecorder.recording}
-                  >
-                    <Icon name="upload" size={14}/>
-                    上传配音音频
-                  </button>
-                  <button
-                    type="button"
-                    className={`dh-ghost-btn dh-record-btn ${directRecorder.recording ? 'is-recording' : ''}`}
-                    onClick={directRecorder.toggle}
-                    disabled={submitting}
-                  >
-                    <Icon name={directRecorder.recording ? 'x' : 'spark'} size={14}/>
-                    {directRecorder.recording ? `停止录音 ${formatClock(directRecorder.seconds)}` : '麦克风直接录制口播'}
-                  </button>
-                </div>
-                {directAudio && (
-                  <div className="dh-audio-preview">
-                    <div className="dh-audio-preview-top">
-                      <span>{directAudio.name}</span>
-                      <span>{directAudio.duration ? `时长 ${formatDuration(directAudio.duration)}` : '已就绪'}</span>
-                    </div>
-                    <audio controls src={directAudio.dataUrl} preload="metadata"/>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="dh-field" style={{ marginTop: 12 }}>
-              <label htmlFor="dh-motion-prompt">
-                <span>表情与动作描述（选填）</span>
-                <span className="dh-field-hint">留空则默认自然微笑稳重口播</span>
-              </label>
-              <input
-                id="dh-motion-prompt"
-                className="dh-input"
-                maxLength={500}
-                value={motionPrompt}
-                onChange={(event) => setMotionPrompt(event.target.value)}
-                placeholder="例如：自然微笑面对镜头讲解，轻微点头，不要过多手部动作"
-                disabled={submitting}
-              />
-            </div>
-
-            {studioError && <div className="dh-alert is-error" role="alert">{studioError}</div>}
-            {studioNotice && <div className="dh-alert is-info" role="status">{studioNotice}</div>}
-
-            <div className="dh-submit-bar">
-              <div className="dh-cost-note">
-                按输入音频实际时长计费：{pricing.videoCreditsPerSecond} 积分 / 秒
-                {estimatedVideoCredits > 0 ? `（本次预计约 ${estimatedVideoCredits} 积分）` : ''}
-                <br/>
-                数字人对口型预计需 8–10 分钟，失败自动全额退回积分。
-              </div>
-              <div className="dh-submit-actions">
-                {audioSource === 'tts' && (
-                  <button
-                    type="button"
-                    className="dh-ghost-btn"
-                    onClick={handlePreviewSpeech}
-                    disabled={!selectedAvatar || selectedAvatar.status !== 'ready' || !script.trim() || previewing || submitting}
-                  >
-                    {previewing ? '合成配音中…' : `试听配音（${pricing.speechCredits} 积分）`}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="dh-primary-btn"
-                  onClick={handleGenerateVideo}
-                  disabled={
-                    !selectedAvatar
-                    || submitting
-                    || previewing
-                    || (audioSource === 'tts' && (selectedAvatar.status !== 'ready' || !script.trim()))
-                    || (audioSource === 'upload' && !directAudio?.dataUrl)
-                  }
-                >
-                  <Icon name="video" size={15}/>
-                  {submitting
-                    ? '正在提交口播任务…'
-                    : estimatedVideoCredits > 0
-                      ? `生成口播视频（约 ${estimatedVideoCredits} 积分）`
-                      : '生成口播视频'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="dh-card">
-            <div className="dh-card-head">
-              <div>
-                <h2>口播作品记录</h2>
-                <small>进行中的任务每 5 秒自动刷新进度</small>
               </div>
             </div>
 
-            {tasks.length === 0 ? (
+            {loading ? (
+              <div className="dh-empty">正在加载数字人库…</div>
+            ) : filteredAvatars.length === 0 ? (
               <div className="dh-empty">
-                还没有生成过数字人口播视频。完成上方文案后点击「生成口播视频」即可开始。
+                {avatars.length === 0 ? (
+                  <>
+                    数字人库还没有形象。<br/>
+                    点击右上角「克隆新数字人」，上传正面照片和 10 秒以上清晰人声，即可保存并随时复用（也支持一键共享给团队使用）。
+                    <div style={{ marginTop: 14 }}>
+                      <button type="button" className="dh-primary-btn" onClick={openCloneModal}>
+                        <Icon name="plus" size={15}/>
+                        立即克隆第一个数字人
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  '当前筛选条件下暂无匹配的数字人形象。'
+                )}
               </div>
             ) : (
-              <div className="dh-task-list">
-                {tasks.map((task) => {
-                  const status = taskStatusMeta(task)
-                  const elapsedSec = Math.max(0, Math.floor((nowTick - (task.createdAt || nowTick)) / 1000))
+              <div className="dh-library-grid">
+                {filteredAvatars.map((avatar) => {
+                  const status = avatarStatusMeta(avatar)
+                  const isSelected = avatar.id === selectedAvatarId
                   return (
-                    <article key={task.id} className="dh-task-card">
-                      <div className="dh-task-head">
-                        <b>{task.avatarName}</b>
-                        <span className={`dh-badge ${status.cls}`}>{status.text}</span>
+                    <article key={avatar.id} className={`dh-lib-card ${isSelected ? 'active' : ''}`}>
+                      <div className="dh-lib-cover">
+                        <img src={avatar.portraitUrl} alt={avatar.name}/>
+                        <div className="dh-lib-cover-badges">
+                          <span className={`dh-badge ${avatar.visibility === 'team' ? 'is-team' : 'is-private'}`}>
+                            {avatar.visibility === 'team' ? '团队共享' : '仅自己可见'}
+                          </span>
+                          <span className={`dh-badge ${status.cls}`}>{status.text}</span>
+                        </div>
                       </div>
-                      <div className="dh-task-media">
-                        {task.status === 'COMPLETED' && task.videoUrl ? (
-                          <video controls playsInline poster={task.portraitUrl || undefined} src={task.videoUrl}/>
-                        ) : (
-                          <div className="dh-task-pending">
-                            {task.portraitUrl && <img src={task.portraitUrl} alt={task.avatarName}/>}
-                            <div className="dh-task-pending-inner">
-                              {ACTIVE_TASK_STATUSES.has(task.status) && <span className="dh-spinner" role="status" aria-label="生成中"/>}
-                              <b>{task.status === 'FAILED' ? '生成失败' : '正在生成数字人口播视频…'}</b>
-                              <span>
-                                {task.status === 'FAILED'
-                                  ? (task.error || '请稍后重试')
-                                  : `已用时 ${formatDuration(elapsedSec)} · 预计约 10 分钟`}
-                              </span>
-                            </div>
-                          </div>
+                      <div className="dh-lib-body">
+                        <div className="dh-lib-title">
+                          <b title={avatar.name}>{avatar.name}</b>
+                        </div>
+                        {avatar.description && <p className="dh-lib-desc">{avatar.description}</p>}
+                        <div className="dh-lib-meta">
+                          <span>创建人：{avatar.ownerLabel}</span>
+                          <span>· {avatar.voiceModel === 'speech-2.8-turbo' ? '极速音色' : '高清音色'}</span>
+                          {avatar.sampleDurationSeconds ? <span>· 样本 {formatDuration(avatar.sampleDurationSeconds)}</span> : null}
+                        </div>
+                        {avatar.sampleAudioUrl && (
+                          <audio className="dh-lib-audio" controls src={avatar.sampleAudioUrl} preload="none"/>
                         )}
                       </div>
-                      {task.script && <p className="dh-task-script">{task.script}</p>}
-                      <div className="dh-task-foot">
-                        <span>
-                          {task.audioDurationSeconds ? `音频 ${formatDuration(task.audioDurationSeconds)}` : '口播视频'}
-                          {task.refunded ? ' · 积分已退回' : task.chargedCredits ? ` · ${task.chargedCredits} 积分` : ''}
-                        </span>
-                        <div className="dh-task-actions">
-                          {task.status === 'COMPLETED' && task.videoUrl && (
-                            <a
-                              className="dh-link-btn"
-                              href={task.videoUrl}
-                              download={`${task.avatarName || '数字人口播'}.mp4`}
-                            >
-                              <Icon name="download" size={13}/>
-                              下载
-                            </a>
-                          )}
-                          {task.status === 'FAILED' && task.script && (
+                      <div className="dh-lib-foot">
+                        <button
+                          type="button"
+                          className="dh-primary-btn"
+                          onClick={() => pickAvatarForBroadcast(avatar)}
+                        >
+                          <Icon name="video" size={14}/>
+                          去口播
+                        </button>
+                        {avatar.canManage && (
+                          <>
                             <button
                               type="button"
-                              className="dh-link-btn"
+                              className="dh-ghost-btn is-compact"
+                              title={avatar.visibility === 'team' ? '改为仅自己可见' : '共享给团队成员选用'}
+                              onClick={(event) => handleToggleVisibility(avatar, event)}
+                            >
+                              {avatar.visibility === 'team' ? '取消共享' : '共享团队'}
+                            </button>
+                            <button
+                              type="button"
+                              className="dh-icon-btn"
+                              title="编辑信息"
+                              aria-label={`编辑数字人 ${avatar.name}`}
                               onClick={() => {
-                                setAudioSource('tts')
-                                setScript(task.script)
-                                if (task.avatarId) setSelectedAvatarId(task.avatarId)
+                                setEditError('')
+                                setEditingAvatar({
+                                  id: avatar.id,
+                                  name: avatar.name,
+                                  description: avatar.description || '',
+                                  visibility: avatar.visibility,
+                                })
                               }}
                             >
-                              <Icon name="redo" size={13}/>
-                              重写
+                              <Icon name="edit" size={14}/>
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            className="dh-icon-btn"
-                            title="删除记录"
-                            aria-label="删除口播任务"
-                            onClick={() => handleDeleteTask(task)}
-                          >
-                            <Icon name="trash" size={14}/>
-                          </button>
-                        </div>
+                            <button
+                              type="button"
+                              className="dh-icon-btn is-danger"
+                              title="删除数字人"
+                              aria-label={`删除数字人 ${avatar.name}`}
+                              onClick={(event) => handleDeleteAvatar(avatar, event)}
+                            >
+                              <Icon name="trash" size={14}/>
+                            </button>
+                          </>
+                        )}
                       </div>
                     </article>
                   )
@@ -1075,8 +802,724 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
               </div>
             )}
           </div>
-        </div>
+        ) : (
+          <div className="dh-grid">
+            {/* Left column: Quick Digital Human Library Picker */}
+            <div className="dh-card">
+              <div className="dh-card-head">
+                <div>
+                  <h2>数字人库</h2>
+                  <small>点击选择要出镜口播的数字人</small>
+                </div>
+                <button type="button" className="dh-ghost-btn is-compact" onClick={() => setView('library')}>
+                  管理库
+                </button>
+              </div>
+
+              <div className="dh-picker-controls">
+                <div className="dh-tabs" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={libraryScope === 'all'}
+                    className={libraryScope === 'all' ? 'active' : ''}
+                    onClick={() => setLibraryScope('all')}
+                  >
+                    全部
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={libraryScope === 'mine'}
+                    className={libraryScope === 'mine' ? 'active' : ''}
+                    onClick={() => setLibraryScope('mine')}
+                  >
+                    我的
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={libraryScope === 'team'}
+                    className={libraryScope === 'team' ? 'active' : ''}
+                    onClick={() => setLibraryScope('team')}
+                  >
+                    团队共享
+                  </button>
+                </div>
+                <div className="dh-search-wrap" style={{ maxWidth: 'none' }}>
+                  <Icon name="search" size={14}/>
+                  <input
+                    className="dh-search-input"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="快速筛选数字人…"
+                    aria-label="筛选数字人"
+                  />
+                </div>
+              </div>
+
+              {loading ? (
+                <div className="dh-empty">正在加载数字人库…</div>
+              ) : filteredAvatars.length === 0 ? (
+                <div className="dh-empty">
+                  暂无可选数字人。
+                  <div style={{ marginTop: 10 }}>
+                    <button type="button" className="dh-primary-btn" onClick={openCloneModal}>
+                      <Icon name="plus" size={14}/>
+                      克隆新数字人
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="dh-avatar-list">
+                  {filteredAvatars.map((avatar) => {
+                    const status = avatarStatusMeta(avatar)
+                    const isSelected = avatar.id === selectedAvatarId
+                    return (
+                      <div
+                        key={avatar.id}
+                        className={`dh-avatar-item ${isSelected ? 'active' : ''}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedAvatarId(avatar.id)}
+                        onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedAvatarId(avatar.id) } }}
+                      >
+                        <img src={avatar.portraitUrl} alt={avatar.name}/>
+                        <div className="dh-avatar-body">
+                          <div className="dh-avatar-title">
+                            <b>{avatar.name}</b>
+                            <span className={`dh-badge ${status.cls}`}>{status.text}</span>
+                          </div>
+                          <div className="dh-avatar-meta">
+                            <span>{avatar.visibility === 'team' ? '团队共享' : '个人'}</span>
+                            <span>· {avatar.ownerLabel}</span>
+                          </div>
+                          {avatar.description && (
+                            <div className="dh-avatar-meta" style={{ opacity: .85 }}>
+                              <span>{avatar.description}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+
+              <div className="dh-picker-footer">
+                <span className="dh-field-hint">共 {avatars.length} 个可用数字人</span>
+                <button type="button" className="dh-ghost-btn is-compact" onClick={openCloneModal}>
+                  <Icon name="plus" size={13}/>
+                  新增数字人
+                </button>
+              </div>
+            </div>
+
+            {/* Right column: Oral Broadcast Composer + Task History */}
+            <div className="dh-main-stack">
+              <div className="dh-card">
+                <div className="dh-card-head">
+                  <div>
+                    <h2>口播视频制作</h2>
+                    <small>输入口播文案或直接上传配音，自动驱动数字人对口型</small>
+                  </div>
+                  <div className="dh-tabs" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={audioSource === 'tts'}
+                      className={audioSource === 'tts' ? 'active' : ''}
+                      onClick={() => { setAudioSource('tts'); setStudioError('') }}
+                    >
+                      文字转口播
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={audioSource === 'upload'}
+                      className={audioSource === 'upload' ? 'active' : ''}
+                      onClick={() => { setAudioSource('upload'); setStudioError('') }}
+                    >
+                      直接上传配音
+                    </button>
+                  </div>
+                </div>
+
+                {selectedAvatar ? (
+                  <div className="dh-selected-bar">
+                    <div className="dh-selected-info">
+                      <img src={selectedAvatar.portraitUrl} alt={selectedAvatar.name}/>
+                      <div>
+                        <b>{selectedAvatar.name}</b>
+                        <span>
+                          {selectedAvatar.mode === 'cloned'
+                            ? '使用该人物专属克隆音色进行口播'
+                            : `使用内置音色：${selectedAvatar.voiceLabel || '中文主播'}`}
+                          {selectedAvatar.visibility === 'team' ? ' · 来自团队共享库' : ''}
+                        </span>
+                      </div>
+                    </div>
+                    <span className={`dh-badge ${avatarStatusMeta(selectedAvatar).cls}`}>
+                      {avatarStatusMeta(selectedAvatar).text}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="dh-empty" style={{ marginBottom: 14 }}>
+                    请先从左侧数字人库选择一个形象，或点击右上角「克隆新数字人」。
+                  </div>
+                )}
+
+                {audioSource === 'tts' ? (
+                  <div className="dh-field" style={{ gap: 12 }}>
+                    <div className="dh-field">
+                      <label htmlFor="dh-script-input">
+                        <span>口播文案</span>
+                        <span className="dh-field-hint">
+                          {script.trim().length} / 1000 字
+                          {estimatedDuration > 0 ? ` · 预计约 ${formatDuration(estimatedDuration)}` : ''}
+                        </span>
+                      </label>
+                      <textarea
+                        id="dh-script-input"
+                        className="dh-textarea"
+                        maxLength={1000}
+                        value={script}
+                        onChange={(event) => { setScript(event.target.value); setStudioError('') }}
+                        placeholder="输入你想让数字人播报的口播稿，例如：大家好，欢迎来到我们的品牌焕新分享会，今天为大家介绍三项贴心社区服务……"
+                        disabled={submitting}
+                      />
+                    </div>
+
+                    <div className="dh-controls-row">
+                      <div className="dh-field">
+                        <label htmlFor="dh-speed-select"><span>语速调节</span></label>
+                        <select
+                          id="dh-speed-select"
+                          className="dh-select"
+                          value={speed}
+                          onChange={(event) => setSpeed(Number(event.target.value))}
+                          disabled={submitting || previewing}
+                        >
+                          {SPEED_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="dh-field">
+                        <label htmlFor="dh-voice-model-select"><span>合成音质</span></label>
+                        <select
+                          id="dh-voice-model-select"
+                          className="dh-select"
+                          value={voiceModel}
+                          onChange={(event) => setVoiceModel(event.target.value)}
+                          disabled={submitting || previewing}
+                        >
+                          {VOICE_MODEL_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>{option.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {activePreview && (
+                      <div className="dh-audio-preview">
+                        <div className="dh-audio-preview-top">
+                          <span>克隆配音试听已生成（生成视频将直接复用本段音频）</span>
+                          <span>实际时长 {formatDuration(activePreview.durationSeconds)} · 预计视频 {activePreview.estimatedVideoCredits} 积分</span>
+                        </div>
+                        <audio controls src={activePreview.audioUrl} preload="metadata"/>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="dh-field">
+                    <span className="dh-field-label">
+                      <span>口播配音文件</span>
+                      <span className="dh-field-hint">支持 MP3 / WAV / M4A 或现场录音，最长 3 分钟</span>
+                    </span>
+                    <input
+                      ref={directAudioInputRef}
+                      type="file"
+                      hidden
+                      accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm"
+                      onChange={(event) => handleSelectAudioFile(event, 'direct')}
+                    />
+                    <div className="dh-audio-actions">
+                      <button
+                        type="button"
+                        className="dh-ghost-btn"
+                        onClick={() => directAudioInputRef.current?.click()}
+                        disabled={submitting || directRecorder.recording}
+                      >
+                        <Icon name="upload" size={14}/>
+                        上传配音音频
+                      </button>
+                      <button
+                        type="button"
+                        className={`dh-ghost-btn dh-record-btn ${directRecorder.recording ? 'is-recording' : ''}`}
+                        onClick={directRecorder.toggle}
+                        disabled={submitting}
+                      >
+                        <Icon name={directRecorder.recording ? 'x' : 'spark'} size={14}/>
+                        {directRecorder.recording ? `停止录音 ${formatClock(directRecorder.seconds)}` : '麦克风直接录制口播'}
+                      </button>
+                    </div>
+                    {directAudio && (
+                      <div className="dh-audio-preview">
+                        <div className="dh-audio-preview-top">
+                          <span>{directAudio.name}</span>
+                          <span>{directAudio.duration ? `时长 ${formatDuration(directAudio.duration)}` : '已就绪'}</span>
+                        </div>
+                        <audio controls src={directAudio.dataUrl} preload="metadata"/>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="dh-field" style={{ marginTop: 12 }}>
+                  <label htmlFor="dh-motion-prompt">
+                    <span>表情与动作描述（选填）</span>
+                    <span className="dh-field-hint">留空则默认自然微笑稳重口播</span>
+                  </label>
+                  <input
+                    id="dh-motion-prompt"
+                    className="dh-input"
+                    maxLength={500}
+                    value={motionPrompt}
+                    onChange={(event) => setMotionPrompt(event.target.value)}
+                    placeholder="例如：自然微笑面对镜头讲解，轻微点头，不要过多手部动作"
+                    disabled={submitting}
+                  />
+                </div>
+
+                {studioError && <div className="dh-alert is-error" role="alert">{studioError}</div>}
+                {studioNotice && <div className="dh-alert is-info" role="status">{studioNotice}</div>}
+
+                <div className="dh-submit-bar">
+                  <div className="dh-cost-note">
+                    按输入音频实际时长计费：{pricing.videoCreditsPerSecond} 积分 / 秒
+                    {estimatedVideoCredits > 0 ? `（本次预计约 ${estimatedVideoCredits} 积分）` : ''}
+                    <br/>
+                    数字人对口型预计需 8–10 分钟，失败自动全额退回积分。
+                  </div>
+                  <div className="dh-submit-actions">
+                    {audioSource === 'tts' && (
+                      <button
+                        type="button"
+                        className="dh-ghost-btn"
+                        onClick={handlePreviewSpeech}
+                        disabled={!selectedAvatar || selectedAvatar.status !== 'ready' || !script.trim() || previewing || submitting}
+                      >
+                        {previewing ? '合成配音中…' : `试听配音（${pricing.speechCredits} 积分）`}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="dh-primary-btn"
+                      onClick={handleGenerateVideo}
+                      disabled={
+                        !selectedAvatar
+                        || submitting
+                        || previewing
+                        || (audioSource === 'tts' && (selectedAvatar.status !== 'ready' || !script.trim()))
+                        || (audioSource === 'upload' && !directAudio?.dataUrl)
+                      }
+                    >
+                      <Icon name="video" size={15}/>
+                      {submitting
+                        ? '正在提交口播任务…'
+                        : estimatedVideoCredits > 0
+                          ? `生成口播视频（约 ${estimatedVideoCredits} 积分）`
+                          : '生成口播视频'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="dh-card">
+                <div className="dh-card-head">
+                  <div>
+                    <h2>口播作品记录</h2>
+                    <small>进行中的任务每 5 秒自动刷新进度</small>
+                  </div>
+                </div>
+
+                {tasks.length === 0 ? (
+                  <div className="dh-empty">
+                    还没有生成过数字人口播视频。完成上方文案后点击「生成口播视频」即可开始。
+                  </div>
+                ) : (
+                  <div className="dh-task-list">
+                    {tasks.map((task) => {
+                      const status = taskStatusMeta(task)
+                      const elapsedSec = Math.max(0, Math.floor((nowTick - (task.createdAt || nowTick)) / 1000))
+                      return (
+                        <article key={task.id} className="dh-task-card">
+                          <div className="dh-task-head">
+                            <b>{task.avatarName}</b>
+                            <span className={`dh-badge ${status.cls}`}>{status.text}</span>
+                          </div>
+                          <div className="dh-task-media">
+                            {task.status === 'COMPLETED' && task.videoUrl ? (
+                              <video controls playsInline poster={task.portraitUrl || undefined} src={task.videoUrl}/>
+                            ) : (
+                              <div className="dh-task-pending">
+                                {task.portraitUrl && <img src={task.portraitUrl} alt={task.avatarName}/>}
+                                <div className="dh-task-pending-inner">
+                                  {ACTIVE_TASK_STATUSES.has(task.status) && <span className="dh-spinner" role="status" aria-label="生成中"/>}
+                                  <b>{task.status === 'FAILED' ? '生成失败' : '正在生成数字人口播视频…'}</b>
+                                  <span>
+                                    {task.status === 'FAILED'
+                                      ? (task.error || '请稍后重试')
+                                      : `已用时 ${formatDuration(elapsedSec)} · 预计约 10 分钟`}
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                          {task.script && <p className="dh-task-script">{task.script}</p>}
+                          <div className="dh-task-foot">
+                            <span>
+                              {task.audioDurationSeconds ? `音频 ${formatDuration(task.audioDurationSeconds)}` : '口播视频'}
+                              {task.refunded ? ' · 积分已退回' : task.chargedCredits ? ` · ${task.chargedCredits} 积分` : ''}
+                            </span>
+                            <div className="dh-task-actions">
+                              {task.status === 'COMPLETED' && task.videoUrl && (
+                                <a
+                                  className="dh-link-btn"
+                                  href={task.videoUrl}
+                                  download={`${task.avatarName || '数字人口播'}.mp4`}
+                                >
+                                  <Icon name="download" size={13}/>
+                                  下载
+                                </a>
+                              )}
+                              {task.status === 'FAILED' && task.script && (
+                                <button
+                                  type="button"
+                                  className="dh-link-btn"
+                                  onClick={() => {
+                                    setAudioSource('tts')
+                                    setScript(task.script)
+                                    if (task.avatarId) setSelectedAvatarId(task.avatarId)
+                                  }}
+                                >
+                                  <Icon name="redo" size={13}/>
+                                  重写
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="dh-icon-btn is-danger"
+                                title="删除记录"
+                                aria-label="删除口播任务"
+                                onClick={() => handleDeleteTask(task)}
+                              >
+                                <Icon name="trash" size={14}/>
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Clone New Digital Human Modal */}
+      {cloneModalOpen && (
+        <div
+          className="dh-modal-scrim"
+          onMouseDown={(event) => { if (event.target === event.currentTarget && !cloning) setCloneModalOpen(false) }}
+        >
+          <form className="dh-modal" role="dialog" aria-modal="true" aria-label="克隆新数字人" onSubmit={handleCreateAvatar}>
+            <div className="dh-modal-head">
+              <h3>克隆新数字人</h3>
+              <button
+                type="button"
+                className="dh-icon-btn"
+                aria-label="关闭弹窗"
+                disabled={cloning}
+                onClick={() => setCloneModalOpen(false)}
+              >
+                <Icon name="x" size={15}/>
+              </button>
+            </div>
+
+            <div className="dh-field">
+              <label htmlFor="dh-avatar-name">
+                <span>1. 数字人名称</span>
+                <span className="dh-field-hint">最多 40 字</span>
+              </label>
+              <input
+                id="dh-avatar-name"
+                className="dh-input"
+                maxLength={40}
+                value={cloneName}
+                onChange={(event) => setCloneName(event.target.value)}
+                placeholder="例如：张经理口播、研选家主理人"
+                disabled={cloning}
+              />
+            </div>
+
+            <div className="dh-field">
+              <label htmlFor="dh-avatar-desc">
+                <span>角色 / 适用场景备注（选填）</span>
+                <span className="dh-field-hint">方便团队在数字人库检索</span>
+              </label>
+              <input
+                id="dh-avatar-desc"
+                className="dh-input"
+                maxLength={80}
+                value={cloneDescription}
+                onChange={(event) => setCloneDescription(event.target.value)}
+                placeholder="例如：适用于社区活动宣讲、门店战报播报"
+                disabled={cloning}
+              />
+            </div>
+
+            <div className="dh-field">
+              <span className="dh-field-label">
+                <span>2. 正面清晰照片</span>
+                <span className="dh-field-hint">支持 JPG / PNG / WebP</span>
+              </span>
+              <input
+                ref={portraitInputRef}
+                type="file"
+                hidden
+                accept="image/png,image/jpeg,image/webp,image/*"
+                onChange={handleSelectPortrait}
+              />
+              <div
+                className="dh-upload-box"
+                role="button"
+                tabIndex={0}
+                onClick={() => !cloning && portraitInputRef.current?.click()}
+                onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !cloning) { event.preventDefault(); portraitInputRef.current?.click() } }}
+              >
+                {clonePortrait?.dataUrl ? (
+                  <img className="dh-portrait-thumb" src={clonePortrait.dataUrl} alt="数字人正面照预览"/>
+                ) : (
+                  <div className="dh-portrait-placeholder"><Icon name="person" size={24}/></div>
+                )}
+                <div className="dh-upload-meta">
+                  <b>{clonePortrait ? clonePortrait.name : '点击上传人物正面照'}</b>
+                  <span>建议正脸平视、五官无遮挡、光线均匀的半身或特写照片，上传时自动高清压缩。</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="dh-field">
+              <span className="dh-field-label">
+                <span>3. 声音来源</span>
+              </span>
+              <div className="dh-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={cloneVoiceMode === 'clone'}
+                  className={cloneVoiceMode === 'clone' ? 'active' : ''}
+                  onClick={() => setCloneVoiceMode('clone')}
+                  disabled={cloning}
+                >
+                  声音克隆（推荐）
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={cloneVoiceMode === 'preset'}
+                  className={cloneVoiceMode === 'preset' ? 'active' : ''}
+                  onClick={() => setCloneVoiceMode('preset')}
+                  disabled={cloning}
+                >
+                  内置中文音色
+                </button>
+              </div>
+            </div>
+
+            {cloneVoiceMode === 'clone' ? (
+              <div className="dh-field">
+                <span className="dh-field-label">
+                  <span>人声克隆样本</span>
+                  <span className="dh-field-hint">10 秒 – 5 分钟清晰无伴奏人声</span>
+                </span>
+                <input
+                  ref={sampleAudioInputRef}
+                  type="file"
+                  hidden
+                  accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm"
+                  onChange={(event) => handleSelectAudioFile(event, 'clone')}
+                />
+                <div className="dh-audio-actions">
+                  <button
+                    type="button"
+                    className="dh-ghost-btn"
+                    onClick={() => sampleAudioInputRef.current?.click()}
+                    disabled={cloning || cloneRecorder.recording}
+                  >
+                    <Icon name="upload" size={14}/>
+                    上传音频文件
+                  </button>
+                  <button
+                    type="button"
+                    className={`dh-ghost-btn dh-record-btn ${cloneRecorder.recording ? 'is-recording' : ''}`}
+                    onClick={cloneRecorder.toggle}
+                    disabled={cloning}
+                  >
+                    <Icon name={cloneRecorder.recording ? 'x' : 'spark'} size={14}/>
+                    {cloneRecorder.recording ? `停止录音 ${formatClock(cloneRecorder.seconds)}` : '麦克风现场录制'}
+                  </button>
+                </div>
+                {cloneAudio && (
+                  <div className="dh-audio-preview">
+                    <div className="dh-audio-preview-top">
+                      <span>{cloneAudio.name}</span>
+                      <span>{cloneAudio.duration ? `时长 ${formatDuration(cloneAudio.duration)}` : '已就绪'}</span>
+                    </div>
+                    <audio controls src={cloneAudio.dataUrl} preload="metadata"/>
+                  </div>
+                )}
+                <label htmlFor="dh-clone-model">
+                  <span>音色模型</span>
+                </label>
+                <select
+                  id="dh-clone-model"
+                  className="dh-select"
+                  value={cloneVoiceModel}
+                  onChange={(event) => setCloneVoiceModel(event.target.value)}
+                  disabled={cloning}
+                >
+                  {VOICE_MODEL_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="dh-field">
+                <label htmlFor="dh-preset-voice">
+                  <span>选择内置中文音色</span>
+                  <span className="dh-field-hint">创建不扣积分</span>
+                </label>
+                <select
+                  id="dh-preset-voice"
+                  className="dh-select"
+                  value={clonePresetVoiceId}
+                  onChange={(event) => setClonePresetVoiceId(event.target.value)}
+                  disabled={cloning}
+                >
+                  {presetVoices.map((voice) => (
+                    <option key={voice.id} value={voice.id}>{voice.label} · {voice.desc}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <label className="dh-checkbox-row">
+              <input
+                type="checkbox"
+                checked={cloneVisibility === 'team'}
+                onChange={(event) => setCloneVisibility(event.target.checked ? 'team' : 'private')}
+                disabled={cloning}
+              />
+              <span>
+                <b>同步共享到团队数字人库</b>
+                <small>勾选后，团队其他成员可以直接选用该数字人制作口播，但不可编辑或删除。</small>
+              </span>
+            </label>
+
+            {cloneError && <div className="dh-alert is-error" role="alert" style={{ marginTop: 0 }}>{cloneError}</div>}
+
+            <div className="dh-modal-foot">
+              <button
+                type="button"
+                className="dh-ghost-btn"
+                disabled={cloning}
+                onClick={() => setCloneModalOpen(false)}
+              >
+                取消
+              </button>
+              <button type="submit" className="dh-primary-btn" disabled={cloning || cloneRecorder.recording}>
+                {cloning
+                  ? '正在上传并克隆音色，请稍候…'
+                  : cloneVoiceMode === 'clone'
+                    ? `一键克隆并入库（${pricing.cloneCredits} 积分）`
+                    : '保存到数字人库（免费）'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Edit Digital Human Modal */}
+      {editingAvatar && (
+        <div
+          className="dh-modal-scrim"
+          onMouseDown={(event) => { if (event.target === event.currentTarget && !savingEdit) setEditingAvatar(null) }}
+        >
+          <form className="dh-modal" role="dialog" aria-modal="true" aria-label="编辑数字人" onSubmit={handleSaveEdit}>
+            <div className="dh-modal-head">
+              <h3>编辑数字人信息</h3>
+              <button
+                type="button"
+                className="dh-icon-btn"
+                aria-label="关闭弹窗"
+                disabled={savingEdit}
+                onClick={() => setEditingAvatar(null)}
+              >
+                <Icon name="x" size={15}/>
+              </button>
+            </div>
+            <div className="dh-field">
+              <label htmlFor="dh-edit-name"><span>数字人名称</span></label>
+              <input
+                id="dh-edit-name"
+                className="dh-input"
+                maxLength={40}
+                value={editingAvatar.name}
+                onChange={(event) => setEditingAvatar((cur) => ({ ...cur, name: event.target.value }))}
+                disabled={savingEdit}
+              />
+            </div>
+            <div className="dh-field">
+              <label htmlFor="dh-edit-desc"><span>角色 / 适用场景备注</span></label>
+              <input
+                id="dh-edit-desc"
+                className="dh-input"
+                maxLength={80}
+                value={editingAvatar.description}
+                onChange={(event) => setEditingAvatar((cur) => ({ ...cur, description: event.target.value }))}
+                disabled={savingEdit}
+              />
+            </div>
+            <label className="dh-checkbox-row">
+              <input
+                type="checkbox"
+                checked={editingAvatar.visibility === 'team'}
+                onChange={(event) => setEditingAvatar((cur) => ({ ...cur, visibility: event.target.checked ? 'team' : 'private' }))}
+                disabled={savingEdit}
+              />
+              <span>
+                <b>共享到团队数字人库</b>
+                <small>开启后团队所有登录成员均可直接选用此数字人制作口播。</small>
+              </span>
+            </label>
+            {editError && <div className="dh-alert is-error" role="alert" style={{ marginTop: 0 }}>{editError}</div>}
+            <div className="dh-modal-foot">
+              <button type="button" className="dh-ghost-btn" disabled={savingEdit} onClick={() => setEditingAvatar(null)}>
+                取消
+              </button>
+              <button type="submit" className="dh-primary-btn" disabled={savingEdit}>
+                {savingEdit ? '保存中…' : '保存修改'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </section>
   )
 }

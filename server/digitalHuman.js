@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as delay } from 'node:timers/promises'
 import { compressReferenceImage } from './imageCompression.js'
+import { isSuperAdmin } from '../shared/adminAccount.js'
 import {
   DIGITAL_HUMAN_CLONE_CREDITS,
   DIGITAL_HUMAN_SPEECH_CREDITS,
@@ -474,11 +475,33 @@ export function installDigitalHuman(app, {
     void fs.promises.unlink(path.join(assetsDir, file)).catch(() => {})
   }
 
-  function serializeAvatar(avatar) {
+  function canAccessAvatar(avatar, user) {
+    if (!avatar || !user) return false
+    return avatar.userId === user.id || avatar.visibility === 'team'
+  }
+
+  function canManageAvatar(avatar, user) {
+    if (!avatar || !user) return false
+    return avatar.userId === user.id || isSuperAdmin(user)
+  }
+
+  function ownerDisplayLabel(email) {
+    const clean = String(email || '').trim()
+    if (!clean) return '团队成员'
+    return clean.includes('@') ? clean.split('@')[0] : clean
+  }
+
+  function serializeAvatar(avatar, user = null) {
+    const isOwner = Boolean(user && avatar.userId === user.id)
     return {
       id: avatar.id,
       name: avatar.name,
+      description: avatar.description || '',
       mode: avatar.mode,
+      visibility: avatar.visibility === 'team' ? 'team' : 'private',
+      ownerLabel: ownerDisplayLabel(avatar.ownerEmail),
+      isOwner,
+      canManage: Boolean(user && canManageAvatar(avatar, user)),
       portraitUrl: assetUrl(avatar.portraitFile),
       sampleAudioUrl: assetUrl(avatar.sampleAudioFile),
       sampleDurationSeconds: avatar.sampleDurationSeconds || null,
@@ -583,15 +606,17 @@ export function installDigitalHuman(app, {
   app.get('/api/digital-human/avatars', requireAuth, async (req, res, next) => {
     try {
       const client = createClient()
-      const mine = avatars.filter((item) => item.userId === req.user.id)
+      const visible = avatars.filter((item) => item.userId === req.user.id || (item.visibility === 'team' && item.status === 'ready'))
       let latestUser = null
-      for (const avatar of mine) {
-        if (avatar.status === 'creating') {
+      for (const avatar of visible) {
+        if (avatar.userId === req.user.id && avatar.status === 'creating') {
           const maybeUser = await refreshCreatingAvatar(avatar, client)
           if (maybeUser) latestUser = maybeUser
         }
       }
-      const sorted = [...mine].sort((a, b) => b.createdAt - a.createdAt).map(serializeAvatar)
+      const sorted = [...visible]
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map((avatar) => serializeAvatar(avatar, req.user))
       res.json({
         avatars: sorted,
         presetVoices: PRESET_DIGITAL_HUMAN_VOICES,
@@ -615,6 +640,8 @@ export function installDigitalHuman(app, {
     try {
       const {
         name,
+        description = '',
+        visibility = 'private',
         portrait,
         voiceMode = 'clone',
         sampleAudio,
@@ -622,6 +649,8 @@ export function installDigitalHuman(app, {
         voiceModel = DIGITAL_HUMAN_DEFAULT_VOICE_MODEL,
       } = req.body || {}
       const cleanName = String(name || '').trim()
+      const cleanDescription = String(description || '').trim().slice(0, 80)
+      const normalizedVisibility = visibility === 'team' ? 'team' : 'private'
       if (!cleanName || cleanName.length > 40) {
         return res.status(400).json({ error: '请填写 1–40 字的数字人名称' })
       }
@@ -639,7 +668,10 @@ export function installDigitalHuman(app, {
         const avatar = {
           id: randomUUID(),
           userId: req.user.id,
+          ownerEmail: req.user.email || '',
           name: cleanName,
+          description: cleanDescription,
+          visibility: normalizedVisibility,
           mode: 'preset',
           portraitFile: portraitSaved.file,
           sampleAudioFile: null,
@@ -656,7 +688,7 @@ export function installDigitalHuman(app, {
         }
         avatars.push(avatar)
         saveAvatars()
-        return res.status(201).json({ avatar: serializeAvatar(avatar) })
+        return res.status(201).json({ avatar: serializeAvatar(avatar, req.user) })
       }
 
       if (!sampleAudio) {
@@ -713,7 +745,10 @@ export function installDigitalHuman(app, {
       const avatar = {
         id: randomUUID(),
         userId: req.user.id,
+        ownerEmail: req.user.email || '',
         name: cleanName,
+        description: cleanDescription,
+        visibility: normalizedVisibility,
         mode: 'cloned',
         portraitFile: savedPortraitFile,
         sampleAudioFile: savedAudioFile,
@@ -734,7 +769,7 @@ export function installDigitalHuman(app, {
       avatars.push(avatar)
       saveAvatars()
       chargedCredits = 0
-      return res.status(201).json({ avatar: serializeAvatar(avatar), user: chargedUser })
+      return res.status(201).json({ avatar: serializeAvatar(avatar, req.user), user: chargedUser })
     } catch (error) {
       if (chargedCredits) refundCredits(req.user.id, chargedCredits, creditReceipt)
       if (savedPortraitFile) removeAssetIfUnused(savedPortraitFile)
@@ -743,9 +778,44 @@ export function installDigitalHuman(app, {
     }
   })
 
+  app.patch('/api/digital-human/avatars/:id', requireAuth, (req, res) => {
+    const avatar = avatars.find((item) => item.id === req.params.id)
+    if (!avatar || !canAccessAvatar(avatar, req.user)) {
+      return res.status(404).json({ error: '数字人不存在' })
+    }
+    if (!canManageAvatar(avatar, req.user)) {
+      return res.status(403).json({ error: '仅创建者或管理员可修改该数字人' })
+    }
+    const { name, description, visibility } = req.body || {}
+    if (name !== undefined) {
+      const cleanName = String(name || '').trim()
+      if (!cleanName || cleanName.length > 40) {
+        return res.status(400).json({ error: '数字人名称需为 1–40 字' })
+      }
+      avatar.name = cleanName
+    }
+    if (description !== undefined) {
+      avatar.description = String(description || '').trim().slice(0, 80)
+    }
+    if (visibility !== undefined) {
+      if (!['private', 'team'].includes(visibility)) {
+        return res.status(400).json({ error: '可见范围仅支持 private 或 team' })
+      }
+      avatar.visibility = visibility
+    }
+    avatar.updatedAt = Date.now()
+    saveAvatars()
+    return res.json({ avatar: serializeAvatar(avatar, req.user) })
+  })
+
   app.delete('/api/digital-human/avatars/:id', requireAuth, (req, res) => {
-    const index = avatars.findIndex((item) => item.id === req.params.id && item.userId === req.user.id)
-    if (index === -1) return res.status(404).json({ error: '数字人不存在' })
+    const index = avatars.findIndex((item) => item.id === req.params.id)
+    if (index === -1 || !canAccessAvatar(avatars[index], req.user)) {
+      return res.status(404).json({ error: '数字人不存在' })
+    }
+    if (!canManageAvatar(avatars[index], req.user)) {
+      return res.status(403).json({ error: '仅创建者或管理员可删除该数字人' })
+    }
     const [removed] = avatars.splice(index, 1)
     saveAvatars()
     removeAssetIfUnused(removed.portraitFile)
@@ -767,7 +837,7 @@ export function installDigitalHuman(app, {
       const client = createClient()
       let avatar = null
       if (avatarId) {
-        avatar = avatars.find((item) => item.id === avatarId && item.userId === req.user.id)
+        avatar = avatars.find((item) => item.id === avatarId && canAccessAvatar(item, req.user))
         if (!avatar) return res.status(404).json({ error: '所选数字人不存在' })
         if (avatar.status === 'creating') await refreshCreatingAvatar(avatar, client)
         if (avatar.status !== 'ready' || !avatar.voiceId) {
@@ -854,7 +924,7 @@ export function installDigitalHuman(app, {
       const client = createClient()
       let avatar = null
       if (avatarId) {
-        avatar = avatars.find((item) => item.id === avatarId && item.userId === req.user.id)
+        avatar = avatars.find((item) => item.id === avatarId && canAccessAvatar(item, req.user))
         if (!avatar) return res.status(404).json({ error: '所选数字人不存在' })
         if (avatar.status === 'creating') await refreshCreatingAvatar(avatar, client)
       }
