@@ -13,6 +13,7 @@ import {
   updateDigitalHumanAvatar,
 } from './api.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
+import ImagePreview from './ImagePreview.jsx'
 import { Icon } from './icons.jsx'
 import { userError } from './userErrors.js'
 import {
@@ -168,6 +169,8 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
   const [cloneDescription, setCloneDescription] = useState('')
   const [cloneVisibility, setCloneVisibility] = useState('private')
   const [clonePortrait, setClonePortrait] = useState(null) // { name, dataUrl }
+  const [draggingPortrait, setDraggingPortrait] = useState(false)
+  const [previewImageUrl, setPreviewImageUrl] = useState('')
   const [cloneVoiceMode, setCloneVoiceMode] = useState('clone') // 'clone' | 'preset'
   const [cloneVoiceModel, setCloneVoiceModel] = useState('speech-2.8-hd')
   const [cloneAudio, setCloneAudio] = useState(null) // { name, dataUrl, duration }
@@ -353,10 +356,8 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     setStudioError('')
   }
 
-  async function handleSelectPortrait(event) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
+  async function handlePortraitFile(file) {
+    if (!file || cloning) return
     if (!isSupportedImageFile(file)) {
       setCloneError('请上传 PNG、JPG 或 WebP 格式的人物正面照片')
       return
@@ -369,6 +370,28 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     } catch (error) {
       setCloneError(userError(error.message) || '照片读取失败，请重试')
     }
+  }
+
+  async function handleSelectPortrait(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    await handlePortraitFile(file)
+  }
+
+  const portraitDropProps = {
+    onDragOver: (event) => {
+      event.preventDefault()
+      if (!cloning) setDraggingPortrait(true)
+    },
+    onDragLeave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setDraggingPortrait(false)
+    },
+    onDrop: (event) => {
+      event.preventDefault()
+      setDraggingPortrait(false)
+      const file = event.dataTransfer?.files?.[0]
+      if (file) void handlePortraitFile(file)
+    },
   }
 
   async function handleSelectAudioFile(event, target) {
@@ -1295,23 +1318,57 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                 accept="image/png,image/jpeg,image/webp,image/*"
                 onChange={handleSelectPortrait}
               />
-              <div
-                className="dh-upload-box"
-                role="button"
-                tabIndex={0}
-                onClick={() => !cloning && portraitInputRef.current?.click()}
-                onKeyDown={(event) => { if ((event.key === 'Enter' || event.key === ' ') && !cloning) { event.preventDefault(); portraitInputRef.current?.click() } }}
-              >
-                {clonePortrait?.dataUrl ? (
-                  <img className="dh-portrait-thumb" src={clonePortrait.dataUrl} alt="数字人正面照预览"/>
-                ) : (
-                  <div className="dh-portrait-placeholder"><Icon name="person" size={24}/></div>
-                )}
-                <div className="dh-upload-meta">
-                  <b>{clonePortrait ? clonePortrait.name : '点击上传人物正面照'}</b>
-                  <span>建议正脸平视、五官无遮挡、光线均匀的半身或特写照片，上传时自动高清压缩。</span>
+              {clonePortrait?.dataUrl ? (
+                <div {...portraitDropProps} className={`dh-portrait-pill${draggingPortrait ? ' is-dragging' : ''}`}>
+                  <button
+                    type="button"
+                    className="dh-portrait-slot"
+                    aria-label="预览已上传的人物正面照"
+                    onClick={() => setPreviewImageUrl(clonePortrait.dataUrl)}
+                  >
+                    <img src={clonePortrait.dataUrl} alt="已上传的人物正面照"/>
+                  </button>
+                  <div className="dh-portrait-meta">
+                    <strong>已上传正面形象照</strong>
+                    <small>点击预览 · 支持拖拽或点击更换</small>
+                    <button
+                      type="button"
+                      className="dh-portrait-replace"
+                      style={{ border: 0, background: 'transparent', padding: 0 }}
+                      disabled={cloning}
+                      onClick={() => portraitInputRef.current?.click()}
+                    >
+                      重新选择照片
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="dh-portrait-remove"
+                    aria-label="移除正面照"
+                    title="移除正面照"
+                    disabled={cloning}
+                    onClick={() => { setClonePortrait(null); setCloneError('') }}
+                  >
+                    ×
+                  </button>
                 </div>
-              </div>
+              ) : (
+                <label
+                  {...portraitDropProps}
+                  className={`dh-portrait-dropzone${draggingPortrait ? ' is-dragging' : ''}`}
+                  onClick={(event) => {
+                    if (cloning) { event.preventDefault(); return }
+                    event.preventDefault()
+                    portraitInputRef.current?.click()
+                  }}
+                >
+                  <span className="dh-portrait-slot" aria-hidden="true">＋</span>
+                  <span className="dh-portrait-meta">
+                    <strong>上传人物正面照</strong>
+                    <small>点击选择或拖拽正面照（建议正脸平视、五官无遮挡）</small>
+                  </span>
+                </label>
+              )}
             </div>
 
             <div className="dh-field">
@@ -1520,6 +1577,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
           </form>
         </div>
       )}
+      {previewImageUrl && <ImagePreview url={previewImageUrl} onClose={() => setPreviewImageUrl('')}/>}
     </section>
   )
 }
