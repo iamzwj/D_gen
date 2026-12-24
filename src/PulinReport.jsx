@@ -8,7 +8,14 @@ import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import { userError } from './userErrors.js'
 import ComposerSelect from './ComposerSelect.jsx'
 import WorkspaceLoading from './WorkspaceLoading.jsx'
-import {maleUniformAccessory} from './pulinUniformRules.js';
+import {
+  DEFAULT_UNIFORM_POSE,
+  availableUniformPoses,
+  maleUniformAccessory,
+  resolveUniformPose,
+  uniformPoseDirection,
+  uniformPoseLabel,
+} from './pulinUniformRules.js';
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getReportCandidates, createConversationImageTask, downloadGeneratedImage, fileToDataUrl, waitForConversationImageTask } from './api.js'
@@ -217,10 +224,11 @@ const uniformColors = [
 ]
 const resolveUniformColor = value => uniformColors.find(option => option.value === value) ?? uniformColors[0]
 
-async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformColor, gender, season }) {
+async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformColor, gender, pose, season }) {
   const generic = uniformBusiness === 'generic'
   const polo = poloUniforms.find(uniform => uniform.business === uniformBusiness)
   const { value: colorId } = resolveUniformColor(uniformColor)
+  const resolvedPose = resolveUniformPose(pose, { uniformBusiness, gender })
   const images = [await compressReference(portrait)]
   const female = !generic && !polo && gender === 'female'
   if (female) {
@@ -240,8 +248,11 @@ async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformCol
     if (!response.ok) throw new Error('着装示意图加载失败，请重试')
     images.push(await fileToDataUrl(await response.blob()))
   }
+  const vankePoseClause = resolvedPose === DEFAULT_UNIFORM_POSE
+    ? '第二张参考图是本次着装、发型、正面姿势和取景的模板。'
+    : '第二张参考图仅作为本次着装版型、发型头饰、背景和胸标位置的模板；人物身体与手部动作必须按后文指定的站姿动作执行，不要沿用第二张图的垂手站姿。'
   const accessory = isVanke
-    ? `第二张参考图是本次着装、发型、正面姿势和取景的模板。只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，严格复现第二张参考图头顶的黑色网状发网及紧贴发髻两侧的黄绿色黑边缎带发饰（发饰样式必须与第二张图完全一致，禁止画成大蝴蝶结或带花瓣的植物花朵），正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。上衣下摆必须自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
+    ? `${vankePoseClause}只使用第一张图还原人物身份，不继承第一张图的转头、拍摄角度、服装或背景。严格复现第二张图的平视正脸，鼻梁居中，双眼直视镜头，双肩水平并正对镜头；禁止侧脸、三分之二侧面、歪头或转肩。${gender === 'male' ? '发型以本人照片为准，禁止丸子发髻、黑色发网和头花。' : '两款女装都必须将全部长发收起梳成丸子发髻，严格复现第二张参考图头顶的黑色网状发网及紧贴发髻两侧的黄绿色黑边缎带发饰（发饰样式必须与第二张图完全一致，禁止画成大蝴蝶结或带花瓣的植物花朵），正面清晰可见。禁止披发、散发、低马尾以及肩部垂发，不沿用原照发型。'}保留浅灰背景。衣服为图中的浅暖黄色针织 ${season.name} POLO 衫，套头结构，同色三扣短门襟止于上胸；第三颗扣子下方直到裤腰必须是连续无缝的整片针织面料，没有纽扣、开口、门襟缝线或纵向压线；袖口使用针织收口。上衣下摆必须自然垂在裤腰外并完整盖住裤腰，禁止将任何一侧衣摆扎进裤子。匹配模板的头肩大小和胸口高度；两枚胸标由系统合成，对应位置保留平整纯色布面，不画标识、胸牌或文字。严格匹配模板领尖、腋下及胸部在画面中的位置，确保徽章落在胸前而非袖笼附近。`
     : polo
     ? `使用深海军蓝翻领 POLO 衫，正面白色小纽扣。整件衣服保持纯色，禁止任何标志、刺绣、文字、胸牌、领花或领带。人物正面居中、双肩水平，头发、手臂不得遮挡左胸。给后期胸标预留平整布面，佩戴者左胸中心约在画面横向 ${season.half ? '67%、纵向 61%' : '58.5%、纵向 29%'}（从左上角算起）。`
     : generic ? `佩戴暗蓝色领带。服装不带品牌标识或工牌。` : female
@@ -268,7 +279,8 @@ async function buildUniformPromptPayload({ portrait, uniformBusiness, uniformCol
   const badgeClearance = polo
     ? `${isVanke && gender !== 'male' ? '' : '保留原有发型，长发自然拨到肩后。'}预留的${isVanke ? '左右两处胸标布面' : '左胸胸标布面'}必须完整露出，头发、手臂和配饰不得遮挡。`
     : ''
-  const prompt = `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${badgeClearance}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}正面站立，自然姿态，浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`
+  const poseDirection = uniformPoseDirection(resolvedPose, { isPolo: Boolean(polo), isVanke })
+  const prompt = `第一张参考图仅用于还原人物。生成同一个人的真人写实职业肖像，保持五官、年龄、肤色和身份特征，不换脸，不卡通。${generic ? '必须严格按以下服装换装，不继承人物参考图里的衣服：' : `${season.name}着装：`}${clothes}。${accessory}${badgeClearance}${generic || polo ? '' : '西装和大衣的翻领及胸前保持纯色面料，不添加胸徽、胸牌、别针或胸针。'}${poseDirection}浅灰背景。均匀柔光，眼睛和领口清晰对焦，保留自然肤质，避免脸部色带和过度磨皮。${framing}不加文字。`
   return { images, prompt, pulin: !generic && !polo, generic }
 }
 
@@ -934,7 +946,7 @@ function UniformHistoryCrops({ photo, onPreview }) {
 }
 
 const uniformInitial = {
-  composer: { portrait: '', uniformBusiness: '', uniformColor: 'black', gender: '' },
+  composer: { portrait: '', uniformBusiness: '', uniformColor: 'black', gender: '', pose: DEFAULT_UNIFORM_POSE },
   tasks: [],
 }
 const uniformListeners = new Set()
@@ -1034,6 +1046,7 @@ async function generateUniformSlot(taskId, season, owner = uniformLoadedKey) {
       uniformBusiness: task.uniformBusiness,
       uniformColor: task.uniformColor,
       gender: task.gender,
+      pose: task.pose,
       season,
     })
     const result = await createConversationImageTask({
@@ -1149,6 +1162,9 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
   const showColor = composer.uniformBusiness === 'generic'
   const uniformColor = resolveUniformColor(composer.uniformColor).value
   const hasBusiness = uniformOptions.some(option => option.value === composer.uniformBusiness && !option.disabled)
+  const poseOptions = availableUniformPoses({ uniformBusiness: composer.uniformBusiness, gender: showGender ? composer.gender : '' })
+  const resolvedPose = resolveUniformPose(composer.pose, { uniformBusiness: composer.uniformBusiness, gender: showGender ? composer.gender : '' })
+  const activePoseOption = poseOptions.find(option => option.value === resolvedPose) || poseOptions[0]
   const exampleVariant = showColor
     ? `generic-${uniformColor}`
     : composer.gender === 'female' && showGender ? 'pulin-female' : 'pulin-male'
@@ -1178,6 +1194,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
       uniformBusiness: composer.uniformBusiness,
       uniformColor,
       gender: genderSnapshot,
+      pose: resolvedPose,
       seasons: visibleSeasons,
       cards: initialCards,
     }
@@ -1237,13 +1254,15 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
               <div className="pr-portrait-business">
                 <ComposerSelect label="选择业务（必选）" placeholder="请选择业务" value={composer.uniformBusiness || ''} options={uniformOptions} onChange={value => {
                   if (value === composer.uniformBusiness || !uniformOptions.some(option => option.value === value && !option.disabled)) return
+                  const nextGender = value === 'pulin' || value === '万科物业小黄衫' ? 'female' : ''
                   updateUniform(current => ({
                     ...current,
                     composer: {
                       ...current.composer,
                       uniformBusiness: value,
-                      gender: value === 'pulin' || value === '万科物业小黄衫' ? 'female' : '',
+                      gender: nextGender,
                       uniformColor: 'black',
+                      pose: resolveUniformPose(current.composer.pose, { uniformBusiness: value, gender: nextGender }),
                     },
                   }))
                   setError('')
@@ -1255,10 +1274,56 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                   setError('')
                 }}/>{label}</label>)}
               </fieldset> : showGender && <fieldset className="pr-segments pr-segments-full" aria-label="款式">
-                <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'male'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'male' } })) }}/>男款</label>
-                <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'female'} onChange={() => { setError(''); updateUniform(current => ({ ...current, composer: { ...current.composer, gender: 'female' } })) }}/>女款</label>
+                <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'male'} onChange={() => {
+                  setError('')
+                  updateUniform(current => ({
+                    ...current,
+                    composer: {
+                      ...current.composer,
+                      gender: 'male',
+                      pose: resolveUniformPose(current.composer.pose, { uniformBusiness: current.composer.uniformBusiness, gender: 'male' }),
+                    },
+                  }))
+                }}/>男款</label>
+                <label><input type="radio" name="pulin-uniform-gender" checked={composer.gender === 'female'} onChange={() => {
+                  setError('')
+                  updateUniform(current => ({
+                    ...current,
+                    composer: {
+                      ...current.composer,
+                      gender: 'female',
+                      pose: resolveUniformPose(current.composer.pose, { uniformBusiness: current.composer.uniformBusiness, gender: 'female' }),
+                    },
+                  }))
+                }}/>女款</label>
               </fieldset>}
             </div>
+
+            {hasBusiness && (
+              <div className="pr-composer-group">
+                <span className="pr-composer-label">站姿动作</span>
+                <fieldset className="pr-pose-grid" aria-label="站姿动作">
+                  {poseOptions.map(option => (
+                    <label key={option.value}>
+                      <input
+                        type="radio"
+                        name="uniform-photo-pose"
+                        checked={resolvedPose === option.value}
+                        onChange={() => {
+                          setError('')
+                          updateUniform(current => ({
+                            ...current,
+                            composer: { ...current.composer, pose: option.value },
+                          }))
+                        }}
+                      />
+                      <span>{option.label}</span>
+                    </label>
+                  ))}
+                </fieldset>
+                {activePoseOption?.hint && <small className="pr-pose-hint">{activePoseOption.hint}</small>}
+              </div>
+            )}
 
             <div className="pr-composer-footer">
               {hasBusiness ? <>
@@ -1332,6 +1397,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
                       <div className="pr-task-tags">
                         {taskShowColor && <span>{taskColorLabel}色</span>}
                         {task.gender && <span>{task.gender === 'female' ? '女款' : '男款'}</span>}
+                        <span>{uniformPoseLabel(task.pose)}</span>
                         <span>{formatTaskTime(task.createdAt)}</span>
                       </div>
                     </div>

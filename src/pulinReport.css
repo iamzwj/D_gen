@@ -594,6 +594,65 @@
   display: flex;
 }
 
+.pr-pose-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pr-section .pr-pose-grid label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--dp-rule);
+  background: rgba(145, 145, 145, .07);
+  color: var(--dp-secondary);
+  font-size: 12.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: .15s ease;
+}
+
+.pr-section .pr-pose-grid input[type=radio] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.pr-pose-grid label:hover {
+  color: var(--dp-ink);
+  border-color: rgb(var(--theme-blue-rgb) / .45);
+}
+
+.pr-pose-grid label:has(input:checked) {
+  color: var(--dp-ink);
+  border-color: var(--dp-color-accent);
+  background: rgb(var(--theme-blue-rgb) / .16);
+}
+
+.pr-pose-grid label:has(input:focus-visible) {
+  outline: 2px solid var(--dp-color-accent);
+  outline-offset: 2px;
+}
+
+.pr-pose-hint {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--dp-secondary);
+}
+
 .pulin-report.pr-uniform-workspace .pr-segments-full > label {
   flex: 1;
   min-height: 0;
