@@ -827,13 +827,27 @@ export function installDigitalHuman(app, {
       chargedCredits = DIGITAL_HUMAN_CLONE_CREDITS
 
       const client = createClient()
-      const uploaded = await client.uploadAudioFile({
-        buffer: normalized.buffer,
-        filename: `${cleanName.replace(/[^\w\u4e00-\u9fa5-]/g, '_') || 'voice'}.mp3`,
-        mimeType: 'audio/mpeg',
-        purpose: 'voice_clone',
-        model: selectedModel,
-      })
+      const asciiName = cleanName.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
+      const safeFilename = `${asciiName || 'voice'}-${randomUUID().slice(0, 8)}.mp3`
+      let uploaded
+      try {
+        uploaded = await client.uploadAudioFile({
+          buffer: normalized.buffer,
+          filename: safeFilename,
+          mimeType: 'audio/mpeg',
+          purpose: 'voice_clone',
+          model: selectedModel,
+        })
+      } catch (uploadError) {
+        console.error('digital-human-audio-upload-failed', {
+          status: uploadError.status || null,
+          message: uploadError.message,
+          bytes: normalized.buffer.length,
+          durationSeconds: Math.round(normalized.durationSeconds),
+          model: selectedModel,
+        })
+        throw uploadError
+      }
       const maiziVoiceName = `${cleanName.slice(0, 48)}-${randomUUID().slice(0, 6)}`
       const cloned = await client.cloneVoice({
         name: maiziVoiceName,
