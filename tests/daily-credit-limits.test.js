@@ -61,13 +61,32 @@ test('marketing department accounts get 500 daily credits while higher overrides
   assert.equal(auth.getUserCredits('pulin2'),30);
   assert.equal(auth.getUserCredits('unassigned'),30);
   const identities=new Map(auth.listAccountIdentities().map((item)=>[item.email,item.identity]));
-  for(const email of ['yexf08@onewo.com','ducy06@onewo.com','wangnf@onewo.com','zhangwj159@onewo.com','zhoumt10@onewo.com']){
+  for(const email of ['yexf08@onewo.com','ducy06@onewo.com','wangnf@onewo.com','zhangwj159@onewo.com']){
    assert.equal(identities.has(email),true);
    assert.equal(identities.get(email),null);
   }
-  for(const email of ['shaox01@onewo.com','zhangrs02@onewo.com','wangw78@onewo.com','caily@onewo.com','xieyjz01@onewo.com']){
+  assert.equal(identities.get('cheny453@onewo.com'),'marketing');
+  assert.equal(identities.get('ligy70@onewo.com'),'marketing');
+  for(const email of ['shaox01@onewo.com','zhangrs02@onewo.com','wangw78@onewo.com','caily@onewo.com','xieyjz01@onewo.com','zhoumt10@onewo.com','bixx01@onewo.com','zhul09@onewo.com']){
    assert.equal(identities.has(email),true);
    assert.equal(identities.get(email),'pulin');
   }
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('new pulin accounts get 30 daily credits while overlapping marketing accounts stay marketing',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pulin-credit-limits-'));
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const users=[
+  {id:'p1',email:'bixx01@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:'2000-01-01'},
+  {id:'p2',email:'zhoumt10@onewo.com',credits:30,creditLimit:30,creditsUpdatedOn:today},
+  {id:'m1',email:'ligy70@onewo.com',credits:500,creditLimit:500,creditsUpdatedOn:'2000-01-01'},
+ ];
+ fs.writeFileSync(path.join(dir,'auth.json'),JSON.stringify({users,sessions:[],codes:[]}));
+ try {
+  const auth=installAuth({get(){},post(){}},{dataDir:dir});
+  assert.equal(auth.getUserCredits('p1'),30);
+  assert.equal(auth.getUserCredits('p2'),30);
+  assert.equal(auth.getUserCredits('m1'),500);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
