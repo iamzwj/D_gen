@@ -24,7 +24,7 @@ test('montageDimensions returns even dimensions for all supported aspect ratios'
   assert.deepEqual(montageDimensions('3:4', '1080p'), [1080, 1440])
 })
 
-test('planImageMontage falls back cleanly and preserves all images in order', async () => {
+test('planImageMontage falls back cleanly and preserves all images and copywriting fields in order', async () => {
   const plan = await planImageMontage({
     prompt: '先快切再推进',
     imageCount: 3,
@@ -33,8 +33,42 @@ test('planImageMontage falls back cleanly and preserves all images in order', as
   })
   assert.equal(plan.clips.length, 3)
   assert.deepEqual(plan.clips.map((c) => c.index), [1, 2, 3])
+  assert.ok(plan.clips[0].title.length > 0)
+  assert.ok(plan.clips[0].tag.length > 0)
+  assert.equal(plan.clips[0].layout, 'center_hero')
+  assert.match(plan.accentColor, /^#[0-9a-f]{6}$/i)
   const total = plan.clips.reduce((s, c) => s + c.duration, 0) - 2 * plan.transitionSec
   assert.ok(Math.abs(total - 9) < 0.2, `expected ~9s, got ${total}`)
+})
+
+test('planImageMontage parses rich AI copywriting script cleanly', async () => {
+  const plan = await planImageMontage({
+    prompt: '介绍研选家冬季旧房局改活动',
+    imageCount: 2,
+    totalDuration: 8,
+    complete: async () => ({
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            transition: 'slideleft',
+            accentColor: '#00b38a',
+            outroTitle: '冬日暖家 幸福焕新',
+            outroSubtitle: '研选家局改服务',
+            clips: [
+              { index: 1, duration: 4, motion: 'zoom_in', layout: 'center_hero', tag: '01 · 开篇', title: '老房冬日焕新', subtitle: '48小时快装' },
+              { index: 2, duration: 4, motion: 'pan_right', layout: 'bottom_card', tag: '02 · 工艺', title: '墙面防霉刷新', subtitle: '即刷即住更安心' },
+            ],
+          }),
+        },
+      }],
+    }),
+  })
+  assert.equal(plan.accentColor, '#00b38a')
+  assert.equal(plan.transition, 'slideleft')
+  assert.equal(plan.outroTitle, '冬日暖家 幸福焕新')
+  assert.equal(plan.clips[0].title, '老房冬日焕新')
+  assert.equal(plan.clips[1].layout, 'bottom_card')
+  assert.equal(plan.clips[1].subtitle, '即刷即住更安心')
 })
 
 test('buildAiMontagePrompt falls back cleanly when LLM is unavailable', async () => {

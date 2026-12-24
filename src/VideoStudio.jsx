@@ -13,6 +13,7 @@ import GenerationSkillPicker from './GenerationSkillPicker.jsx'
 import { useGenerationSkill } from './generationSkills.js'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import ImagePreview from './ImagePreview.jsx'
+import BrowserMontagePlayer from './BrowserMontagePlayer.jsx'
 
 const MONTAGE_MODEL = { value: 'image-montage', label: '原图动效混剪', resolutions: ['480p', '720p', '1080p'], minimum: 4, maximum: 45, montage: true }
 const MODELS = [
@@ -308,7 +309,7 @@ export default function VideoStudio({ user, onUserUpdate }) {
       if (selectedModel.seedance25 && (['edit', 'extend'].includes(request.referenceMode) || (request.referenceMode === 'reference' && request.references.length))) payload.omniReferenceTaskType = request.referenceMode === 'reference' ? 'reference' : request.referenceMode
       const created = await createVideoTask(payload)
       if (created.user) onUserUpdate?.(created.user)
-      setTasks((current) => current.map((task) => task.id === optimistic.id ? { ...optimistic, id: created.taskId, status: created.status || 'PENDING', referenceImages: uploadedImages, referenceVideos: uploadedVideos, videoUrl: created.videoUrl || '', error: created.error || '' } : task))
+      setTasks((current) => current.map((task) => task.id === optimistic.id ? { ...optimistic, id: created.taskId, status: created.status || 'PENDING', referenceImages: uploadedImages, referenceVideos: uploadedVideos, videoUrl: created.videoUrl || '', montagePlan: created.montagePlan || null, dimensions: created.dimensions || null, provider: created.montagePlan ? 'browser-montage' : undefined, error: created.error || '' } : task))
     } catch (requestError) {
       setTasks((current) => current.map((task) => task.id === optimistic.id ? { ...task, status: 'FAILED', error: requestError.message } : task))
     }
@@ -347,7 +348,7 @@ export default function VideoStudio({ user, onUserUpdate }) {
               </div>
             )}
             {ACTIVE.has(task.status) && <div className="video-waterfall-pending"><div className="bubble-loader" aria-label="视频生成中"><i/><i/><i/></div></div>}
-            {task.videoUrl && <video controls preload="metadata" src={task.videoUrl}/>}
+            {task.montagePlan ? <BrowserMontagePlayer task={task}/> : task.videoUrl && <video controls preload="metadata" src={task.videoUrl}/>}
           </article>
         ))}
       </div>}

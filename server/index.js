@@ -1907,22 +1907,27 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
       if (!Number.isInteger(seconds) || seconds < 4 || seconds > 45) return res.status(400).json({ error: '图片混剪时长应为 4–45 秒' })
       if (!Array.isArray(referenceImageUrls) || referenceImageUrls.length < 2 || referenceImageUrls.length > 20) return res.status(400).json({ error: '图片混剪请上传 2–20 张图片' })
       const publicOrigin = new URL(publicVideoUrl('/')).origin
-      const imagePaths = []
       for (const url of referenceImageUrls) {
         let source
         try { source = new URL(url) } catch { return res.status(400).json({ error: '请重新上传混剪图片' }) }
         const match = source.origin === publicOrigin && /^\/api\/video\/assets\/([a-f0-9-]+\.(?:png|jpe?g|webp))$/i.exec(source.pathname)
         if (!match) return res.status(400).json({ error: '请重新上传混剪图片后生成' })
-        imagePaths.push(path.join(videoAssetsDir, match[1]))
       }
       const cost = videoCreditCost('image-montage', resolution, seconds)
       const chargedUser = spendCredits(req.user.id, cost, creditReceipt)
       chargedCredits = cost
       const taskId = `montage-${randomUUID()}`
+      const [width, height] = montageDimensions(aspectRatio, resolution)
+      const plan = await planImageMontage({
+        prompt,
+        imageCount: referenceImageUrls.length,
+        totalDuration: seconds,
+        complete: (body) => requestLanguageModel(requestTextUpstream, body, { timeout: 35_000 }),
+      })
       const record = {
         id: taskId,
         userId: req.user.id,
-        provider: 'montage',
+        provider: 'browser-montage',
         skillSnapshot: req.skillSnapshot,
         prompt: String(req.skillUserPrompt || originalVideoPrompt || '').trim().slice(0, 30_000),
         model: 'image-montage',
@@ -1934,33 +1939,14 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
         referenceMode: 'montage',
         referenceImages: referenceImageUrls,
         referenceVideos: [],
-        status: 'RUNNING',
+        montagePlan: plan,
+        dimensions: [width, height],
+        status: 'COMPLETED',
         createdAt: Date.now(),
       }
       videoTasks.set(taskId, record); saveVideoTasks()
       chargedCredits = 0
-      setImmediate(async () => {
-        try {
-          const plan = await planImageMontage({
-            prompt,
-            imageCount: imagePaths.length,
-            totalDuration: seconds,
-            complete: (body) => requestLanguageModel(requestTextUpstream, body, { timeout: 30_000 }),
-          })
-          const [width, height] = montageDimensions(aspectRatio, resolution)
-          const outputFile = `${taskId}.mp4`
-          await renderImageMontage({ imagePaths, outputPath: path.join(videoAssetsDir, outputFile), width, height, plan })
-          const latest = videoTasks.get(taskId) || record
-          videoTasks.set(taskId, { ...latest, status: 'COMPLETED', videoUrl: publicVideoUrl(`/api/video/assets/${outputFile}`) })
-          saveVideoTasks()
-        } catch (error) {
-          const latest = videoTasks.get(taskId) || record
-          const failed = { ...latest, status: 'FAILED', error: error.message || '图片混剪渲染失败' }
-          failed.refunded = refundFailedVideo(failed)
-          videoTasks.set(taskId, failed); saveVideoTasks()
-        }
-      })
-      return res.status(202).json({ taskId, status: 'RUNNING', user: chargedUser })
+      return res.status(200).json({ taskId, status: 'COMPLETED', montagePlan: plan, dimensions: [width, height], user: chargedUser })
     }
     if (isMontageRequest) {
       if (!Array.isArray(referenceImageUrls) || referenceImageUrls.length < 2) return res.status(400).json({ error: '图片混剪请至少上传 2 张图片' })
@@ -2149,7 +2135,7 @@ app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
   try {
     const localTask = videoTasks.get(req.params.id)
     if (!localTask || localTask.userId !== req.user.id) return res.status(404).json({ error: '视频任务不存在或无权访问' })
-    if (localTask.provider === 'montage') {
+    if (localTask.provider === 'montage' || localTask.provider === 'browser-montage') {
       return res.json({ ...localTask, taskId: localTask.id, ...(localTask.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
     }
     if (localTask.provider === 'minimax' || localTask.provider === 'grsai') {
