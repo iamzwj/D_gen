@@ -53,12 +53,12 @@ export function availableUniformPoses({ uniformBusiness, gender } = {}) {
   }
   if (uniformBusiness === 'pulin') {
     const keys = gender === 'female'
-      ? ['standard', 'hands-folded', 'arms-crossed', 'adjust-cuff']
+      ? ['standard', 'arms-crossed', 'adjust-cuff']
       : ['standard', 'arms-crossed', 'hand-in-pocket', 'adjust-cuff'];
     return keys.map(key => UNIFORM_POSES[key]);
   }
-  // 通用职业装（无性别选项，覆盖男女常见商务动作）
-  return ['standard', 'arms-crossed', 'hand-in-pocket', 'hands-folded', 'adjust-cuff'].map(key => UNIFORM_POSES[key]);
+  // 通用职业装（商务照不提供腹前交叠，保留干练商务动作）
+  return ['standard', 'arms-crossed', 'hand-in-pocket', 'adjust-cuff'].map(key => UNIFORM_POSES[key]);
 }
 
 export function resolveUniformPose(pose, context = {}) {

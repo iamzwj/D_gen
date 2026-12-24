@@ -26,7 +26,7 @@ test('availableUniformPoses filters poses by business and gender and protects po
   assert.equal(yanxuan.includes('hands-folded'), true);
 
   const pulinFemale = availableUniformPoses({ uniformBusiness: 'pulin', gender: 'female' }).map(p => p.value);
-  assert.deepEqual(pulinFemale, ['standard', 'hands-folded', 'arms-crossed', 'adjust-cuff']);
+  assert.deepEqual(pulinFemale, ['standard', 'arms-crossed', 'adjust-cuff']);
 
   const pulinMale = availableUniformPoses({ uniformBusiness: 'pulin', gender: 'male' }).map(p => p.value);
   assert.deepEqual(pulinMale, ['standard', 'arms-crossed', 'hand-in-pocket', 'adjust-cuff']);
@@ -34,7 +34,7 @@ test('availableUniformPoses filters poses by business and gender and protects po
   const generic = availableUniformPoses({ uniformBusiness: 'generic' }).map(p => p.value);
   assert.equal(generic.includes('arms-crossed'), true);
   assert.equal(generic.includes('hand-in-pocket'), true);
-  assert.equal(generic.includes('hands-folded'), true);
+  assert.equal(generic.includes('hands-folded'), false);
 });
 
 test('resolveUniformPose falls back safely and directions enforce badge and collar clearance', () => {
