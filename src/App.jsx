@@ -2146,7 +2146,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       ? `消耗 ${imageCreditCost(DEFAULT_IMAGE_MODEL)} 分` : ''
   const activityImageGroups = type === 'strategy' ? groupActivityImages(messages, activityImages.records) : null
 
-  return <section className={`workspace text-workspace ${type === 'strategy' ? 'activity-workspace' : ''} ${messages.length === 0 ? 'empty' : ''}`} onDragEnter={handleComplianceDragEnter} onDragOver={handleComplianceDragOver} onDragLeave={handleComplianceDragLeave} onDrop={handleComplianceDrop}>
+  return <section className={`workspace text-workspace ${type === 'strategy' ? 'activity-workspace' : ''} ${messages.length === 0 && runningRequests.length === 0 && !activityImageGroups?.unmatched.length ? 'empty' : ''}`} onDragEnter={handleComplianceDragEnter} onDragOver={handleComplianceDragOver} onDragLeave={handleComplianceDragLeave} onDrop={handleComplianceDrop}>
     <div className="conversation" ref={conversationScrollRef}>
       {messages.length === 0 && runningRequests.length === 0 && !activityImageGroups?.unmatched.length ? <div className="welcome text-welcome">
         <div className={`text-orb ${type}`}><Icon name={type === 'compliance' ? 'shield' : 'spark'} size={38}/></div>

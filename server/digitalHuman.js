@@ -1213,10 +1213,15 @@ export function installDigitalHuman(app, {
     const index = tasks.findIndex((item) => item.id === req.params.id && item.userId === req.user.id)
     if (index === -1) return res.status(404).json({ error: '数字人任务不存在' })
     const [removed] = tasks.splice(index, 1)
+    let latestUser = null
+    if (['PENDING', 'RUNNING'].includes(removed.status) && removed.chargedCredits && !removed.refunded) {
+      removed.refunded = true
+      latestUser = refundCredits(req.user.id, removed.chargedCredits, removed.creditReceipt)
+    }
     saveTasks()
     removeAssetIfUnused(removed.portraitFile)
     removeAssetIfUnused(removed.audioFile)
     removeAssetIfUnused(removed.videoFile)
-    return res.json({ deleted: true })
+    return res.json({ deleted: true, ...(latestUser ? { user: latestUser } : {}) })
   })
 }
