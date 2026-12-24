@@ -698,11 +698,11 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
         </div> : item.id === 'more' ? <div className="more-tool-nav" key={item.id}>
           <button disabled={item.disabled} className={active === item.id ? 'active' : ''} aria-expanded={expandedMenu === 'more'} onClick={() => { if (item.disabled) return; toggleMenu('more'); onChange(item.id) }}><Icon name={item.icon} size={17}/><b>{item.label}</b><Icon name="chevron" size={14}/></button>
           {expandedMenu === 'more' && <div className="module-submenu" role="menu" aria-label="实用工具列表">
-            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
-            {isSuperAdmin(user) && <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-recruit' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-recruit' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-recruit'); onClose() }}>朴邻招聘海报</button>}
-            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'yanxuan-xhs' ? 'true' : undefined} className={active === 'more' && moreTool === 'yanxuan-xhs' ? 'active' : ''} onClick={() => { onSelectMoreTool('yanxuan-xhs'); onClose() }}>研选小红书图文</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'uniform-photo' ? 'true' : undefined} className={active === 'more' && moreTool === 'uniform-photo' ? 'active' : ''} onClick={() => { onSelectMoreTool('uniform-photo'); onClose() }}>商务/工装照制作</button>
+            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
+            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'yanxuan-xhs' ? 'true' : undefined} className={active === 'more' && moreTool === 'yanxuan-xhs' ? 'active' : ''} onClick={() => { onSelectMoreTool('yanxuan-xhs'); onClose() }}>研选小红书图文</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'please-day' ? 'true' : undefined} className={active === 'more' && moreTool === 'please-day' ? 'active' : ''} onClick={() => { onSelectMoreTool('please-day'); onClose() }}>头像框制作</button>
+            {isSuperAdmin(user) && <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-recruit' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-recruit' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-recruit'); onClose() }}>朴邻招聘海报</button>}
           </div>}
         </div> : <button key={item.id} disabled={item.disabled} className={active === item.id ? 'active' : ''} onClick={() => { if (item.disabled) return; setExpandedMenu(null); onChange(item.id); onClose() }}><Icon name={item.icon} size={17}/><b>{item.label}</b></button>)}
       </nav>
@@ -2282,7 +2282,7 @@ export default function App() {
     }
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   }, [active])
-  const [moreTool, setMoreTool] = useState(() => directPulinReport ? localPreviewParams.get('module') : 'please-day')
+  const [moreTool, setMoreTool] = useState(() => directPulinReport ? localPreviewParams.get('module') : directAvatarTool ? 'please-day' : 'uniform-photo')
   useEffect(() => {
     if (active === 'more' && moreTool === 'pulin-recruit' && authState !== 'checking' && !isSuperAdmin(user)) {
       const url = new URL(window.location.href)
