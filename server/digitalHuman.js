@@ -848,14 +848,25 @@ export function installDigitalHuman(app, {
         })
         throw uploadError
       }
-      const maiziVoiceName = `${cleanName.slice(0, 48)}-${randomUUID().slice(0, 6)}`
-      const cloned = await client.cloneVoice({
-        name: maiziVoiceName,
-        fileId: uploaded.fileId,
-        model: selectedModel,
-        needNoiseReduction: true,
-        needVolumeNormalization: true,
-      })
+      const maiziVoiceName = `${asciiName || 'voice'}-${randomUUID().slice(0, 8)}`
+      let cloned
+      try {
+        cloned = await client.cloneVoice({
+          name: maiziVoiceName,
+          fileId: uploaded.fileId,
+          model: selectedModel,
+          needNoiseReduction: true,
+          needVolumeNormalization: true,
+        })
+      } catch (cloneErr) {
+        console.error('digital-human-voice-clone-failed', {
+          status: cloneErr.status || null,
+          message: cloneErr.message,
+          fileId: uploaded.fileId,
+          model: selectedModel,
+        })
+        throw cloneErr
+      }
 
       let voiceId = cloned.voiceId
       let status = voiceId ? 'ready' : 'creating'

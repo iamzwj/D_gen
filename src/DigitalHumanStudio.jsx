@@ -492,7 +492,13 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
           : '已克隆并保存到数字人库！现在可以随时选用它生成口播视频。',
       )
     } catch (error) {
-      setCloneError(userError(error.message))
+      const friendly = userError(error.message)
+      const detail = String(error.message || '').trim().slice(0, 140)
+      setCloneError(
+        friendly === '操作未完成，请稍后重试；若持续失败，请联系管理员' && detail
+          ? `克隆失败：${detail}`
+          : friendly,
+      )
     } finally {
       setCloning(false)
     }
