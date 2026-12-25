@@ -88,23 +88,44 @@ export function createMaiziDigitalHumanClient({
     const combinedSignal = signal
       ? AbortSignal.any([AbortSignal.timeout(timeoutMs), signal])
       : AbortSignal.timeout(timeoutMs)
-    const response = await fetchImpl(`${base}${endpoint}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        ...(!isForm && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
-      ...(body !== undefined ? { body: isForm ? body : JSON.stringify(body) } : {}),
-      signal: combinedSignal,
-    })
+    const upload = endpoint === '/v1/audio/files'
+    const clone = endpoint === '/v1/audio/voices/clone'
+    let response, raw
+    for (let attempt = 0; ; attempt++) {
+      try {
+        response = await fetchImpl(`${base}${endpoint}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            ...(!isForm && body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          },
+          ...(body !== undefined ? { body: isForm ? body : JSON.stringify(body) } : {}),
+          signal: combinedSignal,
+        })
 
-    const contentType = String(response.headers.get('content-type') || '').toLowerCase()
-    if (response.ok && contentType.startsWith('audio/')) {
-      const audioBuffer = Buffer.from(await response.arrayBuffer())
-      return { binaryAudio: audioBuffer, contentType }
+        const contentType = String(response.headers.get('content-type') || '').toLowerCase()
+        if (response.ok && contentType.startsWith('audio/')) {
+          const audioBuffer = Buffer.from(await response.arrayBuffer())
+          return { binaryAudio: audioBuffer, contentType }
+        }
+
+        raw = await response.text()
+        break
+      } catch (error) {
+        if (signal?.aborted || (!upload && !clone && method !== 'GET')) throw error
+        const code = error.cause?.code || error.code || error.name
+        const beforeSend = ['EAI_AGAIN', 'ENOTFOUND', 'ECONNREFUSED', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT'].includes(code)
+        const stage = upload ? '上传声音样本' : clone ? '提交音色克隆' : '查询云端任务'
+        console.warn('digital-human-network', { stage, code, attempt })
+        // A lost POST response may represent an accepted paid job.
+        if (!combinedSignal.aborted && attempt < 2 && (beforeSend || !clone)) {
+          await delay(400 * (attempt + 1), undefined, { signal: combinedSignal }).catch(() => {})
+          if (!combinedSignal.aborted) continue
+        }
+        const reason = clone && !beforeSend ? '连接中断，无法确认服务商是否受理，请勿连续提交' : '无法连接云端服务，请稍后再试'
+        throw Object.assign(new Error(stage + '时' + reason, { cause: error }), { status: 502 })
+      }
     }
-
-    const raw = await response.text()
     let data
     try {
       data = raw ? JSON.parse(raw) : {}
@@ -868,16 +889,9 @@ export function installDigitalHuman(app, {
         throw cloneErr
       }
 
-      let voiceId = cloned.voiceId
-      let status = voiceId ? 'ready' : 'creating'
-      if (!voiceId && cloned.taskId) {
-        const waited = await client.waitForVoiceClone(cloned.taskId, { fallbackName: maiziVoiceName })
-        if (waited.status === 'failed') {
-          throw new Error(waited.error || '音色克隆失败，请更换更清晰的人声样本重试')
-        }
-        voiceId = waited.voiceId
-        status = waited.status
-      }
+      // Persist accepted jobs immediately. Library refresh handles completion and refunds.
+      const voiceId = cloned.voiceId
+      const status = voiceId ? 'ready' : 'creating'
 
       const now = Date.now()
       const avatar = {
