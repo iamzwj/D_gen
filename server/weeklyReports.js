@@ -246,17 +246,22 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
       const compactDiff = (rawDiff, totalLimit, perFileLimit = 2400) => {
         if (rawDiff.length <= totalLimit) return rawDiff
         const sections = rawDiff.split(/(?=^diff --git )/m).filter(Boolean)
-        const parts = []
-        let used = 0
-        for (const section of sections) {
-          const snippet = section.length > perFileLimit
-            ? `${section.slice(0, perFileLimit)}\n... [truncated]`
-            : section
-          if (used + snippet.length > totalLimit) break
-          parts.push(snippet)
-          used += snippet.length
-        }
-        return parts.join('')
+        // Reserve every path first. Redistribute unused space from short files.
+        const marker = '\n... [truncated]\n'
+        const rows = sections.map(section => {
+          const header = section.split('\n', 1)[0] + '\n'
+          const body = section.slice(header.length)
+          return { header, body, size: 0 }
+        })
+        let remaining = totalLimit - rows.reduce((n, row) => n + row.header.length + marker.length, 0)
+        if (remaining < 0) throw new Error('周报变更文件过多，无法完整列出文件，请分批审核')
+        const ordered = [...rows].sort((a, b) => a.body.length - b.body.length)
+        ordered.forEach((row, index) => {
+          row.size = Math.min(row.body.length, perFileLimit, Math.floor(remaining / (ordered.length - index)))
+          remaining -= row.size
+          if (row.size === row.body.length) remaining += marker.length
+        })
+        return rows.map(({ header, body, size }) => header + (size === body.length ? body : body.slice(0, size) + marker)).join('')
       }
       const [changes, laterChanges] = await Promise.all([diff(before, after), diff(after, snapshot)])
       const { stdout: commitTitles } = await git(['log', '--first-parent', '--since-as-filter=' + start, '--until=' + end, '--format=%h %s', snapshot])
@@ -271,7 +276,7 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
         commits: commits.slice(0, 40000),
         changes: compactedChanges,
         laterChanges: compactedLaterChanges,
-        truncated: changes.length > 90000 || laterChanges.length > 30000 || commits.length > 40000,
+        truncated: compactedChanges !== redactEmails(changes) || compactedLaterChanges !== redactEmails(laterChanges) || commits.length > 40000,
       }
       let issues = []
       let previousDraft
