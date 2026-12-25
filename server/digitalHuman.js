@@ -156,7 +156,18 @@ export function createMaiziDigitalHumanClient({
     const send = () => requestJson('/v1/audio/files', { method: 'POST', body: form, timeoutMs: 65_000 })
     const data = await send().catch(async (error) => {
       if (![500, 502, 503, 504].includes(error.status) && !error.message.includes('音频上传失败')) throw error
-      await delay(1200)
+      if (purpose === 'voice_clone' && mimeType === 'audio/mpeg') {
+        const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'dgen-voice-'))
+        try {
+          const input = path.join(dir, 'sample.mp3')
+          const output = path.join(dir, 'sample.wav')
+          await fs.promises.writeFile(input, buffer)
+          await execFileAsync('ffmpeg', ['-v', 'error', '-i', input, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', output], { timeout: 30000 })
+          form.set('file', new Blob([await fs.promises.readFile(output)], { type: 'audio/wav' }), 'sample.wav')
+        } finally {
+          await fs.promises.rm(dir, { recursive: true, force: true })
+        }
+      }
       return send()
     })
     const fileId = data?.file_id || data?.id || data?.data?.file_id
