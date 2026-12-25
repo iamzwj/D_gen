@@ -157,47 +157,103 @@ export default function AdminStudio() {
   const yuan = (value) => value == null ? '—' : `¥${Number(value).toFixed(2)}`
   const featureStats = metrics.featureStats || {}
   const toolMetrics = Array.isArray(featureStats.tools)
-    ? featureStats.tools.map((tool) => [tool.label, number(tool.count ?? 0)])
+    ? featureStats.tools.map((tool) => ({ label: tool.label, value: Number(tool.count ?? 0) }))
     : []
-  const metricGroups = [
-    { title: '账号注册', metrics: [
-      ['注册用户', number(metrics.registeredUsers ?? users.length)], ['白名单人数', number(metrics.whitelistCount)],
-      ['白名单注册率', percent(metrics.registrationRate)],
-    ] },
-    { title: '用户活跃', metrics: [
-      ['今日活跃', number(metrics.dailyActive)], ['本月活跃', number(metrics.monthlyActive)],
-      ['累计活跃', number(metrics.totalActive)], ['近 7 天日均', number(metrics.weeklyAverage)],
-    ] },
-    { title: '积分消耗', metrics: [
-      ['总消耗积分', number(metrics.totalSpentCredits)], ['粗略成本', yuan(metrics.estimatedCostYuan)],
-    ] },
-    { title: '功能使用', wide: true, metrics: [
-      ['累计生图', number(metrics.totalImages)],
-      ['对话', number(featureStats.chat ?? 0)],
-      ['生成 HTML', number(featureStats.html ?? 0)],
-      ['视频创作', number(featureStats.video ?? 0)],
-      ['合规审核', number(featureStats.compliance ?? 0)],
-      ...toolMetrics,
-    ] },
+  const coreMetrics = [
+    { label: '累计生图', value: Number(metrics.totalImages ?? 0) },
+    { label: '对话', value: Number(featureStats.chat ?? 0) },
+    { label: '生成 HTML', value: Number(featureStats.html ?? 0) },
+    { label: '视频创作', value: Number(featureStats.video ?? 0) },
+    { label: '合规审核', value: Number(featureStats.compliance ?? 0) },
   ]
+  const allFeatures = [...coreMetrics, ...toolMetrics]
+  const regRate = Number.isFinite(Number(metrics.registrationRate))
+    ? Math.min(100, Math.max(0, Number(metrics.registrationRate)))
+    : 0
 
   return <section className="workspace admin-workspace">
     <div className="admin-page">
       <header className="admin-heading"><div><span>ADMINISTRATION</span><h1>后台管理</h1></div></header>
-      <nav className="admin-sections" aria-label="后台管理功能">
-        <button type="button" aria-pressed={section === 'accounts'} onClick={() => setSection('accounts')}>账号概览</button>
-        <button type="button" aria-pressed={section === 'heat'} onClick={() => setSection('heat')}>功能点击热力图</button>
-        <button type="button" aria-pressed={section === 'models'} onClick={() => setSection('models')}>模型广场</button>
-        <button type="button" aria-pressed={section === 'cloud-cards'} onClick={() => setSection('cloud-cards')}>卡密管理</button>
-      </nav>
-      {section === 'accounts' && <div className="admin-account-actions"><button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button></div>}
+      <div className="admin-toolbar">
+        <nav className="admin-sections" aria-label="后台管理功能">
+          <button type="button" aria-pressed={section === 'accounts'} onClick={() => setSection('accounts')}>账号概览</button>
+          <button type="button" aria-pressed={section === 'heat'} onClick={() => setSection('heat')}>功能点击热力图</button>
+          <button type="button" aria-pressed={section === 'models'} onClick={() => setSection('models')}>模型广场</button>
+          <button type="button" aria-pressed={section === 'cloud-cards'} onClick={() => setSection('cloud-cards')}>卡密管理</button>
+        </nav>
+        {section === 'accounts' && (
+          <button type="button" className="admin-refresh-btn" onClick={() => void refresh()} disabled={loading}>
+            <Icon name="redo" size={13}/>
+            <span>{loading ? '刷新中…' : '刷新数据'}</span>
+          </button>
+        )}
+      </div>
       {section === 'heat' ? <Suspense fallback={<div>加载中…</div>}><FeatureHeatmap/></Suspense> : section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
-        <div className="admin-metrics">
-          {metricGroups.map(({ title, wide, metrics }) => <section className={`admin-metrics-group${wide ? ' admin-metrics-wide' : ''}`} key={title}>
-            <h2>{title}</h2>
-            <dl>{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-          </section>)}
+        <div className="admin-kpi-grid">
+          <section className="admin-kpi-card">
+            <header className="admin-kpi-head">
+              <h2>账号注册</h2>
+              <span className="admin-kpi-tag">白名单</span>
+            </header>
+            <div className="admin-kpi-hero">
+              <strong>{number(metrics.registeredUsers ?? users.length)}</strong>
+              <span>注册用户</span>
+            </div>
+            <div className="admin-progress" aria-label={`白名单注册率 ${percent(metrics.registrationRate)}`}>
+              <span style={{ width: `${regRate}%` }}/>
+            </div>
+            <footer className="admin-kpi-meta">
+              <span>白名单 <b>{number(metrics.whitelistCount)}</b></span>
+              <span>注册率 <b>{percent(metrics.registrationRate)}</b></span>
+            </footer>
+          </section>
+
+          <section className="admin-kpi-card">
+            <header className="admin-kpi-head">
+              <h2>用户活跃</h2>
+              <span className="admin-kpi-tag is-live">任意功能</span>
+            </header>
+            <div className="admin-kpi-hero">
+              <strong>{number(metrics.dailyActive)}</strong>
+              <span>今日活跃</span>
+            </div>
+            <div className="admin-kpi-subgrid">
+              <div><span>本月</span><b>{number(metrics.monthlyActive)}</b></div>
+              <div><span>累计</span><b>{number(metrics.totalActive)}</b></div>
+              <div><span>7 日均</span><b>{number(metrics.weeklyAverage)}</b></div>
+            </div>
+          </section>
+
+          <section className="admin-kpi-card">
+            <header className="admin-kpi-head">
+              <h2>积分消耗</h2>
+              <span className="admin-kpi-tag">1 积分 = ¥0.03</span>
+            </header>
+            <div className="admin-kpi-hero">
+              <strong>{number(metrics.totalSpentCredits)}</strong>
+              <span>总消耗积分</span>
+            </div>
+            <div className="admin-cost-pill">
+              <span>粗略成本</span>
+              <b>{yuan(metrics.estimatedCostYuan)}</b>
+            </div>
+          </section>
         </div>
+
+        <section className="admin-feature-card">
+          <header className="admin-feature-head">
+            <h2>功能使用</h2>
+            <span>{featureStats.since ? `累计生图含历史 · 其余自 ${featureStats.since} 起` : '全部功能统计'}</span>
+          </header>
+          <div className="admin-feature-grid">
+            {allFeatures.map((item) => (
+              <div key={item.label} className={`admin-feature-tile${item.value === 0 ? ' is-zero' : ''}`}>
+                <span>{item.label}</span>
+                <b>{number(item.value)}</b>
+              </div>
+            ))}
+          </div>
+        </section>
         <h2 className="admin-users-heading">账号身份</h2>
         <div className="admin-identity-list glass-strong" tabIndex={0} role="region" aria-label="账号身份">
           <table><thead><tr><th scope="col">邮箱</th><th scope="col">身份</th><th scope="col">账号类型</th></tr></thead>
