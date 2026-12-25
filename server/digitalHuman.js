@@ -89,11 +89,12 @@ export function createMaiziDigitalHumanClient({
       ? AbortSignal.any([AbortSignal.timeout(timeoutMs), signal])
       : AbortSignal.timeout(timeoutMs)
     const upload = endpoint === '/v1/audio/files'
+    const origin = upload && base === 'https://api.maizitech.ai' ? 'https://www.maizitech.ai' : base
     const clone = endpoint === '/v1/audio/voices/clone'
     let response, raw
     for (let attempt = 0; ; attempt++) {
       try {
-        response = await fetchImpl(`${base}${endpoint}`, {
+        response = await fetchImpl(`${origin}${endpoint}`, {
           method,
           headers: {
             Authorization: `Bearer ${apiKey}`,
@@ -149,9 +150,9 @@ export function createMaiziDigitalHumanClient({
 
   async function uploadAudioFile({ buffer, filename = 'voice-sample.mp3', mimeType = 'audio/mpeg', purpose = 'voice_clone', model = DIGITAL_HUMAN_DEFAULT_VOICE_MODEL }) {
     const form = new FormData()
-    form.append('file', new Blob([buffer], { type: mimeType }), filename)
     form.append('purpose', purpose)
     form.append('model', model)
+    form.append('file', new Blob([buffer], { type: mimeType }), filename)
     // Only retry file transfer, never replay a paid clone on an ambiguous response.
     const send = () => requestJson('/v1/audio/files', { method: 'POST', body: form, timeoutMs: 65_000 })
     const data = await send().catch(async (error) => {
@@ -681,7 +682,7 @@ export function installDigitalHuman(app, {
         return updatedUser
       }
       if (task.status === 'completed') {
-        const voiceId = task.voiceId || (await client.resolveClonedVoiceId(avatar.cloneTaskId, avatar.maiziVoiceName)).voiceId
+        const voiceId = task.voiceId || avatar.voiceId || (await client.resolveClonedVoiceId(avatar.cloneTaskId, avatar.maiziVoiceName)).voiceId
         if (voiceId) {
           avatar.voiceId = voiceId
           avatar.status = 'ready'
@@ -914,7 +915,8 @@ export function installDigitalHuman(app, {
 
       // Persist accepted jobs immediately. Library refresh handles completion and refunds.
       const voiceId = cloned.voiceId
-      const status = voiceId ? 'ready' : 'creating'
+      if (['failed', 'violation'].includes(cloned.status)) throw new Error('音色复刻未通过，请检查样本')
+      const status = voiceId && (!cloned.taskId || cloned.status === 'completed') ? 'ready' : 'creating'
 
       const now = Date.now()
       const avatar = {
