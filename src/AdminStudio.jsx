@@ -156,6 +156,9 @@ export default function AdminStudio() {
   const percent = (value) => value == null ? '—' : `${value.toFixed(2)}%`
   const yuan = (value) => value == null ? '—' : `¥${Number(value).toFixed(2)}`
   const featureStats = metrics.featureStats || {}
+  const toolMetrics = Array.isArray(featureStats.tools)
+    ? featureStats.tools.map((tool) => [tool.label, number(tool.count ?? 0)])
+    : []
   const metricGroups = [
     { title: '用户活跃', metrics: [
       ['今日活跃', number(metrics.dailyActive)], ['本月活跃', number(metrics.monthlyActive)],
@@ -165,22 +168,17 @@ export default function AdminStudio() {
       ['注册用户', number(metrics.registeredUsers ?? users.length)], ['白名单人数', number(metrics.whitelistCount)],
       ['白名单注册率', percent(metrics.registrationRate)],
     ] },
-    { title: '图片生成', metrics: [
-      ['累计生图', number(metrics.totalImages)], ['注册用户使用率', percent(metrics.usageRate)],
-    ] },
     { title: '积分消耗', metrics: [
       ['总消耗积分', number(metrics.totalSpentCredits)], ['粗略成本', yuan(metrics.estimatedCostYuan)],
     ] },
-    { title: '功能使用', metrics: [
+    { title: '功能使用', wide: true, metrics: [
+      ['累计生图', number(metrics.totalImages)],
       ['对话', number(featureStats.chat ?? 0)],
       ['生成 HTML', number(featureStats.html ?? 0)],
       ['视频创作', number(featureStats.video ?? 0)],
       ['合规审核', number(featureStats.compliance ?? 0)],
+      ...toolMetrics,
     ] },
-    ...(Array.isArray(featureStats.tools) && featureStats.tools.length ? [{
-      title: '实用工具',
-      metrics: featureStats.tools.map((tool) => [tool.label, number(tool.count ?? 0)]),
-    }] : []),
   ]
 
   return <section className="workspace admin-workspace">
@@ -195,7 +193,7 @@ export default function AdminStudio() {
       {section === 'accounts' && <div className="admin-account-actions"><button type="button" onClick={() => void refresh()} disabled={loading}>{loading ? '加载中…' : '刷新数据'}</button></div>}
       {section === 'heat' ? <Suspense fallback={<div>加载中…</div>}><FeatureHeatmap/></Suspense> : section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
         <div className="admin-metrics">
-          {metricGroups.map(({ title, metrics }) => <section className="admin-metrics-group" key={title}>
+          {metricGroups.map(({ title, wide, metrics }) => <section className={`admin-metrics-group${wide ? ' admin-metrics-wide' : ''}`} key={title}>
             <h2>{title}</h2>
             <dl>{metrics.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
           </section>)}
