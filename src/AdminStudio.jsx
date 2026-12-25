@@ -129,6 +129,7 @@ export default function AdminStudio() {
   const [overview, setOverview] = useState(null)
   const [selectedImage, setSelectedImage] = useState(null)
   const [expandedUsers, setExpandedUsers] = useState(() => new Set())
+  const [identitiesExpanded, setIdentitiesExpanded] = useState(false)
   const [sortBySpent, setSortBySpent] = useState('desc') // null | 'desc' | 'asc'
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -269,12 +270,6 @@ export default function AdminStudio() {
             ))}
           </div>
         </section>
-        <h2 className="admin-users-heading">账号身份</h2>
-        <div className="admin-identity-list glass-strong" tabIndex={0} role="region" aria-label="账号身份">
-          <table><thead><tr><th scope="col">邮箱</th><th scope="col">身份</th><th scope="col">账号类型</th></tr></thead>
-            <tbody>{overview.accountIdentities?.map(({ email, identity, test, enabled }) => <tr key={email}><td>{email}</td><td>{ACCOUNT_IDENTITY_LABELS[identity]}</td><td>{test ? (enabled ? '测试账号' : '测试环境专用') : '白名单'}</td></tr>)}</tbody>
-          </table>
-        </div>
         <h2 className="admin-users-heading">用户与生成记录 <span>{users.length} 位用户</span></h2>
         <div className="admin-user-list admin-user-table glass-strong" tabIndex={0} role="region" aria-label="用户与生成记录">
           <table>
@@ -345,6 +340,26 @@ export default function AdminStudio() {
             </tbody>
           </table>
         </div>
+        <h2 className="admin-users-heading">
+          <button
+            type="button"
+            className="admin-user-toggle"
+            aria-expanded={identitiesExpanded}
+            aria-controls="admin-identity-panel"
+            onClick={() => setIdentitiesExpanded((open) => !open)}
+          >
+            <span className="admin-user-chevron" aria-hidden="true">{identitiesExpanded ? '⌄' : '›'}</span>
+            <span>账号身份</span>
+            <span style={{ fontWeight: 400 }}>{overview.accountIdentities?.length || 0} 个 · 点击{identitiesExpanded ? '收起' : '展开'}</span>
+          </button>
+        </h2>
+        {identitiesExpanded && (
+          <div id="admin-identity-panel" className="admin-identity-list glass-strong" tabIndex={0} role="region" aria-label="账号身份">
+            <table><thead><tr><th scope="col">邮箱</th><th scope="col">身份</th><th scope="col">账号类型</th></tr></thead>
+              <tbody>{overview.accountIdentities?.map(({ email, identity, test, enabled }) => <tr key={email}><td>{email}</td><td>{ACCOUNT_IDENTITY_LABELS[identity]}</td><td>{test ? (enabled ? '测试账号' : '测试环境专用') : '白名单'}</td></tr>)}</tbody>
+            </table>
+          </div>
+        )}
       </>}
     </div>
     <ImageDetails item={selectedImage} onClose={() => setSelectedImage(null)}/>
