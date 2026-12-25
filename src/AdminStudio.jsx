@@ -193,7 +193,6 @@ export default function AdminStudio() {
           <section className="admin-kpi-card">
             <header className="admin-kpi-head">
               <h2>账号注册</h2>
-              <span className="admin-kpi-tag">白名单</span>
             </header>
             <div className="admin-kpi-hero">
               <strong>{number(metrics.registeredUsers ?? users.length)}</strong>
@@ -211,7 +210,6 @@ export default function AdminStudio() {
           <section className="admin-kpi-card">
             <header className="admin-kpi-head">
               <h2>用户活跃</h2>
-              <span className="admin-kpi-tag is-live">任意功能</span>
             </header>
             <div className="admin-kpi-hero">
               <strong>{number(metrics.dailyActive)}</strong>
