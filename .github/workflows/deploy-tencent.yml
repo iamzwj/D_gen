@@ -26,6 +26,21 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup Node.js for frontend build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build frontend on runner
+        run: |
+          set -euo pipefail
+          ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
+          rm -rf dist.next
+          npm run build -- --outDir dist.next
+          test -s dist.next/index.html
+          node --input-type=module -e "import fs from 'node:fs'; const html=fs.readFileSync('dist.next/index.html','utf8'); const assets=[...html.matchAll(/(?:src|href)=\"(\/assets\/[^\"]+)\"/g)].map(m=>'dist.next'+m[1]); if(!assets.length||assets.some(p=>!fs.statSync(p).size)) process.exit(1)"
+
       - name: Configure SSH
         run: |
           install -d -m 700 ~/.ssh
@@ -140,6 +155,10 @@ jobs:
             echo "rsync interrupted on attempt $attempt, resuming..."
             sleep 3
           done
+          # Upload prebuilt frontend bundle so the small production VM never runs vite build.
+          rsync -az --delete \
+            -e "ssh -i ~/.ssh/id_ed25519 -o ServerAliveInterval=20 -o ServerAliveCountMax=6" \
+            dist.next/ "$SERVER_USER@$SERVER_HOST:$SERVER_APP_DIR/dist.next/"
 
       - name: Update application and restart
         env:
@@ -159,6 +178,8 @@ jobs:
             cd /home/ubuntu/17_design
             mkdir -p data
             # Keep local git metadata current (for weeklyReports.js) without downloading large media blobs.
+            pkill -f "[g]it fetch" || true
+            rm -f .git/index.lock
             GIT_SSH_COMMAND='ssh -i /home/ubuntu/.ssh/17design_server -o IdentitiesOnly=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=6' \
               timeout 60 git fetch --filter=blob:limit=5m origin main \
               && git reset --mixed FETCH_HEAD || echo 'Warning: lightweight git metadata sync skipped; continuing with rsync workspace.'
@@ -200,9 +221,7 @@ jobs:
             fi
             # Warm and validate the local multilingual model before restarting production.
             DIEFA_DATA_DIR=/home/ubuntu/17_design/data node server/knowledge/warmModel.js
-            # Keep the served directory intact until the replacement is complete.
-            rm -rf dist.next
-            npm run build -- --outDir dist.next
+            # Frontend dist.next was prebuilt on the GitHub Actions runner to avoid OOM on this VM.
             # Retain previously published hashed files for clients holding older HTML.
             if [ -d dist/assets ]; then cp -an dist/assets/. dist.next/assets/; fi
             test -s dist.next/index.html
