@@ -30,8 +30,22 @@ export default function FeatureHeatmap() {
       graph.setOption({
         animation:false,
         grid:{top:36,left:145,right:46,bottom:46},
-        tooltip:{confine:true,renderMode:'richText',position:'top',formatter:({value:[x,y,v]})=>
-          rows[y].label+'  ·  '+dates[x]+'\n'+(v<0?'无数据':v+' 次')},
+        tooltip:{
+          confine:true,
+          enterable:false,
+          renderMode:'html',
+          extraCssText:'pointer-events:none;',
+          position:(point,_params,_dom,_rect,size)=>{
+            const [w,h] = size.contentSize
+            const [vw,vh] = size.viewSize
+            const x = Math.min(Math.max(8, point[0] - w / 2), Math.max(8, vw - w - 8))
+            const above = point[1] - h - 14
+            const y = above >= 4 ? above : Math.min(Math.max(4, point[1] + 16), Math.max(4, vh - h - 4))
+            return [x,y]
+          },
+          formatter:({value:[x,y,v]})=>
+            `${rows[y].label} · ${dates[x]}<br/>${v<0?'无数据':v+' 次'}`
+        },
         xAxis:{type:'category',position:'top',data:dates.map(d=>d.slice(5).replace('-','/')),axisLabel:{color,interval:0},axisTick:{show:false},axisLine:{show:false}},
         yAxis:[{type:'category',inverse:true,data:rows.map(r=>r.label)},{type:'category',inverse:true,data:rows.map(r=>String(r.total)),name:'合计',nameLocation:'start',nameTextStyle:{color}}]
           .map(a=>({...a,axisLabel:{color,interval:0},axisLine:{show:false},axisTick:{show:false}})),
