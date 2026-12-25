@@ -493,10 +493,10 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
       )
     } catch (error) {
       const friendly = userError(error.message)
-      const detail = String(error.message || '').trim().slice(0, 140)
+      const detail = String(error.rawError || error.message || '').trim().slice(0, 180)
       setCloneError(
         friendly === '操作未完成，请稍后重试；若持续失败，请联系管理员' && detail
-          ? `克隆失败：${detail}`
+          ? `克隆失败：${detail}${error.status ? ` (HTTP ${error.status})` : ''}`
           : friendly,
       )
     } finally {

@@ -95,12 +95,15 @@ async function post(path, body, signal) {
     error.status = 0
     throw error
   }
-  const data = await response.json().then(localizeErrors).catch(() => {
+  const raw = await response.json().catch(() => {
     throw new Error(signal?.aborted ? '回复等待超时，请稍后重试' : '服务器返回内容不完整，请重试')
   })
+  const rawError = typeof raw?.error === 'string' ? raw.error : ''
+  const data = localizeErrors(raw)
   if (!response.ok) {
     const error = new Error(data.error || `请求失败 (${response.status})`)
     error.status = response.status
+    error.rawError = rawError
     throw error
   }
   return data
