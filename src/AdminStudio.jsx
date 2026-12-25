@@ -129,7 +129,7 @@ export default function AdminStudio() {
   const [overview, setOverview] = useState(null)
   const [selectedImage, setSelectedImage] = useState(null)
   const [expandedUsers, setExpandedUsers] = useState(() => new Set())
-  const [sortBySpent, setSortBySpent] = useState(null) // null | 'desc' | 'asc'
+  const [sortBySpent, setSortBySpent] = useState('desc') // null | 'desc' | 'asc'
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
