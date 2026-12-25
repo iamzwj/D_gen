@@ -152,7 +152,13 @@ export function createMaiziDigitalHumanClient({
     form.append('file', new Blob([buffer], { type: mimeType }), filename)
     form.append('purpose', purpose)
     form.append('model', model)
-    const data = await requestJson('/v1/audio/files', { method: 'POST', body: form, timeoutMs: 180_000 })
+    // Only retry file transfer, never replay a paid clone on an ambiguous response.
+    const send = () => requestJson('/v1/audio/files', { method: 'POST', body: form, timeoutMs: 65_000 })
+    const data = await send().catch(async (error) => {
+      if (![500, 502, 503, 504].includes(error.status) && !error.message.includes('音频上传失败')) throw error
+      await delay(1200)
+      return send()
+    })
     const fileId = data?.file_id || data?.id || data?.data?.file_id
     if (!fileId) throw new Error('声音样本上传成功但未返回 file_id')
     return { fileId, raw: data }
@@ -392,7 +398,7 @@ export async function probeAudioDuration(filePath) {
   return duration
 }
 
-export async function extractAudioFromMediaFile(inputPath) {
+export async function extractAudioFromMediaFile(inputPath, { compactVoice = false } = {}) {
   const hasAudio = await probeHasAudioStream(inputPath)
   if (!hasAudio) {
     throw Object.assign(new Error('该视频中没有检测到音轨，请上传包含清晰人声的视频或音频'), { status: 400 })
@@ -401,7 +407,7 @@ export async function extractAudioFromMediaFile(inputPath) {
   try {
     await execFileAsync(
       'ffmpeg',
-      ['-v', 'error', '-y', '-i', inputPath, '-vn', '-ac', '1', '-ar', '32000', '-b:a', '128k', '-f', 'mp3', outputPath],
+      ['-v', 'error', '-y', '-i', inputPath, '-vn', '-ac', '1', '-ar', compactVoice ? '24000' : '32000', '-b:a', compactVoice ? '48k' : '128k', '-f', 'mp3', outputPath],
       { timeout: 180_000 },
     )
     const durationSeconds = await probeAudioDuration(outputPath)
@@ -418,7 +424,7 @@ export async function extractAudioFromMediaFile(inputPath) {
   }
 }
 
-export async function normalizeAudioToMp3(inputBuffer, mimeType = 'audio/mpeg') {
+export async function normalizeAudioToMp3(inputBuffer, mimeType = 'audio/mpeg', options = {}) {
   if (!Buffer.isBuffer(inputBuffer) || !inputBuffer.length) {
     throw Object.assign(new Error('音频文件内容为空'), { status: 400 })
   }
@@ -429,7 +435,7 @@ export async function normalizeAudioToMp3(inputBuffer, mimeType = 'audio/mpeg') 
   const inputPath = path.join(tmpDir, `input.${extensionForMediaMime(mimeType)}`)
   try {
     await fs.promises.writeFile(inputPath, inputBuffer)
-    return await extractAudioFromMediaFile(inputPath)
+    return await extractAudioFromMediaFile(inputPath, options)
   } finally {
     // Always remove temporary input (including any uploaded video) immediately.
     await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {})
@@ -832,7 +838,7 @@ export function installDigitalHuman(app, {
       if (!parsedAudio || (!parsedAudio.mimeType.startsWith('audio/') && !parsedAudio.mimeType.startsWith('video/'))) {
         return res.status(400).json({ error: '请上传音频或视频文件（视频将自动提取人声且不保留原视频）' })
       }
-      const normalized = await normalizeAudio(parsedAudio.buffer, parsedAudio.mimeType)
+      const normalized = await normalizeAudio(parsedAudio.buffer, parsedAudio.mimeType, { compactVoice: true })
       if (normalized.durationSeconds < MIN_CLONE_AUDIO_SECONDS) {
         return res.status(400).json({ error: `人声样本时长约 ${Math.floor(normalized.durationSeconds)} 秒，音色克隆至少需要 ${MIN_CLONE_AUDIO_SECONDS} 秒清晰语音` })
       }
