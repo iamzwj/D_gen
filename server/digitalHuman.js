@@ -799,11 +799,17 @@ export function installDigitalHuman(app, {
         presetVoiceId,
         voiceModel = DIGITAL_HUMAN_DEFAULT_VOICE_MODEL,
       } = req.body || {}
-      const cleanName = String(name || '').trim()
+      const beijing = new Date(Date.now() + 8 * 60 * 60 * 1000)
+      const mm = String(beijing.getUTCMonth() + 1).padStart(2, '0')
+      const dd = String(beijing.getUTCDate()).padStart(2, '0')
+      const hh = String(beijing.getUTCHours()).padStart(2, '0')
+      const mi = String(beijing.getUTCMinutes()).padStart(2, '0')
+      const rawName = String(name || '').trim()
+      const cleanName = rawName || `数字人 ${mm}-${dd} ${hh}:${mi}`
       const cleanDescription = String(description || '').trim().slice(0, 80)
       const normalizedVisibility = visibility === 'team' ? 'team' : 'private'
-      if (!cleanName || cleanName.length > 40) {
-        return res.status(400).json({ error: '请填写 1–40 字的数字人名称' })
+      if (cleanName.length > 40) {
+        return res.status(400).json({ error: '数字人名称最多 40 字' })
       }
       if (!portrait) {
         return res.status(400).json({ error: '请上传一张清晰的人物正面照片' })

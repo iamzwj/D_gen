@@ -238,6 +238,16 @@ test('Digital human end-to-end clone, preview reuse, lipsync polling, refund on 
     const assetRes = await fetch(`${srv.baseUrl}${avatar.portraitUrl}`)
     assert.equal(assetRes.status, 200)
 
+    // 3b. Omitting name auto-generates a default display name
+    const autoNameRes = await fetch(`${srv.baseUrl}/api/digital-human/avatars`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer u1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ portrait, voiceMode: 'preset', presetVoiceId: 'Chinese (Mandarin)_News_Anchor' }),
+    })
+    assert.equal(autoNameRes.status, 201)
+    const { avatar: autoAvatar } = await autoNameRes.json()
+    assert.match(autoAvatar.name, /^数字人 \d{2}-\d{2} \d{2}:\d{2}$/)
+
     // 4. Preview speech charges 1 credit
     const previewRes = await fetch(`${srv.baseUrl}/api/digital-human/preview-speech`, {
       method: 'POST',

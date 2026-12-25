@@ -66,6 +66,70 @@ function isVideoMediaFile(file) {
   return /\.(?:mp4|mov|m4v|mkv|avi|webm)$/i.test(String(file.name || ''))
 }
 
+function defaultAvatarName() {
+  const now = new Date()
+  const mm = String(now.getMonth() + 1).padStart(2, '0')
+  const dd = String(now.getDate()).padStart(2, '0')
+  const hh = String(now.getHours()).padStart(2, '0')
+  const mi = String(now.getMinutes()).padStart(2, '0')
+  return `数字人 ${mm}-${dd} ${hh}:${mi}`
+}
+
+function captureVideoFrameDataUrl(videoEl, maxSide = 1280) {
+  const vw = Number(videoEl?.videoWidth) || 0
+  const vh = Number(videoEl?.videoHeight) || 0
+  if (!vw || !vh) return null
+  const scale = Math.min(1, maxSide / Math.max(vw, vh))
+  const width = Math.max(1, Math.round(vw * scale))
+  const height = Math.max(1, Math.round(vh * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  ctx.drawImage(videoEl, 0, 0, width, height)
+  return canvas.toDataURL('image/jpeg', 0.9)
+}
+
+function seekVideoFrame(videoUrl, timeSeconds) {
+  return new Promise((resolve) => {
+    const video = document.createElement('video')
+    video.muted = true
+    video.playsInline = true
+    video.preload = 'auto'
+    const cleanup = () => {
+      video.onloadedmetadata = null
+      video.onseeked = null
+      video.onerror = null
+      video.removeAttribute('src')
+      video.load()
+    }
+    video.onerror = () => {
+      cleanup()
+      resolve(null)
+    }
+    video.onloadedmetadata = () => {
+      const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0
+      const targetTime = timeSeconds == null
+        ? (duration > 1.5 ? Math.min(1.2, duration * 0.1) : 0)
+        : Math.min(Math.max(0, Number(timeSeconds) || 0), Math.max(0, duration - 0.05))
+      video.onseeked = () => {
+        const dataUrl = captureVideoFrameDataUrl(video)
+        cleanup()
+        resolve(dataUrl ? { dataUrl, duration, time: targetTime } : null)
+      }
+      try {
+        video.currentTime = targetTime
+      } catch {
+        const dataUrl = captureVideoFrameDataUrl(video)
+        cleanup()
+        resolve(dataUrl ? { dataUrl, duration, time: 0 } : null)
+      }
+    }
+    video.src = videoUrl
+  })
+}
+
 function readAudioDuration(src) {
   return new Promise((resolve) => {
     const audio = new Audio()
@@ -172,9 +236,11 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
   const [editError, setEditError] = useState('')
 
   // Clone modal state
+  const [cloneInputMode, setCloneInputMode] = useState('video') // 'video' | 'manual'
   const [cloneName, setCloneName] = useState('')
-  const [cloneDescription, setCloneDescription] = useState('')
   const [cloneVisibility, setCloneVisibility] = useState('private')
+  const [cloneVideo, setCloneVideo] = useState(null) // { name, url, duration, frameTime }
+  const [draggingVideo, setDraggingVideo] = useState(false)
   const [clonePortrait, setClonePortrait] = useState(null) // { name, dataUrl }
   const [draggingPortrait, setDraggingPortrait] = useState(false)
   const [previewImageUrl, setPreviewImageUrl] = useState('')
@@ -201,9 +267,18 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
   const [studioNotice, setStudioNotice] = useState('')
   const [nowTick, setNowTick] = useState(() => Date.now())
 
+  const cloneVideoInputRef = useRef(null)
+  const cloneVideoObjectUrlRef = useRef('')
   const portraitInputRef = useRef(null)
   const sampleAudioInputRef = useRef(null)
   const directAudioInputRef = useRef(null)
+
+  useEffect(() => () => {
+    if (cloneVideoObjectUrlRef.current) {
+      URL.revokeObjectURL(cloneVideoObjectUrlRef.current)
+      cloneVideoObjectUrlRef.current = ''
+    }
+  }, [])
 
   const cloneRecorder = useAudioRecorder({
     onRecorded: (item) => {
@@ -447,14 +522,124 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     }
   }
 
+  function clearCloneVideo() {
+    if (cloneVideoObjectUrlRef.current) {
+      URL.revokeObjectURL(cloneVideoObjectUrlRef.current)
+      cloneVideoObjectUrlRef.current = ''
+    }
+    setCloneVideo(null)
+    setClonePortrait(null)
+    setCloneAudio(null)
+  }
+
+  async function handleCloneVideoFile(file) {
+    if (!file || cloning) return
+    if (!isVideoMediaFile(file)) {
+      setCloneError('请上传 MP4、MOV、WebM 等常见视频文件')
+      return
+    }
+    if (file.size > 200 * 1024 * 1024) {
+      setCloneError('视频文件超过 200MB 上限，请裁剪后再上传')
+      return
+    }
+    if (cloneVideoObjectUrlRef.current) {
+      URL.revokeObjectURL(cloneVideoObjectUrlRef.current)
+      cloneVideoObjectUrlRef.current = ''
+    }
+    const videoUrl = URL.createObjectURL(file)
+    cloneVideoObjectUrlRef.current = videoUrl
+    setCloneError('')
+    setCloneVideo({ name: file.name, url: videoUrl, duration: 0, frameTime: 0 })
+    setClonePortrait(null)
+    setCloneAudio(null)
+    setCloneVoiceMode('clone')
+    setExtractingCloneAudio(true)
+
+    const framePromise = seekVideoFrame(videoUrl, null).then((captured) => {
+      if (cloneVideoObjectUrlRef.current !== videoUrl) return
+      if (captured?.dataUrl) {
+        setClonePortrait({ name: `${file.name.replace(/\.[^.]+$/, '')}_形象帧.jpg`, dataUrl: captured.dataUrl })
+        setCloneVideo((cur) => cur && cur.url === videoUrl
+          ? { ...cur, duration: captured.duration || cur.duration, frameTime: captured.time }
+          : cur)
+      } else {
+        setCloneError('未能从视频读取画面帧，请切换「照片 + 声音」单独上传正面照')
+      }
+    })
+
+    const audioPromise = extractDigitalHumanAudio(file, 'clone')
+      .then((extracted) => {
+        if (cloneVideoObjectUrlRef.current !== videoUrl) return
+        setCloneAudio({
+          name: extracted.fileName || `${file.name.replace(/\.[^.]+$/, '')}_提取人声.mp3`,
+          dataUrl: extracted.audioDataUrl,
+          duration: extracted.durationSeconds,
+          extractedFromVideo: true,
+        })
+        if (extracted.durationSeconds) {
+          setCloneVideo((cur) => cur && cur.url === videoUrl && !cur.duration
+            ? { ...cur, duration: extracted.durationSeconds }
+            : cur)
+        }
+      })
+      .catch((error) => {
+        if (cloneVideoObjectUrlRef.current !== videoUrl) return
+        setCloneError(userError(error.message) || '视频提取人声失败，请重试')
+      })
+
+    try {
+      await Promise.all([framePromise, audioPromise])
+    } finally {
+      if (cloneVideoObjectUrlRef.current === videoUrl) {
+        setExtractingCloneAudio(false)
+      }
+    }
+  }
+
+  async function handleSelectCloneVideo(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    await handleCloneVideoFile(file)
+  }
+
+  async function handleChangeVideoFrame(nextTime) {
+    const url = cloneVideoObjectUrlRef.current
+    if (!url || !cloneVideo) return
+    setCloneVideo((cur) => cur ? { ...cur, frameTime: nextTime } : cur)
+    const captured = await seekVideoFrame(url, nextTime)
+    if (cloneVideoObjectUrlRef.current !== url || !captured?.dataUrl) return
+    setClonePortrait({ name: `${cloneVideo.name.replace(/\.[^.]+$/, '')}_形象帧.jpg`, dataUrl: captured.dataUrl })
+  }
+
+  const videoDropProps = {
+    onDragOver: (event) => {
+      event.preventDefault()
+      if (!cloning && !extractingCloneAudio) setDraggingVideo(true)
+    },
+    onDragLeave: (event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setDraggingVideo(false)
+    },
+    onDrop: (event) => {
+      event.preventDefault()
+      setDraggingVideo(false)
+      const file = event.dataTransfer?.files?.[0]
+      if (file) void handleCloneVideoFile(file)
+    },
+  }
+
   async function handleCreateAvatar(event) {
     event.preventDefault()
     if (cloning) return
-    const name = cloneName.trim()
-    if (!name) { setCloneError('请先给数字人起个名字'); return }
-    if (!clonePortrait?.dataUrl) { setCloneError('请先上传一张人物正面清晰照片'); return }
+    const name = cloneName.trim() || defaultAvatarName()
+    if (!clonePortrait?.dataUrl) {
+      setCloneError(cloneInputMode === 'video' ? '请先上传一段参考视频（将自动提取形象和人声）' : '请先上传一张人物正面清晰照片')
+      return
+    }
     if (cloneVoiceMode === 'clone') {
-      if (!cloneAudio?.dataUrl) { setCloneError('请上传或录制 10 秒以上的清晰人声音频'); return }
+      if (!cloneAudio?.dataUrl) {
+        setCloneError(cloneInputMode === 'video' ? '正在或未能提取视频人声，请稍候或更换视频' : '请上传或录制 10 秒以上的清晰人声音频')
+        return
+      }
       if (cloneAudio.duration && cloneAudio.duration < 10) {
         setCloneError(`当前音频约 ${Math.floor(cloneAudio.duration)} 秒，音色克隆至少需要 10 秒清晰人声`)
         return
@@ -466,7 +651,6 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
       countGeneration('digital-human-clone')
       const result = await createDigitalHumanAvatar({
         name,
-        description: cloneDescription.trim(),
         visibility: cloneVisibility,
         portrait: clonePortrait.dataUrl,
         voiceMode: cloneVoiceMode,
@@ -481,10 +665,8 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
         setSelectedAvatarId(result.avatar.id)
       }
       setCloneName('')
-      setCloneDescription('')
       setCloneVisibility('private')
-      setClonePortrait(null)
-      setCloneAudio(null)
+      clearCloneVideo()
       setCloneModalOpen(false)
       setStudioNotice(
         result.avatar?.status === 'creating'
@@ -1306,10 +1488,280 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
               </button>
             </div>
 
+            <div className="dh-tabs" role="tablist" aria-label="创建方式">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={cloneInputMode === 'video'}
+                className={cloneInputMode === 'video' ? 'active' : ''}
+                onClick={() => { setCloneInputMode('video'); setCloneVoiceMode('clone'); setCloneError('') }}
+                disabled={cloning || extractingCloneAudio}
+              >
+                上传视频（推荐）
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={cloneInputMode === 'manual'}
+                className={cloneInputMode === 'manual' ? 'active' : ''}
+                onClick={() => { setCloneInputMode('manual'); setCloneError('') }}
+                disabled={cloning || extractingCloneAudio}
+              >
+                照片 + 声音
+              </button>
+            </div>
+
+            {cloneInputMode === 'video' ? (
+              <div className="dh-field">
+                <input
+                  ref={cloneVideoInputRef}
+                  type="file"
+                  hidden
+                  accept="video/*,.mp4,.mov,.m4v,.mkv,.avi,.webm"
+                  onChange={handleSelectCloneVideo}
+                />
+                {!cloneVideo ? (
+                  <label
+                    {...videoDropProps}
+                    className={`dh-video-dropzone${draggingVideo ? ' is-dragging' : ''}`}
+                    onClick={(event) => {
+                      if (cloning || extractingCloneAudio) { event.preventDefault(); return }
+                      event.preventDefault()
+                      cloneVideoInputRef.current?.click()
+                    }}
+                  >
+                    <span className="dh-video-drop-icon" aria-hidden="true">
+                      <Icon name="upload" size={20}/>
+                    </span>
+                    <strong>点击或拖拽上传一段正面口播视频</strong>
+                    <small>自动截取形象照并提取人声（10 秒 – 5 分钟），不保留原视频</small>
+                  </label>
+                ) : (
+                  <div className="dh-video-extracted">
+                    <div className="dh-portrait-pill">
+                      <button
+                        type="button"
+                        className="dh-portrait-slot"
+                        aria-label="预览提取的形象帧"
+                        disabled={!clonePortrait?.dataUrl}
+                        onClick={() => clonePortrait?.dataUrl && setPreviewImageUrl(clonePortrait.dataUrl)}
+                      >
+                        {clonePortrait?.dataUrl ? (
+                          <img src={clonePortrait.dataUrl} alt="提取的人物形象帧"/>
+                        ) : (
+                          <span className="dh-spinner" role="status" aria-label="提取画面中"/>
+                        )}
+                      </button>
+                      <div className="dh-portrait-meta">
+                        <strong>{cloneVideo.name}</strong>
+                        <small>
+                          {extractingCloneAudio
+                            ? '正在提取形象照和人声…'
+                            : '已自动提取形象和人声 · 点击左侧头像可放大'}
+                        </small>
+                        {cloneVideo.duration > 0.5 && (
+                          <div className="dh-frame-picker">
+                            <span>换一帧</span>
+                            <input
+                              type="range"
+                              className="dh-frame-slider"
+                              min={0}
+                              max={Math.max(0.1, Number((cloneVideo.duration - 0.1).toFixed(1)))}
+                              step={0.1}
+                              value={Math.min(cloneVideo.frameTime || 0, Math.max(0.1, cloneVideo.duration - 0.1))}
+                              disabled={cloning}
+                              onChange={(event) => void handleChangeVideoFrame(Number(event.target.value))}
+                            />
+                            <span>{formatClock(cloneVideo.frameTime)}</span>
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        className="dh-portrait-replace"
+                        style={{ border: 0, background: 'transparent', padding: 0, alignSelf: 'flex-start' }}
+                        disabled={cloning || extractingCloneAudio}
+                        onClick={() => cloneVideoInputRef.current?.click()}
+                      >
+                        更换
+                      </button>
+                    </div>
+                    {cloneAudio && (
+                      <div className="dh-audio-preview">
+                        <div className="dh-audio-preview-top">
+                          <span>已提取人声 · 原视频不入库</span>
+                          <span>{cloneAudio.duration ? `时长 ${formatDuration(cloneAudio.duration)}` : '已就绪'}</span>
+                        </div>
+                        <audio controls src={cloneAudio.dataUrl} preload="metadata"/>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="dh-field">
+                  <span className="dh-field-label">
+                    <span>正面清晰照片</span>
+                    <span className="dh-field-hint">支持 JPG / PNG / WebP</span>
+                  </span>
+                  <input
+                    ref={portraitInputRef}
+                    type="file"
+                    hidden
+                    accept="image/png,image/jpeg,image/webp,image/*"
+                    onChange={handleSelectPortrait}
+                  />
+                  {clonePortrait?.dataUrl ? (
+                    <div {...portraitDropProps} className={`dh-portrait-pill${draggingPortrait ? ' is-dragging' : ''}`}>
+                      <button
+                        type="button"
+                        className="dh-portrait-slot"
+                        aria-label="预览已上传的人物正面照"
+                        onClick={() => setPreviewImageUrl(clonePortrait.dataUrl)}
+                      >
+                        <img src={clonePortrait.dataUrl} alt="已上传的人物正面照"/>
+                      </button>
+                      <div className="dh-portrait-meta">
+                        <strong>已上传正面形象照</strong>
+                        <small>点击预览 · 支持拖拽或点击更换</small>
+                        <button
+                          type="button"
+                          className="dh-portrait-replace"
+                          style={{ border: 0, background: 'transparent', padding: 0 }}
+                          disabled={cloning}
+                          onClick={() => portraitInputRef.current?.click()}
+                        >
+                          重新选择照片
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="dh-portrait-remove"
+                        aria-label="移除正面照"
+                        title="移除正面照"
+                        disabled={cloning}
+                        onClick={() => { setClonePortrait(null); setCloneError('') }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : (
+                    <label
+                      {...portraitDropProps}
+                      className={`dh-portrait-dropzone${draggingPortrait ? ' is-dragging' : ''}`}
+                      onClick={(event) => {
+                        if (cloning) { event.preventDefault(); return }
+                        event.preventDefault()
+                        portraitInputRef.current?.click()
+                      }}
+                    >
+                      <span className="dh-portrait-slot" aria-hidden="true">＋</span>
+                      <span className="dh-portrait-meta">
+                        <strong>上传人物正面照</strong>
+                        <small>点击选择或拖拽正面照（建议正脸平视、五官无遮挡）</small>
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                <div className="dh-field">
+                  <span className="dh-field-label">
+                    <span>声音来源</span>
+                  </span>
+                  <div className="dh-tabs" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={cloneVoiceMode === 'clone'}
+                      className={cloneVoiceMode === 'clone' ? 'active' : ''}
+                      onClick={() => setCloneVoiceMode('clone')}
+                      disabled={cloning}
+                    >
+                      声音克隆（推荐）
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={cloneVoiceMode === 'preset'}
+                      className={cloneVoiceMode === 'preset' ? 'active' : ''}
+                      onClick={() => setCloneVoiceMode('preset')}
+                      disabled={cloning}
+                    >
+                      内置中文音色
+                    </button>
+                  </div>
+                </div>
+
+                {cloneVoiceMode === 'clone' ? (
+                  <div className="dh-field">
+                    <span className="dh-field-label">
+                      <span>人声克隆样本</span>
+                      <span className="dh-field-hint">10 秒 – 5 分钟</span>
+                    </span>
+                    <input
+                      ref={sampleAudioInputRef}
+                      type="file"
+                      hidden
+                      accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.mp4,.mov,.m4v,.mkv,.avi"
+                      onChange={(event) => handleSelectAudioFile(event, 'clone')}
+                    />
+                    <div className="dh-audio-actions">
+                      <button
+                        type="button"
+                        className="dh-ghost-btn"
+                        onClick={() => sampleAudioInputRef.current?.click()}
+                        disabled={cloning || extractingCloneAudio || cloneRecorder.recording}
+                      >
+                        <Icon name="upload" size={14}/>
+                        {extractingCloneAudio ? '正在从视频提取人声…' : '上传音频 / 视频'}
+                      </button>
+                      <button
+                        type="button"
+                        className={`dh-ghost-btn dh-record-btn ${cloneRecorder.recording ? 'is-recording' : ''}`}
+                        onClick={cloneRecorder.toggle}
+                        disabled={cloning || extractingCloneAudio}
+                      >
+                        <Icon name={cloneRecorder.recording ? 'x' : 'spark'} size={14}/>
+                        {cloneRecorder.recording ? `停止录音 ${formatClock(cloneRecorder.seconds)}` : '麦克风现场录制'}
+                      </button>
+                    </div>
+                    {cloneAudio && (
+                      <div className="dh-audio-preview">
+                        <div className="dh-audio-preview-top">
+                          <span>{cloneAudio.name}{cloneAudio.extractedFromVideo ? ' · 已丢弃原视频仅留音源' : ''}</span>
+                          <span>{cloneAudio.duration ? `时长 ${formatDuration(cloneAudio.duration)}` : '已就绪'}</span>
+                        </div>
+                        <audio controls src={cloneAudio.dataUrl} preload="metadata"/>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="dh-field">
+                    <label htmlFor="dh-preset-voice">
+                      <span>选择内置中文音色</span>
+                      <span className="dh-field-hint">创建不扣积分</span>
+                    </label>
+                    <select
+                      id="dh-preset-voice"
+                      className="dh-select"
+                      value={clonePresetVoiceId}
+                      onChange={(event) => setClonePresetVoiceId(event.target.value)}
+                      disabled={cloning}
+                    >
+                      {presetVoices.map((voice) => (
+                        <option key={voice.id} value={voice.id}>{voice.label} · {voice.desc}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </>
+            )}
+
             <div className="dh-field">
               <label htmlFor="dh-avatar-name">
-                <span>1. 数字人名称</span>
-                <span className="dh-field-hint">最多 40 字</span>
+                <span>名称（选填）</span>
+                <span className="dh-field-hint">留空自动命名</span>
               </label>
               <input
                 id="dh-avatar-name"
@@ -1317,162 +1769,13 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                 maxLength={40}
                 value={cloneName}
                 onChange={(event) => setCloneName(event.target.value)}
-                placeholder="例如：张经理口播、研选家主理人"
+                placeholder="例如：郑老师（不填会自动生成）"
                 disabled={cloning}
               />
             </div>
 
-            <div className="dh-field">
-              <label htmlFor="dh-avatar-desc">
-                <span>角色 / 适用场景备注（选填）</span>
-                <span className="dh-field-hint">方便团队在数字人库检索</span>
-              </label>
-              <input
-                id="dh-avatar-desc"
-                className="dh-input"
-                maxLength={80}
-                value={cloneDescription}
-                onChange={(event) => setCloneDescription(event.target.value)}
-                placeholder="例如：适用于社区活动宣讲、门店战报播报"
-                disabled={cloning}
-              />
-            </div>
-
-            <div className="dh-field">
-              <span className="dh-field-label">
-                <span>2. 正面清晰照片</span>
-                <span className="dh-field-hint">支持 JPG / PNG / WebP</span>
-              </span>
-              <input
-                ref={portraitInputRef}
-                type="file"
-                hidden
-                accept="image/png,image/jpeg,image/webp,image/*"
-                onChange={handleSelectPortrait}
-              />
-              {clonePortrait?.dataUrl ? (
-                <div {...portraitDropProps} className={`dh-portrait-pill${draggingPortrait ? ' is-dragging' : ''}`}>
-                  <button
-                    type="button"
-                    className="dh-portrait-slot"
-                    aria-label="预览已上传的人物正面照"
-                    onClick={() => setPreviewImageUrl(clonePortrait.dataUrl)}
-                  >
-                    <img src={clonePortrait.dataUrl} alt="已上传的人物正面照"/>
-                  </button>
-                  <div className="dh-portrait-meta">
-                    <strong>已上传正面形象照</strong>
-                    <small>点击预览 · 支持拖拽或点击更换</small>
-                    <button
-                      type="button"
-                      className="dh-portrait-replace"
-                      style={{ border: 0, background: 'transparent', padding: 0 }}
-                      disabled={cloning}
-                      onClick={() => portraitInputRef.current?.click()}
-                    >
-                      重新选择照片
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    className="dh-portrait-remove"
-                    aria-label="移除正面照"
-                    title="移除正面照"
-                    disabled={cloning}
-                    onClick={() => { setClonePortrait(null); setCloneError('') }}
-                  >
-                    ×
-                  </button>
-                </div>
-              ) : (
-                <label
-                  {...portraitDropProps}
-                  className={`dh-portrait-dropzone${draggingPortrait ? ' is-dragging' : ''}`}
-                  onClick={(event) => {
-                    if (cloning) { event.preventDefault(); return }
-                    event.preventDefault()
-                    portraitInputRef.current?.click()
-                  }}
-                >
-                  <span className="dh-portrait-slot" aria-hidden="true">＋</span>
-                  <span className="dh-portrait-meta">
-                    <strong>上传人物正面照</strong>
-                    <small>点击选择或拖拽正面照（建议正脸平视、五官无遮挡）</small>
-                  </span>
-                </label>
-              )}
-            </div>
-
-            <div className="dh-field">
-              <span className="dh-field-label">
-                <span>3. 声音来源</span>
-              </span>
-              <div className="dh-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={cloneVoiceMode === 'clone'}
-                  className={cloneVoiceMode === 'clone' ? 'active' : ''}
-                  onClick={() => setCloneVoiceMode('clone')}
-                  disabled={cloning}
-                >
-                  声音克隆（推荐）
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={cloneVoiceMode === 'preset'}
-                  className={cloneVoiceMode === 'preset' ? 'active' : ''}
-                  onClick={() => setCloneVoiceMode('preset')}
-                  disabled={cloning}
-                >
-                  内置中文音色
-                </button>
-              </div>
-            </div>
-
-            {cloneVoiceMode === 'clone' ? (
+            {cloneVoiceMode === 'clone' && (
               <div className="dh-field">
-                <span className="dh-field-label">
-                  <span>人声克隆样本</span>
-                  <span className="dh-field-hint">支持音频或视频（自动提取声音，不保留原视频），10 秒 – 5 分钟</span>
-                </span>
-                <input
-                  ref={sampleAudioInputRef}
-                  type="file"
-                  hidden
-                  accept="audio/*,video/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm,.mp4,.mov,.m4v,.mkv,.avi"
-                  onChange={(event) => handleSelectAudioFile(event, 'clone')}
-                />
-                <div className="dh-audio-actions">
-                  <button
-                    type="button"
-                    className="dh-ghost-btn"
-                    onClick={() => sampleAudioInputRef.current?.click()}
-                    disabled={cloning || extractingCloneAudio || cloneRecorder.recording}
-                  >
-                    <Icon name="upload" size={14}/>
-                    {extractingCloneAudio ? '正在从视频提取人声…' : '上传音频 / 视频'}
-                  </button>
-                  <button
-                    type="button"
-                    className={`dh-ghost-btn dh-record-btn ${cloneRecorder.recording ? 'is-recording' : ''}`}
-                    onClick={cloneRecorder.toggle}
-                    disabled={cloning || extractingCloneAudio}
-                  >
-                    <Icon name={cloneRecorder.recording ? 'x' : 'spark'} size={14}/>
-                    {cloneRecorder.recording ? `停止录音 ${formatClock(cloneRecorder.seconds)}` : '麦克风现场录制'}
-                  </button>
-                </div>
-                {cloneAudio && (
-                  <div className="dh-audio-preview">
-                    <div className="dh-audio-preview-top">
-                      <span>{cloneAudio.name}{cloneAudio.extractedFromVideo ? ' · 已丢弃原视频仅留音源' : ''}</span>
-                      <span>{cloneAudio.duration ? `时长 ${formatDuration(cloneAudio.duration)}` : '已就绪'}</span>
-                    </div>
-                    <audio controls src={cloneAudio.dataUrl} preload="metadata"/>
-                  </div>
-                )}
                 <label htmlFor="dh-clone-model">
                   <span>音色模型</span>
                 </label>
@@ -1485,24 +1788,6 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
                 >
                   {VOICE_MODEL_OPTIONS.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="dh-field">
-                <label htmlFor="dh-preset-voice">
-                  <span>选择内置中文音色</span>
-                  <span className="dh-field-hint">创建不扣积分</span>
-                </label>
-                <select
-                  id="dh-preset-voice"
-                  className="dh-select"
-                  value={clonePresetVoiceId}
-                  onChange={(event) => setClonePresetVoiceId(event.target.value)}
-                  disabled={cloning}
-                >
-                  {presetVoices.map((voice) => (
-                    <option key={voice.id} value={voice.id}>{voice.label} · {voice.desc}</option>
                   ))}
                 </select>
               </div>
