@@ -2454,21 +2454,27 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   for (const task of videoTasks.values()) addHistorical(task.userId, task.refunded ? 0 : (Number(task.chargedCredits) || 0))
   for (const record of directImageRecords) addHistorical(record.userId, imageCreditCost(record.model))
   const historicalSpentCredits = [...historicalByUser.values()].reduce((sum, value) => sum + value, 0)
+  const spentByUser = new Map()
   let marketingSpentCredits = 0
   let nonMarketingSpentCredits = 0
   const allSpendUserIds = new Set([...users.map((user) => user.id), ...historicalByUser.keys()])
   for (const uid of allSpendUserIds) {
     const user = userById.get(uid)
     const spent = Math.max(Number(user?.spentCredits) || 0, Number(historicalByUser.get(uid)) || 0)
+    spentByUser.set(uid, spent)
     if (isMarketingUser(uid)) marketingSpentCredits += spent
     else nonMarketingSpentCredits += spent
   }
+  const usersWithSpend = users.map((user) => ({
+    ...user,
+    totalSpentCredits: spentByUser.get(user.id) || 0,
+  }))
   seedTotalSpentCredits(historicalSpentCredits)
   const creditSummary = getCreditSummary()
   const marketingCostYuan = Number((marketingSpentCredits * 0.03).toFixed(2))
   const nonMarketingCostYuan = Number((nonMarketingSpentCredits * 0.03).toFixed(2))
   const featureStats = featureClicksDb.readFeatureTotals()
-  res.json({ users, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan, marketingSpentCredits, marketingCostYuan, nonMarketingSpentCredits, nonMarketingCostYuan, featureStats } })
+  res.json({ users: usersWithSpend, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan, marketingSpentCredits, marketingCostYuan, nonMarketingSpentCredits, nonMarketingCostYuan, featureStats } })
 })
 
 installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })

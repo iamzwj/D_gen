@@ -129,6 +129,7 @@ export default function AdminStudio() {
   const [overview, setOverview] = useState(null)
   const [selectedImage, setSelectedImage] = useState(null)
   const [expandedUsers, setExpandedUsers] = useState(() => new Set())
+  const [sortBySpent, setSortBySpent] = useState(null) // null | 'desc' | 'asc'
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
@@ -151,6 +152,15 @@ export default function AdminStudio() {
   }, [overview])
 
   const users = overview?.users || []
+  const sortedUsers = useMemo(() => {
+    if (!sortBySpent) return users
+    return [...users].sort((a, b) => {
+      const diff = (Number(b.totalSpentCredits ?? b.spentCredits) || 0) - (Number(a.totalSpentCredits ?? a.spentCredits) || 0)
+      if (diff !== 0) return sortBySpent === 'desc' ? diff : -diff
+      return (imagesByUser.get(b.id)?.length || 0) - (imagesByUser.get(a.id)?.length || 0)
+    })
+  }, [users, sortBySpent, imagesByUser])
+  const toggleSortBySpent = () => setSortBySpent((cur) => (cur === 'desc' ? 'asc' : 'desc'))
   const metrics = overview?.metrics || {}
   const number = (value) => value == null ? '—' : new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(value)
   const percent = (value) => value == null ? '—' : `${value.toFixed(2)}%`
@@ -272,13 +282,26 @@ export default function AdminStudio() {
               <tr>
                 <th scope="col">邮箱</th>
                 <th scope="col">注册时间</th>
-                <th scope="col">生成记录</th>
+                <th scope="col">
+                  <button
+                    type="button"
+                    className={`admin-sort-btn${sortBySpent ? ' is-active' : ''}`}
+                    onClick={toggleSortBySpent}
+                    title="按积分消耗排序"
+                  >
+                    <span>生成记录</span>
+                    <span className="admin-sort-indicator" aria-hidden="true">
+                      {sortBySpent === 'desc' ? '↓' : sortBySpent === 'asc' ? '↑' : '↕'}
+                    </span>
+                  </button>
+                </th>
                 <th scope="col" className="admin-col-num">剩余积分</th>
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => {
+              {sortedUsers.map((user) => {
                 const images = imagesByUser.get(user.id) || []
+                const spentCredits = Number(user.totalSpentCredits ?? user.spentCredits) || 0
                 const expanded = expandedUsers.has(user.id)
                 const toggleUser = () => setExpandedUsers((current) => {
                   const next = new Set(current)
@@ -301,7 +324,9 @@ export default function AdminStudio() {
                       </button>
                     </td>
                     <td className="admin-user-muted">{displayTime(user.createdAt)}</td>
-                    <td className="admin-user-muted">{images.length} 张</td>
+                    <td className="admin-user-muted">
+                      {images.length} 张{spentCredits > 0 ? <span className="admin-spent-inline"> · 消耗 {number(spentCredits)} 分</span> : ''}
+                    </td>
                     <td className="admin-col-num"><strong className="admin-user-credits">{user.credits ?? 0}</strong></td>
                   </tr>
                   {expanded && <tr className="admin-user-detail-row" id={`admin-images-${user.id}`}>

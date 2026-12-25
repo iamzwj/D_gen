@@ -388,6 +388,32 @@
   overflow-wrap: anywhere;
 }
 
+.admin-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin-sort-btn:hover,
+.admin-sort-btn.is-active {
+  color: #8cc2ff;
+}
+.admin-sort-indicator {
+  font-size: 11px;
+  opacity: .75;
+}
+.admin-spent-inline {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .admin-identity-list, .admin-user-list, .admin-image-grid {
   overflow: auto;
   scrollbar-gutter: stable;
