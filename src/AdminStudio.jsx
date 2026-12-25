@@ -249,7 +249,6 @@ export default function AdminStudio() {
         <section className="admin-feature-card">
           <header className="admin-feature-head">
             <h2>功能使用</h2>
-            <span>{featureStats.since ? `累计生图含历史 · 其余自 ${featureStats.since} 起` : '全部功能统计'}</span>
           </header>
           <div className="admin-feature-grid">
             {allFeatures.map((item) => (
