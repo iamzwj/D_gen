@@ -325,7 +325,13 @@ export default function AdminStudio() {
                     </td>
                     <td className="admin-user-muted">{displayTime(user.createdAt)}</td>
                     <td className="admin-user-muted">
-                      {images.length} 张{spentCredits > 0 ? <span className="admin-spent-inline"> · 消耗 {number(spentCredits)} 分</span> : ''}
+                      {[
+                        `${images.length} 张`,
+                        user.videoCount > 0 ? `${user.videoCount} 视频` : '',
+                        user.digitalHumanCount > 0 ? `${user.digitalHumanCount} 数字人` : '',
+                        user.chatCount > 0 ? `${user.chatCount} 对话` : '',
+                      ].filter(Boolean).join(' · ')}
+                      {spentCredits > 0 ? <span className="admin-spent-inline"> · 消耗 {number(spentCredits)} 分</span> : ''}
                     </td>
                     <td className="admin-col-num"><strong className="admin-user-credits">{user.credits ?? 0}</strong></td>
                   </tr>

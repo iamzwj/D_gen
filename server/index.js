@@ -2431,7 +2431,7 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const dayKey = (value) => { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date) : '' }
   const today = dayKey(Date.now())
   const month = today.slice(0, 7)
-  const historyUsage = conversationHistoryDb ? conversationHistoryDb.readUsageSummary() : { chat: 0, html: 0, compliance: 0, uniform: 0, pulinReport: 0, activityDays: [] }
+  const historyUsage = conversationHistoryDb ? conversationHistoryDb.readUsageSummary() : { chat: 0, html: 0, compliance: 0, uniform: 0, pulinReport: 0, activityDays: [], byUser: {} }
   const activityRecords = [
     ...images.filter((image) => image.userId).map((image) => ({ userId: String(image.userId), date: dayKey(image.createdAt) })),
     ...featureClicksDb.readUserActivity().map((row) => ({ userId: String(row.userId), date: row.date })),
@@ -2468,23 +2468,41 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     if (isMarketingUser(uid)) marketingSpentCredits += spent
     else nonMarketingSpentCredits += spent
   }
-  const usersWithSpend = users.map((user) => ({
-    ...user,
-    totalSpentCredits: spentByUser.get(user.id) || 0,
-  }))
+  const videoCountByUser = new Map()
+  for (const task of videoTasks.values()) {
+    if (!task.userId || task.refunded) continue
+    videoCountByUser.set(task.userId, (videoCountByUser.get(task.userId) || 0) + 1)
+  }
+  let digitalHumanTaskCount = 0
+  const digitalHumanCountByUser = new Map()
+  try {
+    const dhTasksPath = path.join(waterfallDataDir, 'digital-human', 'tasks.json')
+    if (fs.existsSync(dhTasksPath)) {
+      const parsed = JSON.parse(fs.readFileSync(dhTasksPath, 'utf8'))
+      if (Array.isArray(parsed)) {
+        digitalHumanTaskCount = parsed.length
+        for (const task of parsed) {
+          if (!task?.userId || task.refunded) continue
+          digitalHumanCountByUser.set(task.userId, (digitalHumanCountByUser.get(task.userId) || 0) + 1)
+        }
+      }
+    }
+  } catch { /* ignore */ }
+  const usersWithSpend = users.map((user) => {
+    const chatStats = historyUsage.byUser?.[String(user.id)] || {}
+    return {
+      ...user,
+      totalSpentCredits: spentByUser.get(user.id) || 0,
+      videoCount: videoCountByUser.get(user.id) || 0,
+      digitalHumanCount: digitalHumanCountByUser.get(user.id) || 0,
+      chatCount: (Number(chatStats.chat) || 0) + (Number(chatStats.compliance) || 0),
+    }
+  })
   seedTotalSpentCredits(historicalSpentCredits)
   const creditSummary = getCreditSummary()
   const marketingCostYuan = Number((marketingSpentCredits * 0.03).toFixed(2))
   const nonMarketingCostYuan = Number((nonMarketingSpentCredits * 0.03).toFixed(2))
   const clickStats = featureClicksDb.readFeatureTotals()
-  let digitalHumanTaskCount = 0
-  try {
-    const dhTasksPath = path.join(waterfallDataDir, 'digital-human', 'tasks.json')
-    if (fs.existsSync(dhTasksPath)) {
-      const parsed = JSON.parse(fs.readFileSync(dhTasksPath, 'utf8'))
-      if (Array.isArray(parsed)) digitalHumanTaskCount = parsed.length
-    }
-  } catch { /* ignore */ }
   const realVideoCount = videoTasks.size + digitalHumanTaskCount
   const featureStats = {
     since: clickStats.since,

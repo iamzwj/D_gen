@@ -66,6 +66,15 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
       uniform: 0,
       pulinReport: 0,
       activityDays: [], // { userId, date }
+      byUser: {},
+    }
+    const ensureUser = (owner) => {
+      if (!owner) return null
+      const key = String(owner)
+      if (!summary.byUser[key]) {
+        summary.byUser[key] = { chat: 0, html: 0, compliance: 0, uniform: 0, pulinReport: 0 }
+      }
+      return summary.byUser[key]
     }
     const dayKey = (value) => {
       const date = new Date(value)
@@ -83,16 +92,19 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
       } catch {
         continue
       }
+      const userStats = ensureUser(row.owner)
       if (row.owner && updatedAt) {
         const d = dayKey(updatedAt)
         if (d) summary.activityDays.push({ userId: String(row.owner), date: d })
       }
       if (type === 'uniform-photo') {
         summary.uniform += 1
+        if (userStats) userStats.uniform += 1
         continue
       }
       if (type === 'pulin-report') {
         summary.pulinReport += 1
+        if (userStats) userStats.pulinReport += 1
         continue
       }
       if (!['chat', 'strategy', 'compliance'].includes(type)) continue
@@ -100,10 +112,13 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
         const rec = JSON.parse(row.record)
         const messages = Array.isArray(rec?.messages) ? rec.messages : []
         const userTurns = messages.filter((m) => m?.role === 'user').length
+        const turnCount = Math.max(1, userTurns)
         if (type === 'compliance') {
-          summary.compliance += Math.max(1, userTurns)
+          summary.compliance += turnCount
+          if (userStats) userStats.compliance += turnCount
         } else {
-          summary.chat += Math.max(1, userTurns)
+          summary.chat += turnCount
+          if (userStats) userStats.chat += turnCount
         }
         for (const msg of messages) {
           if (msg?.role !== 'assistant') continue
@@ -112,11 +127,19 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
             : Array.isArray(msg.content)
               ? msg.content.map((p) => (typeof p === 'string' ? p : p?.text || '')).join('\n')
               : ''
-          if (text && htmlRe.test(text)) summary.html += 1
+          if (text && htmlRe.test(text)) {
+            summary.html += 1
+            if (userStats) userStats.html += 1
+          }
         }
       } catch {
-        if (type === 'compliance') summary.compliance += 1
-        else summary.chat += 1
+        if (type === 'compliance') {
+          summary.compliance += 1
+          if (userStats) userStats.compliance += 1
+        } else {
+          summary.chat += 1
+          if (userStats) userStats.chat += 1
+        }
       }
     }
     return summary
