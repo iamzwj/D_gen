@@ -1,4 +1,5 @@
 import { reviseDecember18 } from './weeklyReport20261218.js'
+import { reviseDecember25 } from './weeklyReport20261225.js'
 import { weeklyReportArchive } from './weeklyReportArchive.js'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -191,7 +192,7 @@ export function renderWeeklyReport({ from, to, summary, sections, sourceFrom, so
 export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
   const folder = path.join(dataDir, 'weekly-reports')
   const read = async id => {
-    try { return reviseDecember18(correctWeeklyReportNames(JSON.parse(await fs.readFile(path.join(folder, id + '.json'), 'utf8')))) }
+    try { return reviseDecember25(reviseDecember18(correctWeeklyReportNames(JSON.parse(await fs.readFile(path.join(folder, id + '.json'), 'utf8'))))) }
     catch (error) { if (error.code !== 'ENOENT') throw error; return null }
   }
   const save = async report => {
@@ -230,9 +231,8 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
       const sourceFrom = date(friday - 7 * day)
       const sourceTo = date(friday - day)
       const { stdout: revision } = await exec('git', ['rev-parse', 'HEAD'], { cwd: root, timeout: 15000 })
-      const { stdout } = await exec('git', ['log', '--first-parent', '--since-as-filter=' + sourceFrom + 'T00:00:00+08:00', '--until=' + sourceTo + 'T23:59:59+08:00', '--format=%h %s', '--stat=90,70,12', revision.trim()], { cwd: root, timeout: 15000, maxBuffer: 4e6 })
-      const commits = stdout.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[账号]").trim()
-      const { stdout: reportLimits } = await exec('git', ['grep', '-n', '-E', 'sources.length > [0-9]+|最多 [0-9]+ 人', revision.trim(), '--', 'src/PulinReport.jsx'], { cwd: root, timeout: 15000 }).catch(error => { if (error.code === 1) return { stdout: '' }; throw error })
+      const { stdout } = await exec('git', ['log', '--first-parent', '--since-as-filter=' + sourceFrom + 'T00:00:00+08:00', '--until=' + sourceTo + 'T23:59:59+08:00', '--format=%h %ad %s', '--date=short', '--shortstat', revision.trim()], { cwd: root, timeout: 15000, maxBuffer: 4e6 })
+      const commits = stdout.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[账号]').trim()
       const end = sourceTo + 'T23:59:59+08:00'
       const start = sourceFrom + 'T00:00:00+08:00'
       const git = args => exec('git', args, { cwd: root, timeout: 15000, maxBuffer: 12e6 })
@@ -242,19 +242,35 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
       ))
       const featurePaths = ['src', 'server', 'shared']
       const diff = async (from, to) => from && to
-        ? (await git(['diff', '--no-ext-diff', '--unified=3', from, to, '--', ...featurePaths])).stdout : ''
+        ? (await git(['diff', '--no-ext-diff', '--unified=2', from, to, '--', ...featurePaths])).stdout : ''
+      const compactDiff = (rawDiff, totalLimit, perFileLimit = 2400) => {
+        if (rawDiff.length <= totalLimit) return rawDiff
+        const sections = rawDiff.split(/(?=^diff --git )/m).filter(Boolean)
+        const parts = []
+        let used = 0
+        for (const section of sections) {
+          const snippet = section.length > perFileLimit
+            ? `${section.slice(0, perFileLimit)}\n... [truncated]`
+            : section
+          if (used + snippet.length > totalLimit) break
+          parts.push(snippet)
+          used += snippet.length
+        }
+        return parts.join('')
+      }
       const [changes, laterChanges] = await Promise.all([diff(before, after), diff(after, snapshot)])
       const { stdout: commitTitles } = await git(['log', '--first-parent', '--since-as-filter=' + start, '--until=' + end, '--format=%h %s', snapshot])
       const redactEmails = (value) => value.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[账号]')
+      const compactedChanges = compactDiff(redactEmails(changes), 90000, 2400)
+      const compactedLaterChanges = compactDiff(redactEmails(laterChanges), 30000, 1800)
       const evidence = {
         commitTitles: redactEmails(commitTitles).trim(),
         verifiedFacts: correction?.verifiedFacts || [],
         ...(existing && { publishedDraft: { summary: existing.summary, sections: existing.sections } }),
         week, sourceFrom, sourceTo, snapshot,
         commits: commits.slice(0, 40000),
-        changes: redactEmails(changes).slice(0, 90000),
-        laterChanges: redactEmails(laterChanges).slice(0, 30000),
-        currentLimits: reportLimits,
+        changes: compactedChanges,
+        laterChanges: compactedLaterChanges,
         truncated: changes.length > 90000 || laterChanges.length > 30000 || commits.length > 40000,
       }
       let issues = []
