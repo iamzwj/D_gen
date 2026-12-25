@@ -160,13 +160,13 @@ export default function AdminStudio() {
     ? featureStats.tools.map((tool) => [tool.label, number(tool.count ?? 0)])
     : []
   const metricGroups = [
-    { title: '用户活跃', metrics: [
-      ['今日活跃', number(metrics.dailyActive)], ['本月活跃', number(metrics.monthlyActive)],
-      ['累计活跃', number(metrics.totalActive)], ['近 7 天日均', number(metrics.weeklyAverage)],
-    ] },
     { title: '账号注册', metrics: [
       ['注册用户', number(metrics.registeredUsers ?? users.length)], ['白名单人数', number(metrics.whitelistCount)],
       ['白名单注册率', percent(metrics.registrationRate)],
+    ] },
+    { title: '用户活跃', metrics: [
+      ['今日活跃', number(metrics.dailyActive)], ['本月活跃', number(metrics.monthlyActive)],
+      ['累计活跃', number(metrics.totalActive)], ['近 7 天日均', number(metrics.weeklyAverage)],
     ] },
     { title: '积分消耗', metrics: [
       ['总消耗积分', number(metrics.totalSpentCredits)], ['粗略成本', yuan(metrics.estimatedCostYuan)],
