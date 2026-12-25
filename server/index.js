@@ -2439,13 +2439,36 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const monthlyActive = active((day) => day.startsWith(month))
   const totalActive = active(() => true)
   const weeklyAverage = Array.from({ length: 7 }, (_, offset) => active((day) => day === dayKey(Date.now() - offset * 86400000))).reduce((sum, count) => sum + count, 0) / 7
-  const historicalSpentCredits = waterfallTasks.reduce((sum, task) => sum + Math.max(0, (Number(task.chargedCredits) || 0) - (Number(task.refundedCredits) || 0)), 0)
-    + [...videoTasks.values()].reduce((sum, task) => sum + (task.refunded ? 0 : (Number(task.chargedCredits) || 0)), 0)
-    + directImageRecords.reduce((sum, record) => sum + imageCreditCost(record.model), 0)
+  const userById = new Map(users.map((user) => [user.id, user]))
+  const isMarketingUser = (userId) => {
+    const user = userById.get(userId)
+    return Boolean(user && user.identity === 'marketing' && !user.hideIdentityLabel)
+  }
+  const historicalByUser = new Map()
+  const addHistorical = (userId, amount) => {
+    if (!amount || amount <= 0) return
+    const key = userId || '__unknown__'
+    historicalByUser.set(key, (historicalByUser.get(key) || 0) + amount)
+  }
+  for (const task of waterfallTasks) addHistorical(task.userId, Math.max(0, (Number(task.chargedCredits) || 0) - (Number(task.refundedCredits) || 0)))
+  for (const task of videoTasks.values()) addHistorical(task.userId, task.refunded ? 0 : (Number(task.chargedCredits) || 0))
+  for (const record of directImageRecords) addHistorical(record.userId, imageCreditCost(record.model))
+  const historicalSpentCredits = [...historicalByUser.values()].reduce((sum, value) => sum + value, 0)
+  let marketingSpentCredits = 0
+  let nonMarketingSpentCredits = 0
+  const allSpendUserIds = new Set([...users.map((user) => user.id), ...historicalByUser.keys()])
+  for (const uid of allSpendUserIds) {
+    const user = userById.get(uid)
+    const spent = Math.max(Number(user?.spentCredits) || 0, Number(historicalByUser.get(uid)) || 0)
+    if (isMarketingUser(uid)) marketingSpentCredits += spent
+    else nonMarketingSpentCredits += spent
+  }
   seedTotalSpentCredits(historicalSpentCredits)
   const creditSummary = getCreditSummary()
+  const marketingCostYuan = Number((marketingSpentCredits * 0.03).toFixed(2))
+  const nonMarketingCostYuan = Number((nonMarketingSpentCredits * 0.03).toFixed(2))
   const featureStats = featureClicksDb.readFeatureTotals()
-  res.json({ users, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan, featureStats } })
+  res.json({ users, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan, marketingSpentCredits, marketingCostYuan, nonMarketingSpentCredits, nonMarketingCostYuan, featureStats } })
 })
 
 installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })

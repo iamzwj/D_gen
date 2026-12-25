@@ -181,7 +181,7 @@ export default function AdminStudio() {
           <button type="button" aria-pressed={section === 'models'} onClick={() => setSection('models')}>模型广场</button>
           <button type="button" aria-pressed={section === 'cloud-cards'} onClick={() => setSection('cloud-cards')}>卡密管理</button>
         </nav>
-        {section === 'accounts' && (
+        {section === 'accounts' && overview && (
           <button type="button" className="admin-refresh-btn" onClick={() => void refresh()} disabled={loading}>
             <Icon name="redo" size={13}/>
             <span>{loading ? '刷新中…' : '刷新数据'}</span>
@@ -227,15 +227,23 @@ export default function AdminStudio() {
           <section className="admin-kpi-card">
             <header className="admin-kpi-head">
               <h2>积分消耗</h2>
-              <span className="admin-kpi-tag">1 积分 = ¥0.03</span>
+              <span className="admin-kpi-tag">粗略成本 {yuan(metrics.estimatedCostYuan)}</span>
             </header>
             <div className="admin-kpi-hero">
               <strong>{number(metrics.totalSpentCredits)}</strong>
               <span>总消耗积分</span>
             </div>
-            <div className="admin-cost-pill">
-              <span>粗略成本</span>
-              <b>{yuan(metrics.estimatedCostYuan)}</b>
+            <div className="admin-kpi-subgrid is-two">
+              <div>
+                <span>营销部</span>
+                <b>{number(metrics.marketingSpentCredits ?? 0)}</b>
+                <small>{yuan(metrics.marketingCostYuan ?? 0)}</small>
+              </div>
+              <div>
+                <span>非营销部</span>
+                <b>{number(metrics.nonMarketingSpentCredits ?? 0)}</b>
+                <small>{yuan(metrics.nonMarketingCostYuan ?? 0)}</small>
+              </div>
             </div>
           </section>
         </div>
