@@ -155,6 +155,7 @@ export default function AdminStudio() {
   const number = (value) => value == null ? '—' : new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(value)
   const percent = (value) => value == null ? '—' : `${value.toFixed(2)}%`
   const yuan = (value) => value == null ? '—' : `¥${Number(value).toFixed(2)}`
+  const featureStats = metrics.featureStats || {}
   const metricGroups = [
     { title: '用户活跃', metrics: [
       ['今日活跃', number(metrics.dailyActive)], ['本月活跃', number(metrics.monthlyActive)],
@@ -170,6 +171,16 @@ export default function AdminStudio() {
     { title: '积分消耗', metrics: [
       ['总消耗积分', number(metrics.totalSpentCredits)], ['粗略成本', yuan(metrics.estimatedCostYuan)],
     ] },
+    { title: '功能使用', metrics: [
+      ['对话', number(featureStats.chat ?? 0)],
+      ['生成 HTML', number(featureStats.html ?? 0)],
+      ['视频创作', number(featureStats.video ?? 0)],
+      ['合规审核', number(featureStats.compliance ?? 0)],
+    ] },
+    ...(Array.isArray(featureStats.tools) && featureStats.tools.length ? [{
+      title: '实用工具',
+      metrics: featureStats.tools.map((tool) => [tool.label, number(tool.count ?? 0)]),
+    }] : []),
   ]
 
   return <section className="workspace admin-workspace">

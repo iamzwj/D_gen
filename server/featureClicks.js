@@ -20,6 +20,7 @@ export function installFeatureClicks(app, {dataDir, requireAuth, requireAdmin, n
   const increment = db.prepare('INSERT INTO clicks VALUES (?,?,1) ON CONFLICT(date,feature) DO UPDATE SET n=n+1')
   const recordUser = db.prepare('INSERT OR IGNORE INTO user_activity (date, user_id) VALUES (?,?)')
   const read = db.prepare('SELECT * FROM clicks WHERE date BETWEEN ? AND ?')
+  const readTotals = db.prepare('SELECT feature, SUM(n) AS total FROM clicks GROUP BY feature')
   const readActivity = db.prepare('SELECT date, user_id AS userId FROM user_activity')
   app.post('/api/feature-clicks', requireAuth, (req,res)=>{
     const feature = req.body?.feature
@@ -40,5 +41,24 @@ export function installFeatureClicks(app, {dataDir, requireAuth, requireAdmin, n
     res.set('Cache-Control','no-store').json({dates,rows:rows.sort((a,b)=>b.total-a.total)})
   })
   db.readUserActivity = () => readActivity.all()
+  db.readFeatureTotals = () => {
+    const totals = Object.fromEntries(readTotals.all().map(r => [r.feature, Number(r.total) || 0]))
+    const sum = (...keys) => keys.reduce((acc, k) => acc + (totals[k] || 0), 0)
+    return {
+      since,
+      chat: sum('chat', 'strategy', 'content'),
+      html: sum('html', 'slides'),
+      video: sum('textVideo', 'reference', 'imageVideo', 'frames', 'edit', 'extend', 'film', 'digital-human-clone', 'digital-human-video'),
+      compliance: sum('compliance'),
+      tools: [
+        { key: 'uniform', label: '工装照制作', count: sum('uniform') },
+        { key: 'pulinReport', label: '朴邻战报制作', count: sum('single', 'store', 'area') },
+        { key: 'recruit', label: '朴邻招聘海报', count: sum('recruit') },
+        { key: 'xhs', label: '研选小红书图文', count: sum('xhs') },
+        { key: 'qr', label: '二维码批量制作', count: sum('qr') },
+      ],
+      raw: totals,
+    }
+  }
   return db
 }

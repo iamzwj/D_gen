@@ -2444,7 +2444,8 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     + directImageRecords.reduce((sum, record) => sum + imageCreditCost(record.model), 0)
   seedTotalSpentCredits(historicalSpentCredits)
   const creditSummary = getCreditSummary()
-  res.json({ users, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan } })
+  const featureStats = featureClicksDb.readFeatureTotals()
+  res.json({ users, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan, featureStats } })
 })
 
 installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })
