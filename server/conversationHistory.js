@@ -56,5 +56,70 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
     remove.run(req.user.id, req.params.id, Date.now())
     res.json({ ok: true })
   })
+  const readAllRecords = db.prepare('SELECT owner, summary, record FROM conversation_history WHERE record IS NOT NULL')
+  const htmlRe = /<!doctype\s+html|<html[\s>]/i
+  db.readUsageSummary = () => {
+    const summary = {
+      chat: 0,
+      html: 0,
+      compliance: 0,
+      uniform: 0,
+      pulinReport: 0,
+      activityDays: [], // { userId, date }
+    }
+    const dayKey = (value) => {
+      const date = new Date(value)
+      return Number.isFinite(date.getTime())
+        ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+        : ''
+    }
+    for (const row of readAllRecords.all()) {
+      let type = ''
+      let updatedAt = ''
+      try {
+        const meta = row.summary ? JSON.parse(row.summary) : null
+        type = meta?.type || ''
+        updatedAt = meta?.updatedAt || meta?.createdAt || ''
+      } catch {
+        continue
+      }
+      if (row.owner && updatedAt) {
+        const d = dayKey(updatedAt)
+        if (d) summary.activityDays.push({ userId: String(row.owner), date: d })
+      }
+      if (type === 'uniform-photo') {
+        summary.uniform += 1
+        continue
+      }
+      if (type === 'pulin-report') {
+        summary.pulinReport += 1
+        continue
+      }
+      if (!['chat', 'strategy', 'compliance'].includes(type)) continue
+      try {
+        const rec = JSON.parse(row.record)
+        const messages = Array.isArray(rec?.messages) ? rec.messages : []
+        const userTurns = messages.filter((m) => m?.role === 'user').length
+        if (type === 'compliance') {
+          summary.compliance += Math.max(1, userTurns)
+        } else {
+          summary.chat += Math.max(1, userTurns)
+        }
+        for (const msg of messages) {
+          if (msg?.role !== 'assistant') continue
+          const text = typeof msg.content === 'string'
+            ? msg.content
+            : Array.isArray(msg.content)
+              ? msg.content.map((p) => (typeof p === 'string' ? p : p?.text || '')).join('\n')
+              : ''
+          if (text && htmlRe.test(text)) summary.html += 1
+        }
+      } catch {
+        if (type === 'compliance') summary.compliance += 1
+        else summary.chat += 1
+      }
+    }
+    return summary
+  }
   return db
 }

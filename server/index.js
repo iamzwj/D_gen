@@ -2400,6 +2400,7 @@ if (process.env.MODEL_MARKET_ENABLED === '1') {
   setInterval(checkModelMarket, 15_000).unref()
 }
 
+let conversationHistoryDb = null
 app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const waterfallImages = waterfallTasks.flatMap((task) => (task.slots || [])
     .filter((slot) => slot.status === 'succeeded' && slot.url)
@@ -2430,9 +2431,11 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const dayKey = (value) => { const date = new Date(value); return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date) : '' }
   const today = dayKey(Date.now())
   const month = today.slice(0, 7)
+  const historyUsage = conversationHistoryDb ? conversationHistoryDb.readUsageSummary() : { chat: 0, html: 0, compliance: 0, uniform: 0, pulinReport: 0, activityDays: [] }
   const activityRecords = [
     ...images.filter((image) => image.userId).map((image) => ({ userId: String(image.userId), date: dayKey(image.createdAt) })),
     ...featureClicksDb.readUserActivity().map((row) => ({ userId: String(row.userId), date: row.date })),
+    ...historyUsage.activityDays,
   ]
   const active = (predicate) => new Set(activityRecords.filter((entry) => entry.userId && predicate(entry.date)).map((entry) => entry.userId)).size
   const dailyActive = active((day) => day === today)
@@ -2473,11 +2476,32 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const creditSummary = getCreditSummary()
   const marketingCostYuan = Number((marketingSpentCredits * 0.03).toFixed(2))
   const nonMarketingCostYuan = Number((nonMarketingSpentCredits * 0.03).toFixed(2))
-  const featureStats = featureClicksDb.readFeatureTotals()
+  const clickStats = featureClicksDb.readFeatureTotals()
+  let digitalHumanTaskCount = 0
+  try {
+    const dhTasksPath = path.join(waterfallDataDir, 'digital-human', 'tasks.json')
+    if (fs.existsSync(dhTasksPath)) {
+      const parsed = JSON.parse(fs.readFileSync(dhTasksPath, 'utf8'))
+      if (Array.isArray(parsed)) digitalHumanTaskCount = parsed.length
+    }
+  } catch { /* ignore */ }
+  const realVideoCount = videoTasks.size + digitalHumanTaskCount
+  const featureStats = {
+    since: clickStats.since,
+    chat: Math.max(historyUsage.chat, clickStats.chat),
+    html: Math.max(historyUsage.html, clickStats.html),
+    video: Math.max(realVideoCount, clickStats.video),
+    compliance: Math.max(historyUsage.compliance, clickStats.compliance),
+    tools: clickStats.tools.map((tool) => {
+      if (tool.key === 'uniform') return { ...tool, count: Math.max(historyUsage.uniform, tool.count) }
+      if (tool.key === 'pulinReport') return { ...tool, count: Math.max(historyUsage.pulinReport, tool.count) }
+      return tool
+    }),
+  }
   res.json({ users: usersWithSpend, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan, marketingSpentCredits, marketingCostYuan, nonMarketingSpentCredits, nonMarketingCostYuan, featureStats } })
 })
 
-installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })
+conversationHistoryDb = installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })
 installFilms(app, { dataDir: waterfallDataDir, requireAuth, chargeAvailableCredits, getUserCredits, analyzeStory: async (story) => {
   let lastError;
   for (const model of availableLanguageModels()) {
