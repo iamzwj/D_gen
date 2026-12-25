@@ -156,7 +156,10 @@ jobs:
             sleep 3
           done
           # Upload prebuilt frontend bundle so the small production VM never runs vite build.
-          rsync -az --delete \
+          # Seed dist.next with hardlinks from dist so unchanged 52 MB public/media files are skipped.
+          ssh -i ~/.ssh/id_ed25519 "$SERVER_USER@$SERVER_HOST" \
+            "cd $SERVER_APP_DIR && rm -rf dist.next && if [ -d dist ]; then cp -al dist dist.next; else mkdir -p dist.next; fi"
+          rsync -az --partial --timeout=120 --delete \
             -e "ssh -i ~/.ssh/id_ed25519 -o ServerAliveInterval=20 -o ServerAliveCountMax=6" \
             dist.next/ "$SERVER_USER@$SERVER_HOST:$SERVER_APP_DIR/dist.next/"
 
