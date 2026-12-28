@@ -5,7 +5,6 @@ import express from 'express'
 import sharp from 'sharp'
 import { fileURLToPath } from 'node:url'
 import { UNIFORM_IMAGE_MODEL, imageCreditCost } from '../shared/modelCredits.js'
-import { getUpcomingFestivals } from '../shared/upcomingFestival.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const MATERIAL_DIR = path.join(__dirname, 'material-library')
@@ -78,79 +77,6 @@ export function fallbackRecruitPlans(city) {
       prompt: `「朴邻」${safeCity}职场成长招聘团队主视觉（1:1）。明快现代的暖橙与米白立体几何空间（不要城市高楼天际线），3–4 名年轻活力 3D 朴邻同事（小杰居 C 位比出点赞手势，周围同事欢呼跃起、击掌庆贺），洋溢年轻团队凝聚力与晋升成就感。${commonTail}`,
     },
   ]
-}
-
-export function fallbackFestivalRecruitPlans(festivalName, theme = '') {
-  const safeName = String(festivalName || '').trim() || getUpcomingFestivals()[0]?.name || '元旦'
-  const themeHint = theme || '融合喜庆暖橙、金色光影与中国传统节日/节气美学元素，氛围明亮欢快、充满新气象'
-  const teamUniform =
-    '画面必须出现 3 到 4 名年轻充满活力的 3D 卡通朴邻团队成员（男女搭配，以参考图中的“小杰”为 C 位主角，风格统一、面带自信灿烂笑容、欢呼挥手或向前奔跑）。【着装铁律】所有人物必须严格统一穿着朴邻标准工装：白色短袖衬衫 + 亮橙色领带（女生可配简洁橙色领花或橙色领带）+ 黑色西裤/黑色半身裙，严禁穿马甲背心，严禁出现蓝色、黑色、灰色或红色领带，严禁出现老年人背影。'
-  const commonTail =
-    `${teamUniform}画面严格使用简体中文，严禁出现任何英文单词或英文字母；左上角（宽约30%、高约10%）保持明亮干净便于叠加官方朴邻 Logo；底部不要绘制任何二维码、电话号码、岗位卡片、标题文字或地址。正方形 1:1 构图，主体人物完整置于中上部，商业 3D 海报质感。`
-  return [
-    {
-      title: `${safeName}喜庆主视觉`,
-      headline: `${safeName}焕新 朴邻诚聘`,
-      prompt: `「朴邻」${safeName}主题招聘团队主视觉（1:1）。以「${safeName}」为主题氛围（${themeHint}），3–4 名年轻活力 3D 朴邻同事（小杰居 C 位欢呼挥手，两侧男女同事跳跃举手），节庆元素自然环绕人物周围，色彩通透明亮、喜气洋洋。${commonTail}`,
-    },
-    {
-      title: `${safeName}温馨同行版`,
-      headline: `${safeName}好礼 职等你来`,
-      prompt: `「朴邻」${safeName}温馨社区主题招聘团队主视觉（1:1）。阳光明媚的现代社区与朴邻门店前巧妙点缀「${safeName}」装饰元素（${themeHint}），3–4 名年轻活力 3D 朴邻同事（小杰居 C 位微笑手持文件夹，身旁年轻同事友好挥手），温暖有亲和力。${commonTail}`,
-    },
-    {
-      title: `${safeName}焕新启程版`,
-      headline: `迎${safeName} 赴新程`,
-      prompt: `「朴邻」${safeName}创意几何空间招聘团队主视觉（1:1）。明快现代的暖橙与红金立体几何舞台（融合「${safeName}」代表性符号元素，${themeHint}），3–4 名年轻活力 3D 朴邻同事（小杰居 C 位比出点赞手势，周围同事击掌跃起），充满朝气与启程仪式感。${commonTail}`,
-    },
-  ]
-}
-
-export async function planFestivalRecruitPosters({ festivalName, complete }) {
-  const matched = getUpcomingFestivals(Date.now(), 12).find((item) => item.name === festivalName)
-  const resolvedName = String(festivalName || matched?.name || '元旦').trim()
-  const fallback = fallbackFestivalRecruitPlans(resolvedName, matched?.theme)
-  if (typeof complete !== 'function') return fallback
-  try {
-    const raw = await complete([
-      {
-        role: 'system',
-        content: [
-          '你是朴邻（万科物业自营房屋租售服务品牌）的资深视觉策划师。',
-          `请围绕中国节日或节气「${resolvedName}」，为「朴邻招聘海报」策划 3 套风格差异化的 1:1 正方形团队招聘主视觉生图提示词。`,
-          '品牌规范：品牌名必须为「朴邻」，主色为暖橙色，IP 为参考图中的 3D 卡通人物「小杰」。',
-          '每条 prompt 必须严格满足：',
-          '1）紧扣该节日/节气的代表性中国美学意象与喜庆氛围，3 套构图显著不同（喜庆主视觉、温馨社区点缀、现代立体几何舞台）；',
-          '2）必须出现 3–4 名年轻活力的 3D 卡通朴邻团队成员（男女搭配，小杰居 C 位），严禁只画 1 个人，严禁出现老年人；',
-          '3）所有人物必须统一着装：白色短袖衬衫 + 亮橙色领带 + 黑色西裤/黑色半身裙，严禁穿马甲，严禁蓝/黑/红领带；',
-          '4）全部使用简体中文，严禁出现任何英文、二维码、电话、地址、标题大字或岗位卡片（这些由系统后期统一拼接）；',
-          '5）左上角保持干净便于叠加官方 Logo。',
-          '严格只返回 JSON 对象，不要 markdown 代码块，格式：{"plans":[{"title":"风格名","headline":"中文主标题","prompt":"完整中文生图提示词"}]}',
-        ].join('\n'),
-      },
-      {
-        role: 'user',
-        content: `节日/节气：${resolvedName}\n参考视觉元素：${matched?.theme || '中国传统节庆暖橙氛围'}\n请输出 3 套差异化的朴邻团队招聘主视觉策划方案（JSON）。`,
-      },
-    ])
-    const cleaned = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')
-    const parsed = JSON.parse(cleaned)
-    const plans = Array.isArray(parsed?.plans) ? parsed.plans : []
-    if (plans.length < PULIN_RECRUIT_POSTER_COUNT) return fallback
-    return plans.slice(0, PULIN_RECRUIT_POSTER_COUNT).map((item, idx) => {
-      const prompt = String(item?.prompt || '').trim()
-      if (prompt.length < 30) return fallback[idx]
-      const guardrail = '【铁律】画面必须有3-4名年轻活力3D朴邻团队成员（男女搭配，参考图“小杰”居C位），全部统一穿白色短袖衬衫+亮橙色领带+黑色下装，严禁马甲及蓝/黑/红领带，严禁老年人；左上角留空，不画任何文字、标题、二维码、电话或地址。'
-      return {
-        title: String(item?.title || fallback[idx].title).trim().slice(0, 24),
-        headline: String(item?.headline || fallback[idx].headline).trim().slice(0, 32),
-        prompt: `${prompt}\n${guardrail}`,
-      }
-    })
-  } catch (error) {
-    console.warn('pulin-recruit-festival-plan-fallback:', error?.message || error)
-    return fallback
-  }
 }
 
 export async function planCityRecruitPosters({ city, complete }) {
@@ -447,17 +373,9 @@ export function installPulinRecruit(app, {
     }
 
     try {
-      const isFestival = task.styleMode === 'festival'
-      const themeLabel = isFestival ? (task.festivalName || getUpcomingFestivals()[0]?.name || '元旦') : task.city
-      markNode('解析城市与岗位信息', isFestival
-        ? `正在结合「${themeLabel}」氛围策划 3 套朴邻招聘长图…`
-        : '正在结合城市特色策划 3 套朴邻招聘海报…')
-      const plans = isFestival
-        ? await planFestivalRecruitPosters({ festivalName: themeLabel, complete })
-        : await planCityRecruitPosters({ city: task.city, complete })
-      markNode('策划 3 套城市特色海报', isFestival
-        ? `正在并行生成 3 张「${themeLabel}」主题主画面…`
-        : '正在并行生成 3 张城市特色招聘海报画面…')
+      markNode('解析城市与岗位信息', '正在结合城市特色策划 3 套朴邻招聘海报…')
+      const plans = await planCityRecruitPosters({ city: task.city, complete })
+      markNode('策划 3 套城市特色海报', '正在并行生成 3 张城市特色招聘海报画面…')
 
       patchTask(task.id, (current) => ({
         ...current,
@@ -597,19 +515,15 @@ export function installPulinRecruit(app, {
     let chargedCredits = 0
     const creditReceipt = {}
     try {
-      const styleMode = req.body?.styleMode === 'festival' ? 'festival' : 'city'
-      const festivalName = styleMode === 'festival'
-        ? (String(req.body?.festivalName || '').trim() || getUpcomingFestivals()[0]?.name || '元旦')
-        : ''
       const city = String(req.body?.city || '').trim()
       const phoneNumber = String(req.body?.phoneNumber || '').trim()
       const address = String(req.body?.address || '').trim()
       const qrImage = String(req.body?.qrImage || '').trim()
 
-      if ((styleMode === 'city' && !city) || !phoneNumber || !address) {
-        return res.status(400).json({ error: styleMode === 'city' ? '城市、联系方式和工作地址均为必填项' : '联系方式和工作地址均为必填项' })
+      if (!city || !phoneNumber || !address) {
+        return res.status(400).json({ error: '城市、联系方式和工作地址均为必填项' })
       }
-      if (city.length > 40 || festivalName.length > 24 || phoneNumber.length > 40 || address.length > 120) {
+      if (city.length > 40 || phoneNumber.length > 40 || address.length > 120) {
         return res.status(400).json({ error: '城市/联系方式限 40 字，工作地址限 120 字' })
       }
       if (!qrImage) {
@@ -645,8 +559,6 @@ export function installPulinRecruit(app, {
       const task = {
         id: randomUUID(),
         userId: req.user.id,
-        styleMode,
-        festivalName,
         city,
         phoneNumber,
         address,
