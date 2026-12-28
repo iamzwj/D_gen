@@ -8,7 +8,7 @@ import { userError } from './userErrors.js'
 import './pulinRecruitPoster.css'
 
 const API_BASE = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
-const WORKFLOW_STEPS = ['解析城市与岗位信息', '策划 3 套城市特色海报', '生成海报画面', '合成朴邻 Logo 与二维码']
+const WORKFLOW_STEPS = ['解析城市与岗位信息', '策划 3 套城市特色主视觉', '生成海报主画面', '拼接招聘长图（Logo/标题/岗位/二维码）']
 
 async function recruitRequest(pathname, options = {}) {
   const token = getAuthToken()

@@ -8,6 +8,7 @@ import { UNIFORM_IMAGE_MODEL, imageCreditCost } from '../shared/modelCredits.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const MATERIAL_DIR = path.join(__dirname, 'material-library')
+const RECRUIT_LONG_DIR = path.join(MATERIAL_DIR, 'pulin-recruit')
 
 export const PULIN_RECRUIT_MODEL = UNIFORM_IMAGE_MODEL
 export const PULIN_RECRUIT_POSTER_COUNT = 3
@@ -56,22 +57,22 @@ function wrapCjkLines(text, maxUnitsPerLine, maxLines = 2) {
 export function fallbackRecruitPlans(city) {
   const safeCity = String(city || '').trim() || '本城'
   const commonTail =
-    '画面严格使用简体中文，严禁出现任何英文单词或英文字母；左上角（宽约34%、高约14%）背景自然延伸保持干净不放文字或图标，以便后期叠加官方朴邻品牌标识；底部22%区域保持干净统一的暖浅色留白底，严禁绘制任何二维码、电话号码或地址文字。主角严格保持参考图中3D卡通人物“小杰”的形象（短黑发、微笑圆脸、白色短袖衬衫、暖橙色领带、黑色西裤），竖版9:16商业招聘海报质感，明快暖阳摄影与3D融合光影。'
+    '画面严格使用简体中文，严禁出现任何英文单词或英文字母；左上角（宽约30%、高约10%）背景自然延伸保持干净不放文字或图标，以便后期叠加官方朴邻品牌标识；底部不要绘制任何二维码、电话号码、岗位卡片或地址文字（这些会由系统后期统一拼接成长图）。主角严格保持参考图中3D卡通人物“小杰”的形象（短黑发、微笑圆脸、白色短袖衬衫、暖橙色领带、黑色西裤），竖版城市特色商业招聘主视觉质感，明快暖阳摄影与3D融合光影。'
   return [
     {
       title: '城市地标活力版',
       headline: `扎根${safeCity} 朴邻诚聘`,
-      prompt: `「朴邻」${safeCity}城市特色招聘海报（竖版9:16）。画面中上方呈现清晰大气的暖橙与深灰现代无衬线中文主标题「扎根${safeCity} 朴邻诚聘」及副标题「诚聘社区房产经纪人 · 与优秀同行」；中景以参考图中的3D卡通形象小杰为主角，自信微笑向前挥手，身后自然融入${safeCity}最具代表性的现代城市地标建筑天际线与明媚清晨暖阳，辅以温暖橙色光带与活力商业质感。${commonTail}`,
+      prompt: `「朴邻」${safeCity}城市特色招聘海报主视觉（竖版9:16）。画面中景以参考图中的3D卡通形象小杰为主角，自信微笑向前挥手，身后自然融入${safeCity}最具代表性的现代城市地标建筑天际线与明媚清晨暖阳，辅以温暖橙色光带与活力商业质感。画面保持干净大气，不放复杂文字和底栏。${commonTail}`,
     },
     {
       title: '品质社区暖心版',
       headline: `加入朴邻 职等你来`,
-      prompt: `「朴邻」${safeCity}品质社区招聘海报（竖版9:16）。画面中上方呈现清爽醒目的中文主标题「加入朴邻 职等你来」及副标题「万科物业自营房屋租售服务品牌 · ${safeCity}门店热招」；中景以参考图中的3D卡通形象小杰为主角，手持精致文件夹面带亲切笑容，背景是阳光洒满的${safeCity}现代高端住宅社区林荫大道与明亮整洁的朴邻暖橙色社区门店外观，氛围温暖可信赖。${commonTail}`,
+      prompt: `「朴邻」${safeCity}品质社区招聘海报主视觉（竖版9:16）。画面中景以参考图中的3D卡通形象小杰为主角，手持精致文件夹面带亲切笑容，背景是阳光洒满的${safeCity}现代高端住宅社区林荫大道与明亮整洁的朴邻暖橙色社区门店外观，氛围温暖可信赖。画面保持干净大气，不放复杂文字和底栏。${commonTail}`,
     },
     {
       title: '成长晋升精英版',
       headline: `高能舞台 薪火相传`,
-      prompt: `「朴邻」${safeCity}精英成长招聘海报（竖版9:16）。画面采用现代极简暖橙与米白立体几何空间构图，中上方展示醒目中文主标题「${safeCity}朴邻 虚位以待」，下方以干净圆角中文标签列出岗位亮点「底薪保障」「师徒带教」「客源稳定」「晋升透明」；中景以参考图中的3D卡通形象小杰为主角，比出点赞手势，充满向上朝气与职场成就感。${commonTail}`,
+      prompt: `「朴邻」${safeCity}精英成长招聘海报主视觉（竖版9:16）。画面采用现代极简暖橙与米白立体几何空间构图，中景以参考图中的3D卡通形象小杰为主角，比出点赞手势，充满向上朝气与职场成就感。画面保持干净大气，不放复杂文字和底栏。${commonTail}`,
     },
   ]
 }
@@ -139,109 +140,141 @@ export async function composePulinRecruitPoster({
   city,
   phoneNumber,
   address,
-  logoColorPath = path.join(MATERIAL_DIR, 'pulin-color.png'),
-  logoWhitePath = path.join(MATERIAL_DIR, 'pulin-white.png'),
+  logoPath = path.join(RECRUIT_LONG_DIR, 'logo.png'),
+  titlePath = path.join(RECRUIT_LONG_DIR, 'title.png'),
+  jobsPath = path.join(RECRUIT_LONG_DIR, 'jobs.png'),
+  footerPath = path.join(RECRUIT_LONG_DIR, 'footer.jpg'),
 }) {
+  const width = 1024
+  const heroMaxHeight = 1360
   const baseSharp = sharp(posterBuffer, { failOn: 'none' }).rotate()
-  const meta = await baseSharp.metadata()
-  const width = meta.width || 1024
-  const height = meta.height || 1792
-  const normalizedBase = await baseSharp.png().toBuffer()
-
-  const composites = []
-
-  // 1. Top-left official Pulin Logo (auto-pick color vs reversed white by corner luminance).
-  const lum = await topLeftLuminance(normalizedBase, width, height)
-  const chosenLogoPath = lum < 125 && fs.existsSync(logoWhitePath) ? logoWhitePath : logoColorPath
-  if (fs.existsSync(chosenLogoPath)) {
-    const logoWidth = Math.round(width * 0.26)
-    const logoBuf = await sharp(chosenLogoPath)
-      .resize({ width: logoWidth, withoutEnlargement: false })
-      .png()
-      .toBuffer()
-    composites.push({
-      input: logoBuf,
-      left: Math.round(width * 0.048),
-      top: Math.round(height * 0.032),
-    })
-  }
-
-  // 2. Deterministic bottom recruitment contact & QR card (100% scannable QR, 0% text hallucination).
-  const marginX = Math.round(width * 0.042)
-  const marginBottom = Math.round(height * 0.026)
-  const cardWidth = width - marginX * 2
-  const cardHeight = Math.round(height * 0.175)
-  const cardTop = height - cardHeight - marginBottom
-
-  const qrBoxSize = Math.round(cardHeight * 0.68)
-  const qrInnerSize = Math.max(64, qrBoxSize - 16)
-  const qrLeft = marginX + cardWidth - qrBoxSize - Math.round(cardWidth * 0.036)
-  const qrTop = cardTop + Math.round((cardHeight - qrBoxSize) / 2) - Math.round(cardHeight * 0.05)
-
-  const qrFitted = await sharp(qrBuffer, { failOn: 'none' })
-    .rotate()
-    .resize(qrInnerSize, qrInnerSize, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } })
-    .flatten({ background: '#ffffff' })
+  const baseMeta = await baseSharp.metadata()
+  const srcW = baseMeta.width || width
+  const srcH = baseMeta.height || 1792
+  const scaledHeroH = Math.round((srcH * width) / srcW)
+  const heroHeight = Math.min(heroMaxHeight, scaledHeroH)
+  const heroBuf = await baseSharp
+    .resize(width, scaledHeroH, { fit: 'cover' })
+    .extract({ left: 0, top: 0, width, height: heroHeight })
     .png()
     .toBuffer()
 
-  const safeCity = String(city || '').trim()
-  const safePhone = String(phoneNumber || '').trim()
-  const addressLines = wrapCjkLines(address, 18, 2)
+  const hasLongAssets = fs.existsSync(titlePath) && fs.existsSync(jobsPath) && fs.existsSync(footerPath)
+  if (!hasLongAssets) {
+    // Fallback if template assets are missing
+    return heroBuf
+  }
 
-  const badgeText = `朴邻诚聘 · ${safeCity}`
-  const badgeFontSize = Math.round(cardHeight * 0.095)
-  const badgePadX = Math.round(cardWidth * 0.024)
-  const badgeHeight = Math.round(cardHeight * 0.175)
-  const badgeWidth = Math.min(
-    Math.round(cardWidth * 0.56),
-    Math.round(badgeText.length * badgeFontSize * 0.96 + badgePadX * 2),
-  )
-  const textX = Math.round(cardWidth * 0.048)
-  const badgeY = Math.round(cardHeight * 0.11)
-  const phoneY = Math.round(cardHeight * 0.44)
-  const addrY1 = Math.round(cardHeight * 0.61)
-  const addrY2 = Math.round(cardHeight * 0.75)
-  const sloganY = Math.round(cardHeight * 0.90)
+  // 1. Top-left logo (图一) flush in the top-left corner.
+  const logoBuf = fs.existsSync(logoPath)
+    ? await sharp(logoPath).resize({ width: 290 }).png().toBuffer()
+    : null
 
-  const phoneFontSize = Math.round(cardHeight * 0.118)
-  const addrFontSize = Math.round(cardHeight * 0.092)
-  const sloganFontSize = Math.round(cardHeight * 0.072)
-  const qrCaptionFontSize = Math.round(cardHeight * 0.076)
-  const qrLocalX = qrLeft - marginX
-  const qrLocalY = qrTop - cardTop
+  // 2. Title graphic (图二) right below/slightly overlapping the hero bottom fade.
+  const titleWidth = 920
+  const titleResized = await sharp(titlePath).resize({ width: titleWidth }).png().toBuffer()
+  const titleMeta = await sharp(titleResized).metadata()
+  const titleHeight = titleMeta.height || 521
+
+  // 3. Job info & benefits card (图三) directly below the title.
+  const jobsWidth = 924
+  const jobsResized = await sharp(jobsPath).resize({ width: jobsWidth }).png().toBuffer()
+  const jobsMeta = await sharp(jobsResized).metadata()
+  const jobsHeight = jobsMeta.height || 1320
+
+  // 4. Footer bar (图四) at the very bottom, with dynamic phone, address & uploaded QR overlaid.
+  const footerHeight = 304
+  const footerBase = await sharp(footerPath).resize(width, footerHeight, { fit: 'fill' }).png().toBuffer()
   const fontStack = 'Noto Sans CJK SC, Noto Sans SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei, sans-serif'
+  const safePhone = String(phoneNumber || '').trim()
+  const addressLines = wrapCjkLines(address, 13, 2)
 
-  const svgPad = Math.max(0, Math.min(24, marginX, marginBottom))
-  const footerSvg = Buffer.from(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="${cardWidth + svgPad * 2}" height="${cardHeight + svgPad * 2}">
+  // Mask placeholder text and left QR slot with the exact footer orange (#F9781C).
+  const footerOverlaySvg = Buffer.from(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${footerHeight}">
+      <rect x="34" y="124" width="562" height="148" fill="#F9781C"/>
+      <text x="48" y="168" font-family="${fontStack}" font-size="29" font-weight="600" fill="#1C1917">联系电话：${escapeXml(safePhone)}</text>
+      <text x="48" y="216" font-family="${fontStack}" font-size="29" font-weight="600" fill="#1C1917">工作地址：${escapeXml(addressLines[0] || '')}</text>
+      ${addressLines[1] ? `<text x="193" y="256" font-family="${fontStack}" font-size="27" font-weight="500" fill="#1C1917">${escapeXml(addressLines[1])}</text>` : ''}
+      <rect x="622" y="26" width="172" height="172" rx="4" fill="#FFFFFF"/>
+    </svg>
+  `)
+  const qrSize = 160
+  const qrFitted = await sharp(qrBuffer, { failOn: 'none' })
+    .rotate()
+    .resize(qrSize, qrSize, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 1 } })
+    .flatten({ background: '#ffffff' })
+    .png()
+    .toBuffer()
+  const footerFadeTopSvg = Buffer.from(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="24">
       <defs>
-        <filter id="shadow" x="-12%" y="-18%" width="124%" height="145%">
-          <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#140d07" flood-opacity="0.18"/>
-        </filter>
+        <linearGradient id="footerTopFade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#F9781C" stop-opacity="1"/>
+          <stop offset="100%" stop-color="#F9781C" stop-opacity="0"/>
+        </linearGradient>
       </defs>
-      <g transform="translate(${svgPad}, ${svgPad})">
-        <rect x="0" y="0" width="${cardWidth}" height="${cardHeight}" rx="22" fill="#FFFFFF" fill-opacity="0.97" stroke="#F07C1B" stroke-opacity="0.22" stroke-width="1.5" filter="url(#shadow)"/>
-        <rect x="14" y="24" width="6" height="${cardHeight - 48}" rx="3" fill="#F07C1B"/>
+      <rect x="0" y="0" width="${width}" height="24" fill="url(#footerTopFade)"/>
+    </svg>
+  `)
+  const footerComposed = await sharp(footerBase)
+    .composite([
+      { input: footerFadeTopSvg, left: 0, top: 0 },
+      { input: footerOverlaySvg, left: 0, top: 0 },
+      { input: qrFitted, left: 628, top: 32 },
+    ])
+    .png()
+    .toBuffer()
 
-        <rect x="${textX}" y="${badgeY}" width="${badgeWidth}" height="${badgeHeight}" rx="${Math.round(badgeHeight / 2)}" fill="#F07C1B"/>
-        <text x="${textX + Math.round(badgeWidth / 2)}" y="${badgeY + Math.round(badgeHeight * 0.72)}" font-family="${fontStack}" font-size="${badgeFontSize}" font-weight="700" fill="#FFFFFF" text-anchor="middle">${escapeXml(badgeText)}</text>
+  // Calculate seamless vertical layout coordinates.
+  const heroFadeHeight = 160
+  const titleTop = heroHeight - 48
+  const jobsTop = titleTop + titleHeight + 24
+  const footerTop = jobsTop + jobsHeight + 44
+  const totalHeight = footerTop + footerHeight
 
-        <text x="${textX}" y="${phoneY}" font-family="${fontStack}" font-size="${phoneFontSize}" font-weight="700" fill="#1C1917">联系：${escapeXml(safePhone)}</text>
-        <text x="${textX}" y="${addrY1}" font-family="${fontStack}" font-size="${addrFontSize}" font-weight="500" fill="#44403C">地址：${escapeXml(addressLines[0] || '')}</text>
-        ${addressLines[1] ? `<text x="${textX + Math.round(addrFontSize * 3)}" y="${addrY2}" font-family="${fontStack}" font-size="${addrFontSize}" font-weight="500" fill="#44403C">${escapeXml(addressLines[1])}</text>` : ''}
-        <text x="${textX}" y="${sloganY}" font-family="${fontStack}" font-size="${sloganFontSize}" font-weight="500" fill="#78716C">万科物业自营房屋租售服务品牌 · 租房买房 朴邻帮忙</text>
-
-        <rect x="${qrLocalX}" y="${qrLocalY}" width="${qrBoxSize}" height="${qrBoxSize}" rx="12" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="2"/>
-        <text x="${qrLocalX + Math.round(qrBoxSize / 2)}" y="${qrLocalY + qrBoxSize + Math.round(qrCaptionFontSize * 1.35)}" font-family="${fontStack}" font-size="${qrCaptionFontSize}" font-weight="600" fill="#57534E" text-anchor="middle">扫码投递 / 咨询</text>
-      </g>
+  // Smooth warm peach-to-orange gradient background below the hero.
+  const bgSvg = Buffer.from(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${totalHeight}">
+      <defs>
+        <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#FFF2E6"/>
+          <stop offset="48%" stop-color="#FFD9B8"/>
+          <stop offset="86%" stop-color="#FA8B36"/>
+          <stop offset="100%" stop-color="#F9781C"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="${width}" height="${totalHeight}" fill="#F9781C"/>
+      <rect x="0" y="${Math.max(0, heroHeight - heroFadeHeight)}" width="${width}" height="${totalHeight - Math.max(0, heroHeight - heroFadeHeight)}" fill="url(#bodyGrad)"/>
     </svg>
   `)
 
-  composites.push({ input: footerSvg, left: Math.max(0, marginX - svgPad), top: Math.max(0, cardTop - svgPad) })
-  composites.push({ input: qrFitted, left: qrLeft + 8, top: qrTop + 8 })
+  // Soft fade overlay on the bottom edge of the hero so it transitions smoothly into the title section.
+  const heroFadeSvg = Buffer.from(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heroFadeHeight}">
+      <defs>
+        <linearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#FFF2E6" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#FFF2E6" stop-opacity="1"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="${width}" height="${heroFadeHeight}" fill="url(#heroFade)"/>
+    </svg>
+  `)
 
-  return sharp(normalizedBase).composite(composites).png({ compressionLevel: 7 }).toBuffer()
+  const composites = [
+    { input: heroBuf, left: 0, top: 0 },
+    { input: heroFadeSvg, left: 0, top: Math.max(0, heroHeight - heroFadeHeight) },
+    ...(logoBuf ? [{ input: logoBuf, left: 0, top: 0 }] : []),
+    { input: titleResized, left: Math.round((width - titleWidth) / 2), top: titleTop },
+    { input: jobsResized, left: Math.round((width - jobsWidth) / 2), top: jobsTop },
+    { input: footerComposed, left: 0, top: footerTop },
+  ]
+
+  return sharp(bgSvg)
+    .composite(composites)
+    .png({ compressionLevel: 7 })
+    .toBuffer()
 }
 
 function parseImageDataUrl(dataUrl) {
