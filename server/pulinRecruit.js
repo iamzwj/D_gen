@@ -284,14 +284,14 @@ export async function composePulinRecruitPoster({
     .png()
     .toBuffer()
   const footerFadeTopSvg = Buffer.from(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="48">
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="22">
       <defs>
         <linearGradient id="footerTopFade" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#F9781C" stop-opacity="1"/>
           <stop offset="100%" stop-color="#F9781C" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <rect x="0" y="0" width="${width}" height="48" fill="url(#footerTopFade)"/>
+      <rect x="0" y="0" width="${width}" height="22" fill="url(#footerTopFade)"/>
     </svg>
   `)
   const footerComposed = await sharp(footerBase)
