@@ -444,7 +444,7 @@
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: 1024 / 3525;
   padding: 0;
   border: 1px solid var(--dp-rule);
   border-radius: 12px;
@@ -457,7 +457,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .recruit-poster-zoom {
@@ -482,7 +482,7 @@
 
 .recruit-poster-skeleton {
   width: 100%;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: 1024 / 3525;
   border: 1px dashed var(--dp-rule);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.025);
