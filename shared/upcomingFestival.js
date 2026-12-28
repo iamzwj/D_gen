@@ -87,12 +87,13 @@ export function getUpcomingFestivals(now = Date.now(), limit = 4) {
   }
 
   const upcoming = all
+    .filter((ev) => ev.kind === 'festival')
     .map((ev) => {
       const daysAway = Math.round((beijingMidnightMs(ev.date) - todayMs) / 86_400_000)
       return { ...ev, daysAway }
     })
     .filter((ev) => ev.daysAway >= 0)
-    .sort((a, b) => a.daysAway - b.daysAway || (a.kind === 'festival' ? -1 : 1))
+    .sort((a, b) => a.daysAway - b.daysAway)
 
   const seen = new Set()
   const unique = []

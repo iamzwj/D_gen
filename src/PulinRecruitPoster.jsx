@@ -213,7 +213,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
   const completedTasks = tasks.filter((item) => item.status === 'completed' && item.posters?.some((p) => p.url))
   const failedTasks = tasks.filter((item) => item.status === 'failed' || (item.status !== 'running' && !item.posters?.some((p) => p.url)))
   const canSubmit = Boolean(((styleMode === 'festival' && festivalName.trim()) || city.trim()) && phoneNumber.trim() && address.trim() && qrDataUrl && !submitting)
-  const taskLabel = (task) => task.styleMode === 'festival' ? (task.festivalName || '节日节气') : task.city
+  const taskLabel = (task) => task.styleMode === 'festival' ? (task.festivalName || '节日') : task.city
 
   return (
     <section className="recruit-workspace">
@@ -251,7 +251,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
                   setFormError('')
                 }}
               >
-                节日节气
+                节日
               </button>
             </div>
           </div>
@@ -269,7 +269,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
             </label>
           ) : (
             <div className="recruit-field">
-              <span>节日 / 节气 <em>*</em></span>
+              <span>节日 <em>*</em></span>
               <div className="recruit-festival-chips">
                 {upcomingFestivals.map((ev) => (
                   <button
@@ -287,7 +287,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
               <input
                 type="text"
                 maxLength={24}
-                placeholder="也可手动输入其他节日或节气"
+                placeholder="也可手动输入其他节日"
                 value={festivalName}
                 onChange={(event) => { setFestivalName(event.target.value); setDuplicateConfirm(false) }}
               />
