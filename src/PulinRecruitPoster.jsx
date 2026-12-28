@@ -5,6 +5,7 @@ import { Icon } from './icons.jsx'
 import ImagePreview from './ImagePreview.jsx'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import { userError } from './userErrors.js'
+import { formatFestivalDateLabel, getUpcomingFestivals } from '../shared/upcomingFestival.js'
 import './pulinRecruitPoster.css'
 
 const API_BASE = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
@@ -31,6 +32,9 @@ async function recruitRequest(pathname, options = {}) {
 }
 
 export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
+  const upcomingFestivals = getUpcomingFestivals(Date.now(), 4)
+  const [styleMode, setStyleMode] = useState('city') // 'city' | 'festival'
+  const [festivalName, setFestivalName] = useState(() => upcomingFestivals[0]?.name || '元旦')
   const [city, setCity] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
   const [address, setAddress] = useState('')
@@ -127,16 +131,20 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
       return
     }
     const trimmedCity = city.trim()
+    const trimmedFestival = festivalName.trim() || upcomingFestivals[0]?.name || '元旦'
     const trimmedPhone = phoneNumber.trim()
     const trimmedAddress = address.trim()
-    if (!trimmedCity || !trimmedPhone || !trimmedAddress || !qrDataUrl) {
-      setFormError('请完整填写城市、联系方式、工作地址，并上传招聘二维码')
+    if ((styleMode === 'city' && !trimmedCity) || !trimmedPhone || !trimmedAddress || !qrDataUrl) {
+      setFormError(styleMode === 'city'
+        ? '请完整填写城市、联系方式、工作地址，并上传招聘二维码'
+        : '请完整填写联系方式、工作地址，并上传招聘二维码')
       return
     }
     const sameActive = tasks.some(
       (item) =>
         item.status === 'running' &&
-        item.city === trimmedCity &&
+        (item.styleMode || 'city') === styleMode &&
+        (styleMode === 'festival' ? item.festivalName === trimmedFestival : item.city === trimmedCity) &&
         item.phoneNumber === trimmedPhone &&
         item.address === trimmedAddress,
     )
@@ -145,6 +153,8 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
       return
     }
     await submitTask({
+      styleMode,
+      ...(styleMode === 'festival' ? { festivalName: trimmedFestival } : {}),
       city: trimmedCity,
       phoneNumber: trimmedPhone,
       address: trimmedAddress,
@@ -155,7 +165,9 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
   async function handleRerun(task) {
     if (!task) return
     await submitTask({
-      city: task.city,
+      styleMode: task.styleMode || 'city',
+      ...(task.styleMode === 'festival' && task.festivalName ? { festivalName: task.festivalName } : {}),
+      city: task.city || '',
       phoneNumber: task.phoneNumber,
       address: task.address,
       qrImage: task.qrUrl || qrDataUrl,
@@ -200,7 +212,8 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
   const runningTasks = tasks.filter((item) => item.status === 'running')
   const completedTasks = tasks.filter((item) => item.status === 'completed' && item.posters?.some((p) => p.url))
   const failedTasks = tasks.filter((item) => item.status === 'failed' || (item.status !== 'running' && !item.posters?.some((p) => p.url)))
-  const canSubmit = Boolean(city.trim() && phoneNumber.trim() && address.trim() && qrDataUrl && !submitting)
+  const canSubmit = Boolean(((styleMode === 'festival' && festivalName.trim()) || city.trim()) && phoneNumber.trim() && address.trim() && qrDataUrl && !submitting)
+  const taskLabel = (task) => task.styleMode === 'festival' ? (task.festivalName || '节日节气') : task.city
 
   return (
     <section className="recruit-workspace">
@@ -214,16 +227,72 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
             </div>
           </div>
 
-          <label className="recruit-field">
-            <span>城市 <em>*</em></span>
-            <input
-              type="text"
-              maxLength={40}
-              placeholder="如：上海、成都、广州、武汉"
-              value={city}
-              onChange={(event) => { setCity(event.target.value); setDuplicateConfirm(false) }}
-            />
-          </label>
+          <div className="recruit-field">
+            <span>主图风格 <em>*</em></span>
+            <div className="recruit-style-tabs" role="tablist" aria-label="主图风格">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={styleMode === 'city'}
+                className={styleMode === 'city' ? 'active' : ''}
+                onClick={() => { setStyleMode('city'); setDuplicateConfirm(false); setFormError('') }}
+              >
+                城市特色
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={styleMode === 'festival'}
+                className={styleMode === 'festival' ? 'active' : ''}
+                onClick={() => {
+                  setStyleMode('festival')
+                  if (!festivalName.trim() && upcomingFestivals[0]) setFestivalName(upcomingFestivals[0].name)
+                  setDuplicateConfirm(false)
+                  setFormError('')
+                }}
+              >
+                节日节气
+              </button>
+            </div>
+          </div>
+
+          {styleMode === 'city' ? (
+            <label className="recruit-field">
+              <span>城市 <em>*</em></span>
+              <input
+                type="text"
+                maxLength={40}
+                placeholder="如：上海、成都、广州、武汉"
+                value={city}
+                onChange={(event) => { setCity(event.target.value); setDuplicateConfirm(false) }}
+              />
+            </label>
+          ) : (
+            <div className="recruit-field">
+              <span>节日 / 节气 <em>*</em></span>
+              <div className="recruit-festival-chips">
+                {upcomingFestivals.map((ev) => (
+                  <button
+                    type="button"
+                    key={ev.name}
+                    className={`recruit-festival-chip${festivalName === ev.name ? ' active' : ''}`}
+                    onClick={() => { setFestivalName(ev.name); setDuplicateConfirm(false) }}
+                    title={formatFestivalDateLabel(ev.date, ev.daysAway)}
+                  >
+                    <b>{ev.name}</b>
+                    <small>{formatFestivalDateLabel(ev.date, ev.daysAway)}</small>
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                maxLength={24}
+                placeholder="也可手动输入其他节日或节气"
+                value={festivalName}
+                onChange={(event) => { setFestivalName(event.target.value); setDuplicateConfirm(false) }}
+              />
+            </div>
+          )}
 
           <label className="recruit-field">
             <span>联系方式 <em>*</em></span>
@@ -330,7 +399,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
                     <div className="recruit-task-meta">
                       <span className="recruit-spinner" aria-hidden="true"/>
                       <div>
-                        <h3>{task.city} · {task.phoneNumber}</h3>
+                        <h3>{taskLabel(task)} · {task.phoneNumber}</h3>
                         <p>{task.address}</p>
                       </div>
                     </div>
@@ -383,7 +452,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
                       <div className="recruit-task-meta">
                         <span className="recruit-badge-icon small"><Icon name="image" size={15}/></span>
                         <div>
-                          <h3>{task.city} · {task.phoneNumber}</h3>
+                          <h3>{taskLabel(task)} · {task.phoneNumber}</h3>
                           <p>{task.address}</p>
                         </div>
                       </div>
