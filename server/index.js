@@ -11,7 +11,7 @@ import { readRoomResult } from './roomRead.js'
 import { installYanxuanXhs } from './yanxuanXhs.js'
 import { validateChatMessageLength } from '../shared/chatTextLimits.js'
 import { embedHtmlBrand, htmlBrandPrompt } from './htmlBrand.js'
-import { applyHtmlDeckDesign, formatHtmlDeckPlan, htmlPresentationPhase, isCurrentWeatherQuery, HTML_ATTRIBUTION_RULE, HTML_DESIGN_PROMPT, HTML_PLAN_MARKER, HTML_PLAN_PROMPT, parseHtmlDeck, readHtmlDeckPlan, renderHtmlDeck } from './htmlDeck.js'
+import { applyHtmlDeckDesign, formatHtmlDeckPlan, htmlPresentationPhase, isCurrentWeatherQuery, isMagazineReportRequest, shouldUseDefaultMagazineLayout, HTML_ATTRIBUTION_RULE, HTML_DESIGN_PROMPT, HTML_PLAN_MARKER, HTML_PLAN_PROMPT, parseHtmlDeck, readHtmlDeckPlan, renderHtmlDeck } from './htmlDeck.js'
 import { BUILTIN_SKILLS } from './builtinSkills.js'
 import { cleanChromaPixels } from './chromaMatte.js'
 import { collectMaiziStream } from './maiziStream.js'
@@ -1563,10 +1563,11 @@ async function handleTextCompletion(req, res, next) {
     const lastUserText = typeof lastUser?.content === 'string' ? lastUser.content : (lastUser?.content || []).filter(part => part.type === 'text').map(part => part.text).join(' ')
     const format = req.body.activityContext?.format
     let phase = htmlPresentationPhase(safeMessages, lastUserText, format, Boolean(selectedSkill))
+    const requestText = lastUserText.split('\n\n--- 文件：', 1)[0]
+    const useDefaultMagazine = shouldUseDefaultMagazineLayout(lastUserText, requestText)
     let defaultSkill
     const activityPlanning = Boolean(req.body.activityContext)
-    if (!selectedSkill && (req.body.imageAnalysisMode === 'general' || activityPlanning)) {
-      const requestText = lastUserText.split('\n\n--- 文件：', 1)[0]
+    if (!selectedSkill && useDefaultMagazine && (req.body.imageAnalysisMode === 'general' || activityPlanning)) {
       const automatic = htmlPresentationPhase(safeMessages, requestText, format, true)
       if (automatic.directHtml || phase.confirmedPlan) {
         defaultSkill = BUILTIN_SKILLS.find(entry => entry.id === 'magazine-editorial-layout')
@@ -1576,8 +1577,8 @@ async function handleTextCompletion(req, res, next) {
     }
     const skill = selectedSkill || defaultSkill
     const magazineReport = !activityPlanning && skill?.id === 'magazine-editorial-layout'
-      && !phase.confirmedPlan && /排版|杂志风|html|网页|报告|提报|汇报/i.test(lastUserText)
-      && !/演示稿|幻灯片|\bpptx?\b|(?:左右|手动|点击)翻页|逐页|分页播放/i.test(lastUserText)
+      && useDefaultMagazine
+      && !phase.confirmedPlan && isMagazineReportRequest(requestText)
     if (magazineReport) phase = { confirmedPlan: null, needsPlan: false, directHtml: true }
     const { confirmedPlan, needsPlan, directHtml } = phase
     const context = req.body.__knowledge

@@ -14,13 +14,33 @@ export function htmlPresentationPhase(messages, text, format, withSkill = false)
   if (pending && confirmation.test(text.trim())) {
     return { confirmedPlan: pending, needsPlan: false, ...(withSkill && { directHtml: true }) }
   }
-  const requested = /(?:html|网页)/i.test(text) && /(?:演示|幻灯|提报|汇报|做成|生成|制作)/.test(text)
+  const requested = /(?:html|网页)/i.test(text) && /(?:演示|幻灯|提报|汇报|做成|做个|做份|做一套|做一张|生成|制作|写个|排版|设计)/.test(text)
   const revision = pending && /(?:修改|调整|重排|删掉|删除|补充|增加|改成|改为).{0,30}(?:规划|提纲|第.{1,4}页|标题|要点)|(?:第.{1,4}页|规划|提纲).{0,30}(?:改|调整|删|加)/.test(text)
   if (withSkill && !revision && !/先.{0,10}(规划|提纲|大纲)|只.{0,6}(规划|提纲|大纲)/.test(text)
-    && (requested || format === 'slides' || /html/i.test(text) && /生成|制作|做成|转成|输出|导出/.test(text))) {
+    && (requested || format === 'slides' || /html/i.test(text) && /生成|制作|做成|做个|做份|做一套|做一张|转成|输出|导出|写个|排版|设计/.test(text))) {
     return { confirmedPlan: null, needsPlan: false, directHtml: true }
   }
   return { confirmedPlan: null, needsPlan: Boolean(requested || format === 'slides' || revision) }
+}
+
+const SPECIAL_STYLE_PATTERN = /(?:科技|赛博|极简|复古|商务|插画|手绘|暗黑|深色|夜景|国风|新中式|波普|孟菲斯|包豪斯|工业|像素|毛玻璃|拟物|扁平|学术|报纸|水墨|二次元|卡通|可爱|黑金|小红书|大字报|赛博朋克|奶油|法式|日系|北欧|美式|蒸汽波|霓虹)风|(?:用|按|改成|换成|采用|做成|使用)(?:暗黑|深色|黑色|金色|黑金|霓虹|渐变|复古|简约|科技|商务|赛博|可爱|手绘|报纸|学术|小红书|大字报|杂志以外)/i
+const REDESIGN_PATTERN = /重排|重新排版|改风格|换风格|换个风格|杂志风|重新设计|改版|美化|重新做/i
+const EDIT_ONLY_HTML_PATTERN = /(?:只|仅).{0,8}(?:改|修改|替换|更新|调整|删|加|修正|补)|(?:改动|替换|微调|修正).{0,12}(?:文字|文案|数字|数据|日期|标题|错别字|内容|某|这一|这段|这里|此处)/i
+
+export function shouldUseDefaultMagazineLayout(fullText = '', requestText = fullText) {
+  const prompt = String(requestText || '').trim()
+  const full = String(fullText || '')
+  const hasHtmlAttachment = /---\s*文件：[^\n]*\.html?\s*---/i.test(full)
+  const explicitMagazine = /杂志风/i.test(prompt)
+  if (!explicitMagazine && SPECIAL_STYLE_PATTERN.test(prompt)) return false
+  if (hasHtmlAttachment && EDIT_ONLY_HTML_PATTERN.test(prompt) && !REDESIGN_PATTERN.test(prompt)) return false
+  return true
+}
+
+export function isMagazineReportRequest(requestText = '') {
+  const prompt = String(requestText || '')
+  return /排版|杂志风|html|网页|报告|提报|汇报/i.test(prompt)
+    && !/演示稿|幻灯片|\bpptx?\b|(?:左右|手动|点击)翻页|逐页|分页播放/i.test(prompt)
 }
 
 const DATA_MARKER = '<!-- dgen-deck:'
