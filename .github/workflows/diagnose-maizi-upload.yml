@@ -1,0 +1,47 @@
+name: Diagnose MaiziAI Audio Upload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe POST /v1/audio/files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
+      - name: Probe MP3 and WAV uploads (free endpoint, no voice clone)
+        env:
+          MAIZI_API_KEY: ${{ secrets.MAIZI_API_KEY }}
+        run: |
+          set -euo pipefail
+          ffmpeg -v error -f lavfi -i anullsrc=r=24000:cl=mono -t 12 -c:a libmp3lame -b:a 64k /tmp/probe.mp3
+          ffmpeg -v error -f lavfi -i anullsrc=r=16000:cl=mono -t 12 -c:a pcm_s16le /tmp/probe.wav
+          echo "--- Probe 1: MP3 (speech-2.8-hd) ---"
+          curl -sS -w "\nHTTP %{http_code}\n" --max-time 45 \
+            -H "Authorization: Bearer $MAIZI_API_KEY" \
+            -F "purpose=voice_clone" \
+            -F "model=speech-2.8-hd" \
+            -F "file=@/tmp/probe.mp3;type=audio/mpeg;filename=probe.mp3" \
+            "https://api.maizitech.ai/v1/audio/files"
+          echo "--- Probe 2: WAV (speech-2.8-hd) ---"
+          curl -sS -w "\nHTTP %{http_code}\n" --max-time 45 \
+            -H "Authorization: Bearer $MAIZI_API_KEY" \
+            -F "purpose=voice_clone" \
+            -F "model=speech-2.8-hd" \
+            -F "file=@/tmp/probe.wav;type=audio/wav;filename=probe.wav" \
+            "https://api.maizitech.ai/v1/audio/files"
+          echo "--- Probe 3: MP3 without model field ---"
+          curl -sS -w "\nHTTP %{http_code}\n" --max-time 45 \
+            -H "Authorization: Bearer $MAIZI_API_KEY" \
+            -F "purpose=voice_clone" \
+            -F "file=@/tmp/probe.mp3;type=audio/mpeg;filename=probe.mp3" \
+            "https://api.maizitech.ai/v1/audio/files"
+          echo "--- Probe 4: GET /v1/audio/voices ---"
+          curl -sS -w "\nHTTP %{http_code}\n" --max-time 20 \
+            -H "Authorization: Bearer $MAIZI_API_KEY" \
+            "https://api.maizitech.ai/v1/audio/voices" | head -c 600
