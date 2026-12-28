@@ -16,7 +16,8 @@ import { BUILTIN_SKILLS } from './builtinSkills.js'
 import { cleanChromaPixels } from './chromaMatte.js'
 import { collectMaiziStream } from './maiziStream.js'
 import { isImageToPptSkill, reconstructPpt } from './pptReconstruction.js'
-import { LANGUAGE_MODELS, availableLanguageModels, languageImageParts, requestLanguageModel } from './languageModels.js'
+import { compactChatMessagesForUpstream } from './chatContextCompaction.js'
+import { LANGUAGE_MODELS, availableLanguageModels, languageImageParts, requestAvailableLanguageModel, requestLanguageModel } from './languageModels.js'
 import { validateFilmDurationAnalysis } from './filmDurationAnalysis.js'
 import { parseCustomImageSize, validateCustomImageSize } from '../shared/customImageSize.js'
 import { installFilms } from './films.js'
@@ -1602,37 +1603,39 @@ async function handleTextCompletion(req, res, next) {
       throw Object.assign(new Error('所选模型当前不可用，请重新选择'), { status: 400 })
     }
     const complete = async (body) => {
-      if (!selectedModel) return requestLanguageModel(requestTextUpstream, body)
-      try {
-        const result = await requestTextUpstream('/v1/chat/completions', { ...body, model: selectedModel }, selectedModel === 'gemini-4-carbon' ? 180_000 : 90_000)
-        if (result?.error) throw new Error(result.error.message || String(result.error))
-        if (!completionText(result)?.trim()) throw new Error('语言模型未返回结果')
-        return { ...result, model: result.model || selectedModel }
-      } catch (error) {
-        if ([400, 413].includes(error.status)) throw error
-        console.error('selected-text-model-fallback', { model: selectedModel, status: error.status, message: error.message })
-        {
-          for (const model of LANGUAGE_MODELS.filter(model => model !== selectedModel)) {
-            try {
-              const result = await requestTextUpstream('/v1/chat/completions', { ...body, model }, 90_000)
-              if (result?.error || !completionText(result)?.trim()) throw new Error(result?.error?.message || '语言模型未返回结果')
-              return { ...result, model: result.model || model }
-            } catch (fallbackError) {
-              if ([400, 413].includes(fallbackError.status)) throw fallbackError
-              console.error('selected-text-model-fallback', { model, status: fallbackError.status, message: fallbackError.message })
-            }
-          }
+      const longOutput = Number(body?.max_tokens || 0) >= 16_000
+      if (!selectedModel) return requestLanguageModel(requestTextUpstream, body, { timeout: longOutput ? 150_000 : 120_000 })
+      const available = availableLanguageModels().filter((model) => model !== selectedModel)
+      const fallbacks = (available.length ? available : LANGUAGE_MODELS.filter((model) => model !== selectedModel)).slice(0, 2)
+      const candidates = [selectedModel, ...fallbacks]
+      let lastError
+      for (let i = 0; i < candidates.length; i += 1) {
+        const model = candidates[i]
+        const timeout = model === 'gemini-4-carbon'
+          ? 180_000
+          : i === 0
+            ? (longOutput ? 150_000 : 120_000)
+            : 90_000
+        try {
+          const result = LANGUAGE_MODELS.includes(model)
+            ? await requestAvailableLanguageModel(requestTextUpstream, '/v1/chat/completions', { ...body, model }, timeout)
+            : await requestTextUpstream('/v1/chat/completions', { ...body, model }, timeout)
+          if (result?.error) throw new Error(result.error.message || String(result.error))
+          if (!completionText(result)?.trim()) throw new Error('语言模型未返回结果')
+          return { ...result, model: result.model || model }
+        } catch (error) {
+          if ([400, 413].includes(error.status)) throw error
+          lastError = error
+          console.error('selected-text-model-fallback', { model, status: error.status, message: error.message })
         }
-        return requestLanguageModel(requestTextUpstream, body)
       }
+      throw lastError || new Error('语言模型暂不可用，请稍后重试')
     }
     const upstreamRequest = {
       stream: false,
       messages: [
         ...(combinedSystemPrompt ? [{ role: 'system', content: combinedSystemPrompt }] : []),
-        ...safeMessages.map(message => message.role === 'assistant' && typeof message.content === 'string'
-          ? { ...message, content: message.content.replace(/<!-- dgen-deck:[A-Za-z0-9+/=]+ -->\s*$/, '') }
-          : message),
+        ...compactChatMessagesForUpstream(safeMessages),
       ],
     }
     const confirmed = Boolean(confirmedPlan)

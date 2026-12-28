@@ -1830,7 +1830,9 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       const encoded = await Promise.all(files.map(async (file) => {
         if (supportsGeneralFiles && isChatHtmlFile(file)) {
           const source = await file.text()
-          const content = source.length > MAX_CHAT_HTML_CHARACTERS ? extractChatHtmlBody(source) : source
+          const isFullDocument = /<!doctype\s+html|<html[\s>]|<head[\s>]|<style[\s>]/i.test(source)
+          const extracted = (isFullDocument || source.length > 12_000) ? extractChatHtmlBody(source) : ''
+          const content = extracted.trim() ? extracted : source
           if (!content.trim()) throw new Error(`${file.name} 没有可读取的文字内容`)
           if (content.length > MAX_CHAT_HTML_CHARACTERS) throw new Error(`${file.name} 的正文超过 200,000 字符，请拆分后上传`)
           return { name: file.name, kind: 'text', mime: 'text/html', content }
