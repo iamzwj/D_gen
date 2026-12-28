@@ -444,7 +444,7 @@
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 1024 / 3525;
+  aspect-ratio: 1024 / 3145;
   padding: 0;
   border: 1px solid var(--dp-rule);
   border-radius: 12px;
@@ -482,7 +482,7 @@
 
 .recruit-poster-skeleton {
   width: 100%;
-  aspect-ratio: 1024 / 3525;
+  aspect-ratio: 1024 / 3145;
   border: 1px dashed var(--dp-rule);
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.025);

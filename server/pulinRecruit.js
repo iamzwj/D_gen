@@ -146,16 +146,17 @@ export async function composePulinRecruitPoster({
   footerPath = path.join(RECRUIT_LONG_DIR, 'footer.jpg'),
 }) {
   const width = 1024
-  const heroMaxHeight = 1360
+  const heroMaxHeight = 980
   const baseSharp = sharp(posterBuffer, { failOn: 'none' }).rotate()
   const baseMeta = await baseSharp.metadata()
   const srcW = baseMeta.width || width
   const srcH = baseMeta.height || 1792
   const scaledHeroH = Math.round((srcH * width) / srcW)
   const heroHeight = Math.min(heroMaxHeight, scaledHeroH)
+  const cropTop = Math.round((scaledHeroH - heroHeight) * 0.2)
   const heroBuf = await baseSharp
     .resize(width, scaledHeroH, { fit: 'cover' })
-    .extract({ left: 0, top: 0, width, height: heroHeight })
+    .extract({ left: 0, top: cropTop, width, height: heroHeight })
     .png()
     .toBuffer()
 
