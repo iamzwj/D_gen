@@ -75,6 +75,106 @@ function extractResultUrls(payload) {
   return urls
 }
 
+export function createDashScopeVoiceClient({
+  apiKey = process.env.DASHSCOPE_API_KEY || '',
+  endpoint = 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+  fetchImpl = fetch,
+} = {}) {
+  function dashScopeModel(model) {
+    const clean = String(model || DIGITAL_HUMAN_DEFAULT_VOICE_MODEL).trim()
+    if (clean.startsWith('MiniMax/')) return clean
+    return `MiniMax/${DIGITAL_HUMAN_VOICE_MODELS.has(clean) ? clean : DIGITAL_HUMAN_DEFAULT_VOICE_MODEL}`
+  }
+
+  async function call(body, timeoutMs = 90_000) {
+    if (!apiKey) throw Object.assign(new Error('服务端尚未配置 DASHSCOPE_API_KEY'), { status: 500 })
+    const response = await fetchImpl(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    const raw = await response.text()
+    let data
+    try {
+      data = raw ? JSON.parse(raw) : {}
+    } catch {
+      const error = new Error(`阿里云百炼返回异常（HTTP ${response.status}）`)
+      error.status = response.status
+      throw error
+    }
+    if (!response.ok) {
+      const detail = data?.message || data?.error?.message || `HTTP ${response.status}`
+      const error = new Error(`阿里云百炼：${sanitizeErrorText(detail, apiKey)}`)
+      error.status = response.status
+      throw error
+    }
+    const baseResp = data?.output?.base_resp
+    if (baseResp && Number(baseResp.status_code) !== 0) {
+      const error = new Error(`阿里云百炼：${sanitizeErrorText(baseResp.status_msg || `错误码 ${baseResp.status_code}`, apiKey)}`)
+      error.status = 502
+      throw error
+    }
+    return data
+  }
+
+  async function cloneVoice({ audioUrl, model = DIGITAL_HUMAN_DEFAULT_VOICE_MODEL, previewText = '你好，这是声音克隆试听。' }) {
+    if (!audioUrl) throw Object.assign(new Error('缺少音频公网地址'), { status: 400 })
+    const voiceId = `dgen_${randomUUID().replace(/-/g, '').slice(0, 16)}`
+    const data = await call({
+      model: dashScopeModel(model),
+      input: {
+        action: 'voice_clone',
+        voice_id: voiceId,
+        audio_url: audioUrl,
+        text: String(previewText || '你好，这是声音克隆试听。').slice(0, 500),
+      },
+    }, 120_000)
+    return { voiceId, taskId: null, status: 'completed', raw: data }
+  }
+
+  async function synthesizeSpeech({
+    text,
+    voiceId,
+    model = DIGITAL_HUMAN_DEFAULT_VOICE_MODEL,
+    speed = 1.0,
+    vol = 1.0,
+    pitch = 0,
+  }) {
+    const cleanText = String(text || '').trim()
+    if (!cleanText) throw Object.assign(new Error('口播文案不能为空'), { status: 400 })
+    const data = await call({
+      model: dashScopeModel(model),
+      input: {
+        text: cleanText,
+        voice_setting: {
+          voice_id: voiceId,
+          speed: Math.min(2, Math.max(0.5, Number(speed) || 1)),
+          vol: Math.min(10, Math.max(0.1, Number(vol) || 1)),
+          pitch: Math.min(12, Math.max(-12, Math.round(Number(pitch) || 0))),
+        },
+        audio_setting: {
+          format: 'mp3',
+          sample_rate: 32000,
+          bitrate: 128000,
+        },
+      },
+    }, 120_000)
+    const audioHex = data?.output?.data?.audio
+    if (audioHex && typeof audioHex === 'string') {
+      return { buffer: Buffer.from(audioHex, 'hex'), audioUrl: null, taskId: null }
+    }
+    const audioUrl = data?.output?.audio?.url || extractResultUrls(data)[0] || null
+    if (!audioUrl) throw new Error('阿里云百炼语音合成未返回音频数据')
+    return { buffer: null, audioUrl, taskId: null }
+  }
+
+  return { cloneVoice, synthesizeSpeech }
+}
+
 export function createMaiziDigitalHumanClient({
   baseUrl = process.env.MAIZI_BASE_URL || 'https://api.maizitech.ai',
   apiKey = process.env.MAIZI_API_KEY || '',
@@ -872,45 +972,68 @@ export function installDigitalHuman(app, {
       chargedCredits = DIGITAL_HUMAN_CLONE_CREDITS
 
       const client = createClient()
+      const useDashScope = Boolean(process.env.DASHSCOPE_API_KEY)
       const asciiName = cleanName.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
-      const safeFilename = `${asciiName || 'voice'}-${randomUUID().slice(0, 8)}.mp3`
-      let uploaded
-      try {
-        uploaded = await client.uploadAudioFile({
-          buffer: normalized.buffer,
-          filename: safeFilename,
-          mimeType: 'audio/mpeg',
-          purpose: 'voice_clone',
-          model: selectedModel,
-        })
-      } catch (uploadError) {
-        console.error('digital-human-audio-upload-failed', {
-          status: uploadError.status || null,
-          message: uploadError.message,
-          bytes: normalized.buffer.length,
-          durationSeconds: Math.round(normalized.durationSeconds),
-          model: selectedModel,
-        })
-        throw uploadError
-      }
       const maiziVoiceName = `${asciiName || 'voice'}-${randomUUID().slice(0, 8)}`
       let cloned
-      try {
-        cloned = await client.cloneVoice({
-          name: maiziVoiceName,
-          fileId: uploaded.fileId,
-          model: selectedModel,
-          needNoiseReduction: true,
-          needVolumeNormalization: true,
-        })
-      } catch (cloneErr) {
-        console.error('digital-human-voice-clone-failed', {
-          status: cloneErr.status || null,
-          message: cloneErr.message,
-          fileId: uploaded.fileId,
-          model: selectedModel,
-        })
-        throw cloneErr
+      let voiceProvider = 'maizi'
+      if (useDashScope) {
+        const publicBase = String(process.env.PUBLIC_BASE_URL || 'https://17design.fun').replace(/\/+$/, '')
+        const publicAudioUrl = `${publicBase}/api/digital-human/assets/${savedAudioFile}`
+        voiceProvider = 'dashscope'
+        try {
+          const ds = createDashScopeVoiceClient()
+          cloned = await ds.cloneVoice({
+            audioUrl: publicAudioUrl,
+            model: selectedModel,
+          })
+        } catch (cloneErr) {
+          console.error('digital-human-dashscope-clone-failed', {
+            status: cloneErr.status || null,
+            message: cloneErr.message,
+            audioUrl: publicAudioUrl,
+            model: selectedModel,
+          })
+          throw cloneErr
+        }
+      } else {
+        const safeFilename = `${asciiName || 'voice'}-${randomUUID().slice(0, 8)}.mp3`
+        let uploaded
+        try {
+          uploaded = await client.uploadAudioFile({
+            buffer: normalized.buffer,
+            filename: safeFilename,
+            mimeType: 'audio/mpeg',
+            purpose: 'voice_clone',
+            model: selectedModel,
+          })
+        } catch (uploadError) {
+          console.error('digital-human-audio-upload-failed', {
+            status: uploadError.status || null,
+            message: uploadError.message,
+            bytes: normalized.buffer.length,
+            durationSeconds: Math.round(normalized.durationSeconds),
+            model: selectedModel,
+          })
+          throw uploadError
+        }
+        try {
+          cloned = await client.cloneVoice({
+            name: maiziVoiceName,
+            fileId: uploaded.fileId,
+            model: selectedModel,
+            needNoiseReduction: true,
+            needVolumeNormalization: true,
+          })
+        } catch (cloneErr) {
+          console.error('digital-human-voice-clone-failed', {
+            status: cloneErr.status || null,
+            message: cloneErr.message,
+            fileId: uploaded.fileId,
+            model: selectedModel,
+          })
+          throw cloneErr
+        }
       }
 
       // Persist accepted jobs immediately. Library refresh handles completion and refunds.
@@ -927,6 +1050,7 @@ export function installDigitalHuman(app, {
         description: cleanDescription,
         visibility: normalizedVisibility,
         mode: 'cloned',
+        voiceProvider,
         portraitFile: savedPortraitFile,
         sampleAudioFile: savedAudioFile,
         sampleDurationSeconds: Number(normalized.durationSeconds.toFixed(1)),
@@ -1031,13 +1155,21 @@ export function installDigitalHuman(app, {
       const chargedUser = spendCredits(req.user.id, DIGITAL_HUMAN_SPEECH_CREDITS, creditReceipt)
       chargedCredits = DIGITAL_HUMAN_SPEECH_CREDITS
 
-      const synthesized = await client.synthesizeSpeech({
-        text: cleanScript,
-        voiceId,
-        model: selectedModel,
-        speed: safeSpeed,
-        languageBoost: 'Chinese',
-      })
+      const useDashScopeTts = Boolean(process.env.DASHSCOPE_API_KEY) && (!avatar || avatar.mode === 'preset' || avatar.voiceProvider === 'dashscope')
+      const synthesized = useDashScopeTts
+        ? await createDashScopeVoiceClient().synthesizeSpeech({
+          text: cleanScript,
+          voiceId,
+          model: selectedModel,
+          speed: safeSpeed,
+        })
+        : await client.synthesizeSpeech({
+          text: cleanScript,
+          voiceId,
+          model: selectedModel,
+          speed: safeSpeed,
+          languageBoost: 'Chinese',
+        })
       const rawBuffer = synthesized.buffer || await client.downloadBuffer(synthesized.audioUrl)
       savedAudioFile = await saveAssetBuffer(rawBuffer, 'mp3')
       const durationSeconds = await probeAudio(path.join(assetsDir, savedAudioFile))
@@ -1155,13 +1287,21 @@ export function installDigitalHuman(app, {
           remoteAudioUrl = cached.remoteUrl
           audioDurationSeconds = cached.durationSeconds
         } else {
-          const synthesized = await client.synthesizeSpeech({
-            text: cleanScript,
-            voiceId: usedVoiceId,
-            model: selectedModel,
-            speed: safeSpeed,
-            languageBoost: 'Chinese',
-          })
+          const useDashScopeTts = Boolean(process.env.DASHSCOPE_API_KEY) && (!avatar || avatar.mode === 'preset' || avatar.voiceProvider === 'dashscope')
+          const synthesized = useDashScopeTts
+            ? await createDashScopeVoiceClient().synthesizeSpeech({
+              text: cleanScript,
+              voiceId: usedVoiceId,
+              model: selectedModel,
+              speed: safeSpeed,
+            })
+            : await client.synthesizeSpeech({
+              text: cleanScript,
+              voiceId: usedVoiceId,
+              model: selectedModel,
+              speed: safeSpeed,
+              languageBoost: 'Chinese',
+            })
           const rawBuffer = synthesized.buffer || await client.downloadBuffer(synthesized.audioUrl)
           audioFile = await saveAssetBuffer(rawBuffer, 'mp3')
           ephemeralAudioFile = audioFile
