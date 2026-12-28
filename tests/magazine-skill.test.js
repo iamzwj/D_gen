@@ -20,9 +20,10 @@ test('all HTML defaults to magazine layout unless special style or edit-only HTM
  assert.equal(isMagazineReportRequest('帮我做一份HTML演示稿'), false)
  // Attachment content mentioning PPT/幻灯片 must not disable magazine layout for the user prompt.
  assert.equal(shouldUseDefaultMagazineLayout('帮我把这份材料做成HTML\n\n--- 文件：plan.pptx ---\n--- 幻灯片 1 ---', '帮我把这份材料做成HTML'), true)
- // Special visual style overrides default magazine layout.
+ // Special visual style or explicit color overrides default magazine layout.
  assert.equal(shouldUseDefaultMagazineLayout('用科技风做个HTML页面', '用科技风做个HTML页面'), false)
  assert.equal(shouldUseDefaultMagazineLayout('帮我改成暗黑风网页', '帮我改成暗黑风网页'), false)
+ assert.equal(shouldUseDefaultMagazineLayout('做个HTML，主色换成红色', '做个HTML，主色换成红色'), false)
  // Uploaded HTML with edit-only request keeps original layout.
  assert.equal(shouldUseDefaultMagazineLayout('只改标题和日期\n\n--- 文件：report.html ---\n<h1>旧标题</h1>', '只改标题和日期'), false)
  // Uploaded HTML with explicit redesign still uses magazine layout.

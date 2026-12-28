@@ -1658,7 +1658,7 @@ async function handleTextCompletion(req, res, next) {
       && (req.body.imageAnalysisMode === 'general' || activityPlanning)
     if (applyUnconditionalMagazineDefault) upstreamRequest.messages.splice(upstreamRequest.messages.length - 1, 0, {
       role: 'system',
-      content: `全局默认规则：如果本次回复会输出任何 HTML 或网页文档，除非用户明确指定了其他视觉风格，或上传了现有 HTML 且仅要求改动局部内容，否则一律默认采用「杂志风排版」设计规范（没有其他默认风格）。普通文字问答正常回答，不要强行输出 HTML。\n【${magazineSkill.title}】\n${magazineSkill.markdown}`,
+      content: `全局默认规则：如果本次回复会输出任何 HTML 或网页文档，一律默认采用「杂志风排版」设计规范与默认配色（没有其他默认风格）。只有当用户明确提出了特殊的颜色或风格要求，或者上传了现有 HTML 且仅要求改动局部内容时，才按用户要求变更对应颜色、风格或保留原样式；未提到的部分继续遵循杂志风排版。普通文字问答正常回答，不要强行输出 HTML。\n【${magazineSkill.title}】\n${magazineSkill.markdown}`,
     })
     let htmlBrand = null
     if (directHtml || confirmed) {
