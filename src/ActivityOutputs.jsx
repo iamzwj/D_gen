@@ -24,7 +24,7 @@ export function useActivityImages(conversationId, enabled) {
           const boot = await knowledgeRequest('/bootstrap')
           const identity = boot.brands.find(b => b.name === record.context.identity)
           const marketing = boot.brands.find(b => b.name === '营销活动')
-          const result = await createConversationImageTask({ prompt: record.prompt, clientRequestId: record.submissionId || record.id, images: [], model: DEFAULT_IMAGE_MODEL, resolution: DEFAULT_IMAGE_RESOLUTION, quality: DEFAULT_IMAGE_QUALITY, aspectRatio: '3:4', knowledge: { brandId: identity?.id || marketing?.id, activityContext: record.context, ...(identity ? { enforceBrandColors: true } : {}) } })
+          const result = await createConversationImageTask({ prompt: record.prompt, clientRequestId: record.submissionId || record.id, images: record.images || [], model: DEFAULT_IMAGE_MODEL, resolution: DEFAULT_IMAGE_RESOLUTION, quality: DEFAULT_IMAGE_QUALITY, aspectRatio: '3:4', knowledge: { brandId: identity?.id || marketing?.id, activityContext: record.context, ...(identity ? { enforceBrandColors: true } : {}) } })
           taskId = result.task.id
           write(rows => rows.map(r => r.id === record.id ? { ...r, taskId, status: 'running' } : r))
         }
@@ -47,7 +47,7 @@ export function useActivityImages(conversationId, enabled) {
     // The durable key owns this runtime; switching modules resumes the same server task.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled])
-  return { records, retry: async (id) => { const previous = read(key).find(r => r.id === id); if (!previous?.retryable) return; const next = { ...previous, taskId: null, submissionId: crypto.randomUUID(), status: 'submitting', error: '', retryable: false }; write(rows => rows.map(r => r.id === id ? next : r)); await execute(next) }, create: async (prompt, context, recordId) => { const existing = recordId && read(key).find(r => r.id === recordId); if (existing) { if (['submitting', 'running'].includes(existing.status)) await execute(existing); return }; const record = { id: recordId || crypto.randomUUID(), prompt, context: { ...context }, status: 'submitting', createdAt: Date.now() }; write(rows => [...rows, record]); await execute(record) } }
+  return { records, retry: async (id) => { const previous = read(key).find(r => r.id === id); if (!previous?.retryable) return; const next = { ...previous, taskId: null, submissionId: crypto.randomUUID(), status: 'submitting', error: '', retryable: false }; write(rows => rows.map(r => r.id === id ? next : r)); await execute(next) }, create: async (prompt, context, recordId, images = []) => { const existing = recordId && read(key).find(r => r.id === recordId); if (existing) { if (['submitting', 'running'].includes(existing.status)) await execute(existing); return }; const record = { id: recordId || crypto.randomUUID(), prompt, context: { ...context }, ...(images.length ? { images } : {}), status: 'submitting', createdAt: Date.now() }; write(rows => [...rows, record]); await execute(record) } }
 }
 
 export function groupActivityImages(messages, records) {

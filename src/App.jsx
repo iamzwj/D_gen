@@ -1665,7 +1665,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     if (type === 'strategy') writeWorkspaceStorage(activityDraftKey, input)
   }, [activityDraftKey, input, type])
   const [attachments, setAttachments] = useState([])
-  const hasChatHtml = type === 'chat' && attachments.some((file) => file.mime === 'text/html')
+  const hasChatHtml = ['chat', 'strategy'].includes(type) && attachments.some((file) => file.mime === 'text/html')
   const [attachmentError, setAttachmentError] = useState('')
   const [brand, setBrand] = useState(conversation?.brand === 'general' ? '' : conversation?.brand || '')
   const webSearch = type === 'strategy'
@@ -1818,16 +1818,17 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
   }, [brand, messages, onSave, type, webSearch])
 
   async function appendComplianceFiles(fileList) {
-    const limit = type === 'chat' ? 6 : 4
+    const supportsGeneralFiles = ['chat', 'strategy'].includes(type)
+    const limit = supportsGeneralFiles ? 6 : 4
     const files = Array.from(fileList || []).slice(0, limit - attachments.length)
     if (!files.length && fileList?.length) { setAttachmentError(`最多上传 ${limit} 张图片或文件`); return }
     const isImageAttachment = (file) => isSupportedImageFile(file) && (!file.type || file.type.startsWith('image/'))
-    if (type === 'chat' && files.some((file) => isImageAttachment(file) ? file.size > MAX_UPLOAD_RAW_IMAGE_BYTES : file.size > 12 * 1024 * 1024)) { setAttachmentError('请选择 30MB 以内的图片或 12MB 以内的文件'); return }
-    const invalid = files.find(file => isImageAttachment(file) ? file.size > MAX_UPLOAD_RAW_IMAGE_BYTES : (file.size > 12 * 1024 * 1024 || (!(type === 'chat' && isChatHtmlFile(file)) && !complianceFileKind(file))))
+    if (supportsGeneralFiles && files.some((file) => isImageAttachment(file) ? file.size > MAX_UPLOAD_RAW_IMAGE_BYTES : file.size > 12 * 1024 * 1024)) { setAttachmentError('请选择 30MB 以内的图片或 12MB 以内的文件'); return }
+    const invalid = files.find(file => isImageAttachment(file) ? file.size > MAX_UPLOAD_RAW_IMAGE_BYTES : (file.size > 12 * 1024 * 1024 || (!(supportsGeneralFiles && isChatHtmlFile(file)) && !complianceFileKind(file))))
     if (invalid) { setAttachmentError(`${invalid.name} 不支持或超过大小限制`); return }
     try {
       const encoded = await Promise.all(files.map(async (file) => {
-        if (type === 'chat' && isChatHtmlFile(file)) {
+        if (supportsGeneralFiles && isChatHtmlFile(file)) {
           const source = await file.text()
           const content = source.length > MAX_CHAT_HTML_CHARACTERS ? extractChatHtmlBody(source) : source
           if (!content.trim()) throw new Error(`${file.name} 没有可读取的文字内容`)
@@ -1840,7 +1841,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           return { name: prepared.name || file.name, kind: 'image', mime: prepared.type || file.type, src: await fileToDataUrl(prepared) }
         }
         const content = await extractComplianceText(file)
-        if (!plainText(content)) throw new Error(`${file.name} 未提取到可审核的文字内容`)
+        if (!plainText(content)) throw new Error(`${file.name} 未提取到${supportsGeneralFiles ? '可读取' : '可审核'}的文字内容`)
         return { name: file.name, kind: 'text', mime: file.type || 'application/octet-stream', content }
       }))
       setAttachments((current) => [...current, ...encoded].slice(0, limit))
@@ -1854,7 +1855,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
   }
 
   function handleChatImagePaste(event) {
-    if (type !== 'chat') return
+    if (!['chat', 'strategy'].includes(type)) return
     const images = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'))
     if (!images.length) return
     event.preventDefault()
@@ -1862,33 +1863,33 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
   }
 
   function handleComplianceDragEnter(event) {
-    if (!['compliance', 'chat'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
+    if (!['compliance', 'chat', 'strategy'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
     event.preventDefault()
     complianceDragDepth.current += 1
     setDraggingComplianceFiles(true)
   }
 
   function handleComplianceDragOver(event) {
-    if (!['compliance', 'chat'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
+    if (!['compliance', 'chat', 'strategy'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
   }
 
   function handleComplianceDragLeave(event) {
-    if (!['compliance', 'chat'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
+    if (!['compliance', 'chat', 'strategy'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
     event.preventDefault()
     complianceDragDepth.current = Math.max(0, complianceDragDepth.current - 1)
     if (complianceDragDepth.current === 0) setDraggingComplianceFiles(false)
   }
 
   async function handleComplianceDrop(event) {
-    if (!['compliance', 'chat'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
+    if (!['compliance', 'chat', 'strategy'].includes(type) || !hasSupportedDrag(event.dataTransfer)) return
     event.preventDefault()
     complianceDragDepth.current = 0
     setDraggingComplianceFiles(false)
     const generatedImage = event.dataTransfer?.getData(GENERATED_IMAGE_DRAG_TYPE)
     if (generatedImage) {
-      setAttachments((current) => current.some((item) => item.src === generatedImage) ? current : [...current, { name: '已生成图片', kind: 'image', mime: 'image/*', src: generatedImage }].slice(0, type === 'chat' ? 6 : 4))
+      setAttachments((current) => current.some((item) => item.src === generatedImage) ? current : [...current, { name: '已生成图片', kind: 'image', mime: 'image/*', src: generatedImage }].slice(0, ['chat', 'strategy'].includes(type) ? 6 : 4))
       return
     }
     await appendComplianceFiles(droppedFiles(event.dataTransfer))
@@ -1972,7 +1973,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
     }
     const submittedAttachments = redo ? redo.original.attachments || [] : attachments
     const submittedInput = customInput || input
-    const content = submittedInput.trim() || (submittedAttachments.length ? (hasChatHtml ? '请分析我上传的 HTML 文件。' : type === 'chat' ? '请分析我上传的文件。' : '请审核我上传的文件。') : '')
+    const content = submittedInput.trim() || (submittedAttachments.length ? (hasChatHtml ? '请分析我上传的 HTML 文件。' : type === 'chat' ? '请分析我上传的文件。' : type === 'strategy' ? '请结合我上传的文件制定活动策划方案。' : '请审核我上传的文件。') : '')
     const needsImageUpload = submittedAttachments.some((file) => file.kind === 'image' && file.src?.startsWith('data:image/'))
     if (!content || (needsImageUpload && uploadingImageAttachmentsRef.current)) return
     if (type === 'chat' && !submittedAttachments.length && needsHtmlBrief(content, redo?.context || messagesRef.current)) {
@@ -2009,13 +2010,40 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       return
     }
     if (type === 'strategy' && activityContext.format === 'image') {
-      setInput(''); setAttachmentError('')
+      const imageAttachmentCount = submittedAttachments.filter(file => file.kind === 'image').length
+      if (imageAttachmentCount > 4) {
+        setAttachmentError('活动生图最多使用 4 张参考图')
+        return
+      }
+      setInput(''); setAttachments([]); setAttachmentError('')
       const activityImageId = crypto.randomUUID()
-      const nextMessages = [...messagesRef.current, { role: 'user', content, activityImageId }]
+      let uploadedAttachments = submittedAttachments
+      if (needsImageUpload) {
+        uploadingImageAttachmentsRef.current = true
+        setUploadingImages(true)
+        try {
+          uploadedAttachments = await Promise.all(submittedAttachments.map(async (file) => {
+            if (file.kind !== 'image' || !file.src?.startsWith('data:image/')) return file
+            const { url } = await uploadChatImage({ source: file.src, name: file.name })
+            return { ...file, src: url }
+          }))
+        } catch (error) {
+          setAttachmentError(userError(error.message) || '图片保存失败，请重试')
+          setInput((current) => current || submittedInput)
+          setAttachments((current) => current.length ? current : submittedAttachments)
+          return
+        } finally {
+          uploadingImageAttachmentsRef.current = false
+          setUploadingImages(false)
+        }
+      }
+      const nextMessages = [...messagesRef.current, { role: 'user', content, activityImageId, ...(uploadedAttachments.length ? { attachments: uploadedAttachments } : {}) }]
       updateMessages(nextMessages); saveTaskState(nextMessages, { activate: true }); scrollToLatestResult()
       const priorPlan = [...messagesRef.current].reverse().find(m => m.role === 'assistant')
-      const imageBrief = [content, priorPlan ? `当前对话方案参考：${activityVisibleText(priorPlan.content).slice(0, 6000)}` : ''].filter(Boolean).join('\n\n')
-      await activityImages.create(imageBrief, activityContext, activityImageId)
+      const textReferences = uploadedAttachments.filter(file => file.kind === 'text').map(file => `参考文件：${file.name}\n${file.content.slice(0, 6000)}`)
+      const imageUrls = uploadedAttachments.filter(file => file.kind === 'image' && file.src).map(file => file.src)
+      const imageBrief = [content, ...textReferences, priorPlan ? `当前对话方案参考：${activityVisibleText(priorPlan.content).slice(0, 6000)}` : ''].filter(Boolean).join('\n\n')
+      await activityImages.create(imageBrief, activityContext, activityImageId, imageUrls)
       return
     }
     const startedAt = new Date().toISOString()
@@ -2110,7 +2138,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
         return { role: 'user', content: [{ type: 'text', text }, ...imageFiles.map((file) => ({ type: 'image_url', image_url: { url: file.src, detail: 'high' } }))] }
       })
       const systemPrompt = type === 'compliance' ? buildComplianceSystemPrompt(brand, copy.systemPrompt) : [copy.systemPrompt, type === 'strategy' && ACTIVITY_ANSWER_INSTRUCTIONS].filter(Boolean).join('\n\n')
-      const result = await generatePersistentText(type === 'compliance' ? 'compliance' : 'text', requestId, { messages: requestMessages, systemPrompt, webSearch, ...(usesTextModel ? { textModel } : {}), ...(type === 'chat' ? { imageAnalysisMode: 'general', knowledge: chatKnowledge } : {}), ...(selectedChatSkill ? { skillId: selectedChatSkill.id } : {}), searchQuery: type === 'strategy' ? [content, activityContext.identity, activityContext.scope, activityContext.campaign].filter(Boolean).join(' ') : content, ...(type === 'strategy' ? { activityContext, knowledge: {} } : {}), ...(type === 'compliance' ? { complianceBrand: brand } : {}) })
+      const result = await generatePersistentText(type === 'compliance' ? 'compliance' : 'text', requestId, { messages: requestMessages, systemPrompt, webSearch, ...(usesTextModel ? { textModel } : {}), ...(type === 'chat' ? { imageAnalysisMode: 'general', knowledge: chatKnowledge } : {}), ...(selectedChatSkill ? { skillId: selectedChatSkill.id } : {}), searchQuery: type === 'strategy' ? [content, activityContext.identity, activityContext.scope, activityContext.campaign].filter(Boolean).join(' ') : content, ...(type === 'strategy' ? { activityContext, imageAnalysisMode: 'general', knowledge: {} } : {}), ...(type === 'compliance' ? { complianceBrand: brand } : {}) })
       const completedMessages = messagesRef.current.some((message) => message.taskId === requestId) ? messagesRef.current : [...messagesRef.current, { role: 'assistant', taskId: requestId, content: result.content, layoutSkillId: selectedChatSkill?.id, pptTaskId: result.pptTaskId, skillSnapshot: result.skillSnapshot, sources: result.sources || [], elapsedMs: Date.now() - new Date(startedAt).getTime() }]
       if (type === 'chat' || type === 'strategy') followTextAnswer()
       else scrollToLatestResult()
@@ -2223,15 +2251,15 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           {imageRecords && <ActivityImageResults records={imageRecords} onRetry={activityImages.retry}/>}
         </div>
       })}
-        {runningRequests.map((task, index) => <div ref={index === runningRequests.length - 1 ? focusRef : null} key={task.id}><LiveTaskStatus startedAt={task.startedAt} label={task.htmlConversion ? '正在生成 HTML' : task.generatingImage || task.imageTaskId ? '正在生成图片' : type === 'compliance' ? (uploadingImages ? '正在上传图片' : '正在审核图片与内容') : '思考中'}/></div>)}
+        {runningRequests.map((task, index) => <div ref={index === runningRequests.length - 1 ? focusRef : null} key={task.id}><LiveTaskStatus startedAt={task.startedAt} label={task.htmlConversion ? '正在生成 HTML' : task.generatingImage || task.imageTaskId ? '正在生成图片' : uploadingImages ? '正在上传图片' : type === 'compliance' ? '正在审核图片与内容' : '思考中'}/></div>)}
         {activityImageGroups?.unmatched.length > 0 && <ActivityImageResults records={activityImageGroups.unmatched} onRetry={activityImages.retry}/>}
         <div className="conversation-tail-space" aria-hidden="true"/>
       </div>}
     </div>
     <div className="composer-wrap text-composer-wrap">{type === 'strategy' && messages.length > 0 && <ActivityStrategy compact brandScope={brandScope} value={activityContext} onChange={setActivityContext} onPrompt={(prompt, append) => setInput(current => activityFormatDraft(current, prompt, append))}/>}<div className={`composer glass-strong ${draggingComplianceFiles ? 'is-dragging-files' : ''}`}>
-      {['compliance', 'chat'].includes(type) && draggingComplianceFiles && <div className="image-drop-zone" aria-hidden="true"><span><Icon name="plus" size={16}/></span><b>{type === 'chat' ? '松开以上传图片或文件' : '松开以上传图片'}</b><small>支持多张</small></div>}
-      {['compliance', 'chat'].includes(type) && attachments.some((file) => file.kind === 'image' && file.src) && <div className="reference-strip">{attachments.filter((file) => file.kind === 'image' && file.src).map((file, index) => <div key={file.name + index}><button type="button" className="reference-preview" onClick={() => setPreviewImage(file.src)} aria-label={`预览上传图片 ${index + 1}`}><QuietReferenceImage src={file.src}/></button><button type="button" className="reference-remove" onClick={() => setAttachments((current) => current.filter((item) => item !== file))} aria-label={`移除图片 ${index + 1}`}><Icon name="x" size={13}/></button></div>)}</div>}
-      {['compliance', 'chat'].includes(type) && attachments.some((file) => file.kind !== 'image') && <div className="compliance-file-strip">{attachments.filter((file) => file.kind !== 'image').map((file, index) => <span key={file.name + index}><Icon name="book" size={14}/><b>{file.name}</b><button type="button" onClick={() => setAttachments((current) => current.filter((item) => item !== file))} aria-label={`移除文件 ${index + 1}`}><Icon name="x" size={12}/></button></span>)}</div>}
+      {['compliance', 'chat', 'strategy'].includes(type) && draggingComplianceFiles && <div className="image-drop-zone" aria-hidden="true"><span><Icon name="plus" size={16}/></span><b>{['chat', 'strategy'].includes(type) ? '松开以上传图片或文件' : '松开以上传图片'}</b><small>支持多张</small></div>}
+      {['compliance', 'chat', 'strategy'].includes(type) && attachments.some((file) => file.kind === 'image' && file.src) && <div className="reference-strip">{attachments.filter((file) => file.kind === 'image' && file.src).map((file, index) => <div key={file.name + index}><button type="button" className="reference-preview" onClick={() => setPreviewImage(file.src)} aria-label={`预览上传图片 ${index + 1}`}><QuietReferenceImage src={file.src}/></button><button type="button" className="reference-remove" onClick={() => setAttachments((current) => current.filter((item) => item !== file))} aria-label={`移除图片 ${index + 1}`}><Icon name="x" size={13}/></button></div>)}</div>}
+      {['compliance', 'chat', 'strategy'].includes(type) && attachments.some((file) => file.kind !== 'image') && <div className="compliance-file-strip">{attachments.filter((file) => file.kind !== 'image').map((file, index) => <span key={file.name + index}><Icon name="book" size={14}/><b>{file.name}</b><button type="button" onClick={() => setAttachments((current) => current.filter((item) => item !== file))} aria-label={`移除文件 ${index + 1}`}><Icon name="x" size={12}/></button></span>)}</div>}
       <textarea ref={chatInputRef} autoFocus={Boolean(conversation?.id)} rows="3" value={input} onPaste={handleChatImagePaste} onChange={(e) => {
         setInput(e.target.value)
         if (attachmentError === HTML_BRIEF_PROMPT) setAttachmentError('')
@@ -2240,7 +2268,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
           <button className="tool-button reference-add" type="button" title="上传文件" aria-label="上传文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 4}><Icon name="plus" size={18}/></button>
           <input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.xml,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,text/*" onChange={addComplianceFiles}/>
           <ComposerSelect className="compliance-brand-select" label="选择审核品牌" placeholder="请选择审核品牌或项目" value={brand} options={COMPLIANCE_BRANDS} onChange={(value) => { setBrand(value); setAttachmentError('') }}/>
-        </div> : <div className="text-tools">{type === 'chat' && <><button className="tool-button reference-add" type="button" title="上传图片或文件" aria-label="上传图片或文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 6}><Icon name="plus" size={18}/></button><input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.htm,.xml,.pdf,.docx,.xls,.xlsx,.pptx,text/*" onChange={addComplianceFiles}/></>}{usesTextModel ? <ComposerSelect label="模型选择" placeholder={textModels === null && type === 'chat' ? DEFAULT_TEXT_MODEL.label : textModels === null || textModels.length ? '模型选择' : '暂无可用模型'} value={textModel} options={allTextModels} onChange={setSelectedTextModel} disabled={!allTextModels.length} portal/> : <span className="model-chip">Image 2.5</span>}{type === 'strategy' ? <ActivityKnowledgePicker brandScope={brandScope} value={activityContext} onChange={setActivityContext}/> : <KnowledgeContext tool="text" localSelection={type === 'chat' ? chatKnowledge : undefined} onLocalSelectionChange={setChatKnowledge}/>}{type === 'chat' && <GenerationSkillPicker target="chat" state={chatSkill}/>}{type === 'strategy' && <GenerationSkillPicker target="chat" label="活动策划 Skill" state={activitySkill}/>}</div>}
+        </div> : <div className="text-tools">{['chat', 'strategy'].includes(type) && <><button className="tool-button reference-add" type="button" title="上传图片或文件" aria-label="上传图片或文件" onClick={() => complianceFileRef.current?.click()} disabled={attachments.length >= 6}><Icon name="plus" size={18}/></button><input ref={complianceFileRef} type="file" hidden multiple accept="image/*,.txt,.md,.csv,.json,.html,.htm,.xml,.pdf,.docx,.xls,.xlsx,.pptx,text/*" onChange={addComplianceFiles}/></>}{usesTextModel ? <ComposerSelect label="模型选择" placeholder={textModels === null && type === 'chat' ? DEFAULT_TEXT_MODEL.label : textModels === null || textModels.length ? '模型选择' : '暂无可用模型'} value={textModel} options={allTextModels} onChange={setSelectedTextModel} disabled={!allTextModels.length} portal/> : <span className="model-chip">Image 2.5</span>}{type === 'strategy' ? <ActivityKnowledgePicker brandScope={brandScope} value={activityContext} onChange={setActivityContext}/> : <KnowledgeContext tool="text" localSelection={type === 'chat' ? chatKnowledge : undefined} onLocalSelectionChange={setChatKnowledge}/>}{type === 'chat' && <GenerationSkillPicker target="chat" state={chatSkill}/>}{type === 'strategy' && <GenerationSkillPicker target="chat" label="活动策划 Skill" state={activitySkill}/>}</div>}
         {composerImagePricing && <span className="generation-credit-cost">{composerImagePricing}</span>}
         <button className={`send-button${type === 'compliance' ? ' compliance-start-button' : ''}`} aria-label={uploadingImages ? '正在上传图片' : type === 'compliance' ? '开始审核' : '发送'} onClickCapture={() => countGeneration(textFeature)} onClick={() => submit()} disabled={uploadingImages || (usesTextModel && !textModel && !(type === 'chat' && (marketSkillQuery(input) || /^(?:就)?(?:用|使用|选)(?:这个|它)/u.test(input.trim()) || isChatImageRequest(input, attachments.filter(file => file.kind === 'image').length)))) || (!input.trim() && attachments.length === 0)}>{type === 'compliance' ? '开始审核' : <Icon name="arrowUp" size={18}/>}</button>
       </div></div>{attachmentError && <small className="composer-note error">{attachmentError}</small>}</div>

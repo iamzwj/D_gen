@@ -1535,10 +1535,11 @@ async function handleTextCompletion(req, res, next) {
       return res.json({ content: `已生成可编辑 PPT，共重建 ${result.objects} 个元素。复杂图片以独立图片保留，请检查文字和排版。`, pptTaskId: taskId, sources: [] })
     }
     if (selectedSkill && (!selectedSkill.markdown || selectedSkill.markdown.length > 24000)) throw Object.assign(new Error('Skill 内容过长，请精简到 24,000 字符以内'), { status: 400 })
+    const generalImages = req.body.imageAnalysisMode === 'general' || Boolean(req.body.activityContext)
     const safeMessages = (await Promise.all(messages
       .filter((message) => ['user', 'assistant'].includes(message.role))
       .map(async (message) => {
-        if (message.role !== 'user' || !Array.isArray(message.content)) return normalizeTextMessage(message, req.body.imageAnalysisMode === 'general')
+        if (message.role !== 'user' || !Array.isArray(message.content)) return normalizeTextMessage(message, generalImages)
         const parts = await Promise.all(message.content.map(async (part) => {
           const source = part?.image_url?.url
           if (part?.type !== 'image_url' || typeof source !== 'string') return part
@@ -1554,7 +1555,7 @@ async function handleTextCompletion(req, res, next) {
           const prepared = await compressVisionImage(buffer, 'image/png')
           return { ...part, image_url: { ...part.image_url, url: toImageDataUrl(prepared.buffer, prepared.mimeType) } }
         }))
-        return normalizeTextMessage({ ...message, content: parts }, req.body.imageAnalysisMode === 'general')
+        return normalizeTextMessage({ ...message, content: parts }, generalImages)
       })))
       .filter(Boolean)
     const lastUser = [...safeMessages].reverse().find(message => message.role === 'user')
@@ -1579,7 +1580,7 @@ async function handleTextCompletion(req, res, next) {
     if (magazineReport) phase = { confirmedPlan: null, needsPlan: false, directHtml: true }
     const { confirmedPlan, needsPlan, directHtml } = phase
     const context = req.body.__knowledge
-    if (!needsPlan && !confirmedPlan && !directHtml && req.body.imageAnalysisMode === 'general' && isCurrentWeatherQuery(lastUserText)) {
+    if (!needsPlan && !confirmedPlan && !directHtml && req.body.imageAnalysisMode === 'general' && !req.body.activityContext && isCurrentWeatherQuery(lastUserText)) {
       const weather = await weatherFallbackSearch(lastUserText)
       const source = weather.sources[0]
       const content = source ? source.content : '暂时未能获取当前天气数据，请稍后重试。'
