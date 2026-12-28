@@ -200,7 +200,7 @@ test('API full flow: auth, validation, 3-poster generation, rerun with saved QR,
     complete: async () => 'invalid-json-triggers-fallback',
     generatePosterImage: async (cfg) => {
       imageCalls += 1
-      assert.equal(cfg.ratio, '9:16')
+      assert.equal(cfg.ratio, '1:1')
       assert.ok(Array.isArray(cfg.images) && cfg.images.length === 1)
       return posterBuffer
     },

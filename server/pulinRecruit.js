@@ -12,8 +12,8 @@ const RECRUIT_LONG_DIR = path.join(MATERIAL_DIR, 'pulin-recruit')
 
 export const PULIN_RECRUIT_MODEL = UNIFORM_IMAGE_MODEL
 export const PULIN_RECRUIT_POSTER_COUNT = 3
-export const PULIN_RECRUIT_RATIO = '9:16'
-export const PULIN_RECRUIT_SIZE = '1024x1792'
+export const PULIN_RECRUIT_RATIO = '1:1'
+export const PULIN_RECRUIT_SIZE = '1024x1024'
 
 const MAX_QR_BYTES = 10 * 1024 * 1024
 const MAX_TASKS_PER_USER = 50
@@ -56,23 +56,25 @@ function wrapCjkLines(text, maxUnitsPerLine, maxLines = 2) {
 
 export function fallbackRecruitPlans(city) {
   const safeCity = String(city || '').trim() || '本城'
+  const teamUniform =
+    '画面必须出现 3 到 4 名年轻充满活力的 3D 卡通朴邻团队成员（男女搭配，以参考图中的“小杰”为 C 位主角，风格统一、面带自信灿烂笑容、欢呼挥手或向前奔跑）。【着装铁律】所有人物必须严格统一穿着朴邻标准工装：白色短袖衬衫 + 亮橙色领带（女生可配简洁橙色领花或橙色领带）+ 黑色西裤/黑色半身裙，严禁穿马甲背心，严禁出现蓝色、黑色、灰色或红色领带，严禁出现老年人背影。'
   const commonTail =
-    '画面严格使用简体中文，严禁出现任何英文单词或英文字母；左上角（宽约30%、高约10%）背景自然延伸保持干净不放文字或图标，以便后期叠加官方朴邻品牌标识；底部不要绘制任何二维码、电话号码、岗位卡片或地址文字（这些会由系统后期统一拼接成长图）。主角严格保持参考图中3D卡通人物“小杰”的形象（短黑发、微笑圆脸、白色短袖衬衫、暖橙色领带、黑色西裤），竖版城市特色商业招聘主视觉质感，明快暖阳摄影与3D融合光影。'
+    `${teamUniform}画面严格使用简体中文，严禁出现任何英文单词或英文字母；左上角（宽约30%、高约10%）保持明亮干净便于叠加官方朴邻 Logo；底部不要绘制任何二维码、电话号码、岗位卡片、标题文字或地址。正方形 1:1 构图，主体人物完整置于中上部，蓝天阳光通透、商业 3D 海报质感。`
   return [
     {
       title: '城市地标活力版',
       headline: `扎根${safeCity} 朴邻诚聘`,
-      prompt: `「朴邻」${safeCity}城市特色招聘海报主视觉（竖版9:16）。画面中景以参考图中的3D卡通形象小杰为主角，自信微笑向前挥手，身后自然融入${safeCity}最具代表性的现代城市地标建筑天际线与明媚清晨暖阳，辅以温暖橙色光带与活力商业质感。画面保持干净大气，不放复杂文字和底栏。${commonTail}`,
+      prompt: `「朴邻」${safeCity}城市特色招聘团队主视觉（1:1）。阳光明媚的湛蓝天空下，3–4 名年轻活力 3D 朴邻同事（小杰居 C 位挥手欢呼，两侧男女同事跳跃举手），背景自然融入${safeCity}最具代表性的现代城市地标建筑天际线与绿植光影，朝气蓬勃。${commonTail}`,
     },
     {
       title: '品质社区暖心版',
       headline: `加入朴邻 职等你来`,
-      prompt: `「朴邻」${safeCity}品质社区招聘海报主视觉（竖版9:16）。画面中景以参考图中的3D卡通形象小杰为主角，手持精致文件夹面带亲切笑容，背景是阳光洒满的${safeCity}现代高端住宅社区林荫大道与明亮整洁的朴邻暖橙色社区门店外观，氛围温暖可信赖。画面保持干净大气，不放复杂文字和底栏。${commonTail}`,
+      prompt: `「朴邻」${safeCity}品质社区招聘团队主视觉（1:1）。阳光洒满的${safeCity}现代高端住宅社区林荫大道与明亮整洁的朴邻暖橙色门店前，3–4 名年轻活力 3D 朴邻同事（小杰居 C 位手持文件夹微笑，身旁年轻同事友好挥手互动），背景清新通透绿意盎然。${commonTail}`,
     },
     {
       title: '成长晋升精英版',
       headline: `高能舞台 薪火相传`,
-      prompt: `「朴邻」${safeCity}精英成长招聘海报主视觉（竖版9:16）。画面采用现代极简暖橙与米白立体几何空间构图，中景以参考图中的3D卡通形象小杰为主角，比出点赞手势，充满向上朝气与职场成就感。画面保持干净大气，不放复杂文字和底栏。${commonTail}`,
+      prompt: `「朴邻」${safeCity}职场成长招聘团队主视觉（1:1）。明快现代的暖橙与米白立体几何空间（不要城市高楼天际线），3–4 名年轻活力 3D 朴邻同事（小杰居 C 位比出点赞手势，周围同事欢呼跃起、击掌庆贺），洋溢年轻团队凝聚力与晋升成就感。${commonTail}`,
     },
   ]
 }
@@ -86,20 +88,20 @@ export async function planCityRecruitPosters({ city, complete }) {
         role: 'system',
         content: [
           '你是朴邻（万科物业自营房屋租售服务品牌）的资深视觉策划师。',
-          '请根据用户输入的中国城市名称，为「朴邻招聘海报」策划 3 套风格差异化、带有真实城市特色元素的竖版 9:16 招聘海报生图提示词。',
-          '品牌规范：品牌名必须为「朴邻」，官方标语「租房买房 朴邻帮忙」，品牌属性「万科物业自营房屋租售服务品牌」，品牌主色为暖橙色，IP 形象为参考图中的 3D 卡通人物「小杰」（白衬衫、橙色领带、黑西裤）。',
-          '每条 prompt 必须满足：',
-          '1）全部使用简体中文，严禁出现任何英文单词、字母或拼音；',
-          '2）融入该城市真实知名的地标建筑、城市气质或现代社区生活场景；',
-          '3）左上角（宽约 34%、高约 14%）背景自然留空不放文字/角标，用于后期叠加官方朴邻 Logo；',
-          '4）底部 22% 区域留出干净暖浅色区域，严禁在 prompt 中要求生成二维码、手机号或详细地址（这些会由系统后期精准合成以保证可扫描与零错字）；',
-          '5）3 套风格分别定位为：城市地标活力版、品质社区暖心版、成长晋升精英版。',
+          '请根据用户输入的中国城市名称，为「朴邻招聘海报」策划 3 套风格明显差异化、带有城市特色元素的 1:1 正方形团队招聘主视觉生图提示词。',
+          '品牌规范：品牌名必须为「朴邻」，主色为暖橙色，IP 为参考图中的 3D 卡通人物「小杰」。',
+          '每条 prompt 必须严格满足：',
+          '1）必须出现 3–4 名年轻活力的 3D 卡通朴邻团队成员（男女搭配，小杰居 C 位），严禁只画 1 个人，严禁出现老年人；',
+          '2）所有人物必须统一着装：白色短袖衬衫 + 亮橙色领带 + 黑色西裤/黑色半身裙，严禁穿马甲，严禁蓝/黑/红领带；',
+          '3）全部使用简体中文，严禁出现任何英文、二维码、电话、地址、标题大字或岗位卡片（这些由系统后期统一拼接）；',
+          '4）左上角保持干净便于叠加官方 Logo；',
+          '5）3 套风格必须显著不同：城市地标活力版（含该城真实地标）、品质社区暖心版（现代社区/门店外观）、成长晋升精英版（明亮暖橙与米白几何/办公空间，不要城市天际线）。',
           '严格只返回 JSON 对象，不要 markdown 代码块，格式：{"plans":[{"title":"风格名","headline":"中文主标题","prompt":"完整中文生图提示词"}]}',
         ].join('\n'),
       },
       {
         role: 'user',
-        content: `城市：${city}\n请输出 3 套差异化的朴邻城市特色招聘海报策划方案（JSON）。`,
+        content: `城市：${city}\n请输出 3 套差异化的朴邻团队招聘主视觉策划方案（JSON）。`,
       },
     ])
     const cleaned = String(raw || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')
@@ -109,7 +111,7 @@ export async function planCityRecruitPosters({ city, complete }) {
     const valid = plans.slice(0, PULIN_RECRUIT_POSTER_COUNT).map((item, idx) => {
       const prompt = String(item?.prompt || '').trim()
       if (prompt.length < 30) return fallback[idx]
-      const guardrail = '严格使用参考图中的3D卡通形象“小杰”，左上角自然留空供后期叠加官方朴邻品牌标识，底部22%保持干净浅色空间且不绘制二维码、电话或地址，画面文字全部为简体中文不含英文。'
+      const guardrail = '【铁律】画面必须有3-4名年轻活力3D朴邻团队成员（男女搭配，参考图“小杰”居C位），全部统一穿白色短袖衬衫+亮橙色领带+黑色下装，严禁马甲及蓝/黑/红领带，严禁老年人；左上角留空，不画任何文字、标题、二维码、电话或地址。'
       return {
         title: String(item?.title || fallback[idx].title).trim().slice(0, 24),
         headline: String(item?.headline || fallback[idx].headline).trim().slice(0, 32),
@@ -146,11 +148,11 @@ export async function composePulinRecruitPoster({
   footerPath = path.join(RECRUIT_LONG_DIR, 'footer.jpg'),
 }) {
   const width = 1024
-  const heroMaxHeight = 980
+  const heroMaxHeight = 960
   const baseSharp = sharp(posterBuffer, { failOn: 'none' }).rotate()
   const baseMeta = await baseSharp.metadata()
   const srcW = baseMeta.width || width
-  const srcH = baseMeta.height || 1792
+  const srcH = baseMeta.height || 1024
   const scaledHeroH = Math.round((srcH * width) / srcW)
   const heroHeight = Math.min(heroMaxHeight, scaledHeroH)
   const cropTop = Math.round((scaledHeroH - heroHeight) * 0.2)
@@ -168,20 +170,20 @@ export async function composePulinRecruitPoster({
 
   // 1. Top-left logo (图一) flush in the top-left corner.
   const logoBuf = fs.existsSync(logoPath)
-    ? await sharp(logoPath).resize({ width: 290 }).png().toBuffer()
+    ? await sharp(logoPath).resize({ width: 260 }).png().toBuffer()
     : null
 
-  // 2. Title graphic (图二) right below/slightly overlapping the hero bottom fade.
-  const titleWidth = 920
+  // 2. Title graphic (图二) slightly overlapping the hero bottom edge on vibrant orange.
+  const titleWidth = 940
   const titleResized = await sharp(titlePath).resize({ width: titleWidth }).png().toBuffer()
   const titleMeta = await sharp(titleResized).metadata()
-  const titleHeight = titleMeta.height || 521
+  const titleHeight = titleMeta.height || 532
 
   // 3. Job info & benefits card (图三) directly below the title.
-  const jobsWidth = 924
+  const jobsWidth = 928
   const jobsResized = await sharp(jobsPath).resize({ width: jobsWidth }).png().toBuffer()
   const jobsMeta = await sharp(jobsResized).metadata()
-  const jobsHeight = jobsMeta.height || 1320
+  const jobsHeight = jobsMeta.height || 1326
 
   // 4. Footer bar (图四) at the very bottom, with dynamic phone, address & uploaded QR overlaid.
   const footerHeight = 304
@@ -194,9 +196,9 @@ export async function composePulinRecruitPoster({
   const footerOverlaySvg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${footerHeight}">
       <rect x="34" y="124" width="562" height="148" fill="#F9781C"/>
-      <text x="48" y="168" font-family="${fontStack}" font-size="29" font-weight="600" fill="#1C1917">联系电话：${escapeXml(safePhone)}</text>
-      <text x="48" y="216" font-family="${fontStack}" font-size="29" font-weight="600" fill="#1C1917">工作地址：${escapeXml(addressLines[0] || '')}</text>
-      ${addressLines[1] ? `<text x="193" y="256" font-family="${fontStack}" font-size="27" font-weight="500" fill="#1C1917">${escapeXml(addressLines[1])}</text>` : ''}
+      <text x="48" y="164" font-family="${fontStack}" font-size="31" font-weight="600" fill="#1C1917">联系电话：${escapeXml(safePhone)}</text>
+      <text x="48" y="214" font-family="${fontStack}" font-size="31" font-weight="600" fill="#1C1917">工作地址：${escapeXml(addressLines[0] || '')}</text>
+      ${addressLines[1] ? `<text x="203" y="254" font-family="${fontStack}" font-size="28" font-weight="500" fill="#1C1917">${escapeXml(addressLines[1])}</text>` : ''}
       <rect x="622" y="26" width="172" height="172" rx="4" fill="#FFFFFF"/>
     </svg>
   `)
@@ -208,14 +210,14 @@ export async function composePulinRecruitPoster({
     .png()
     .toBuffer()
   const footerFadeTopSvg = Buffer.from(`
-    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="24">
+    <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="48">
       <defs>
         <linearGradient id="footerTopFade" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#F9781C" stop-opacity="1"/>
           <stop offset="100%" stop-color="#F9781C" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <rect x="0" y="0" width="${width}" height="24" fill="url(#footerTopFade)"/>
+      <rect x="0" y="0" width="${width}" height="48" fill="url(#footerTopFade)"/>
     </svg>
   `)
   const footerComposed = await sharp(footerBase)
@@ -227,36 +229,34 @@ export async function composePulinRecruitPoster({
     .png()
     .toBuffer()
 
-  // Calculate seamless vertical layout coordinates.
-  const heroFadeHeight = 160
-  const titleTop = heroHeight - 48
-  const jobsTop = titleTop + titleHeight + 24
-  const footerTop = jobsTop + jobsHeight + 44
+  // Calculate seamless vertical layout coordinates (tight, punchy rhythm matching reference).
+  const heroFadeHeight = 100
+  const titleTop = heroHeight - 56
+  const jobsTop = titleTop + titleHeight + 16
+  const footerTop = jobsTop + jobsHeight + 24
   const totalHeight = footerTop + footerHeight
 
-  // Smooth warm peach-to-orange gradient background below the hero.
+  // Vibrant seamless Pulin orange background (#F9781C) connecting straight into footer.jpg.
   const bgSvg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${totalHeight}">
       <defs>
         <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#FFF2E6"/>
-          <stop offset="48%" stop-color="#FFD9B8"/>
-          <stop offset="86%" stop-color="#FA8B36"/>
+          <stop offset="0%" stop-color="#FA842B"/>
+          <stop offset="30%" stop-color="#F9781C"/>
           <stop offset="100%" stop-color="#F9781C"/>
         </linearGradient>
       </defs>
-      <rect x="0" y="0" width="${width}" height="${totalHeight}" fill="#F9781C"/>
-      <rect x="0" y="${Math.max(0, heroHeight - heroFadeHeight)}" width="${width}" height="${totalHeight - Math.max(0, heroHeight - heroFadeHeight)}" fill="url(#bodyGrad)"/>
+      <rect x="0" y="0" width="${width}" height="${totalHeight}" fill="url(#bodyGrad)"/>
     </svg>
   `)
 
-  // Soft fade overlay on the bottom edge of the hero so it transitions smoothly into the title section.
+  // Soft fade on the bottom edge of the hero into vibrant Pulin orange (#FA842B) — no grey haze.
   const heroFadeSvg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heroFadeHeight}">
       <defs>
         <linearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#FFF2E6" stop-opacity="0"/>
-          <stop offset="100%" stop-color="#FFF2E6" stop-opacity="1"/>
+          <stop offset="0%" stop-color="#FA842B" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#FA842B" stop-opacity="1"/>
         </linearGradient>
       </defs>
       <rect x="0" y="0" width="${width}" height="${heroFadeHeight}" fill="url(#heroFade)"/>
