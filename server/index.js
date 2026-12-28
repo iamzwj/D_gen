@@ -5,6 +5,7 @@ import { UNIFORM_IMAGE_MODEL, imageCreditCost, videoCreditCost } from '../shared
 import { HTML_BRIEF_PROMPT, needsHtmlBrief } from '../shared/htmlBrief.js'
 import { activityWebSearch, cleanActivityCitations } from './activityText.js'
 import { installWeeklyReports } from './weeklyReports.js'
+import { installServerStatus } from './serverStatus.js'
 import { installPulinRecruit } from './pulinRecruit.js'
 import { readRoomResult } from './roomRead.js'
 import { installYanxuanXhs } from './yanxuanXhs.js'
@@ -2394,6 +2395,7 @@ const textModelHealth = readTextModelHealth({ dataDir: waterfallDataDir, readMar
 app.get('/api/admin/model-market', requireAdmin, (_req, res) => {
   res.set('Cache-Control', 'no-store').json(modelMarket.read())
 })
+installServerStatus(app, { dataDir: waterfallDataDir, requireAdmin })
 if (process.env.MODEL_MARKET_ENABLED === '1') {
   const checkModelMarket = () => modelMarket.check().catch((error) => console.error('模型巡检失败', error.message))
   setImmediate(checkModelMarket).unref()

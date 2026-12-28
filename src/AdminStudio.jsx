@@ -3,7 +3,7 @@ import usePreviewZoom from './usePreviewZoom.js'
 import { ACCOUNT_IDENTITY_LABELS } from '../shared/accountIdentity.js'
 import { userError } from './userErrors.js'
 import { lazy, Suspense, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { getAdminOverview, getModelMarket } from './api.js'
+import { getAdminOverview, getModelMarket, getServerStatus, refreshServerStatus } from './api.js'
 import { Icon } from './icons.jsx'
 import './adminStudio.css'
 
@@ -124,6 +124,226 @@ function ModelMarket() {
   </section>
 }
 
+function formatBytes(bytes) {
+  const value = Number(bytes)
+  if (!Number.isFinite(value) || value < 0) return '—'
+  if (value >= 1024 ** 3) return `${(value / (1024 ** 3)).toFixed(value >= 10 * 1024 ** 3 ? 1 : 2)} GB`
+  if (value >= 1024 ** 2) return `${(value / (1024 ** 2)).toFixed(1)} MB`
+  if (value >= 1024) return `${(value / 1024).toFixed(1)} KB`
+  return `${Math.round(value)} B`
+}
+
+function formatUptime(seconds) {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0))
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const mins = Math.floor((total % 3600) / 60)
+  if (days > 0) return `${days} 天 ${hours} 小时`
+  if (hours > 0) return `${hours} 小时 ${mins} 分钟`
+  return `${mins} 分钟`
+}
+
+function usageTone(percent) {
+  const value = Number(percent) || 0
+  if (value >= 85) return 'is-danger'
+  if (value >= 70) return 'is-warn'
+  return 'is-ok'
+}
+
+const SNAPSHOT_SOURCE_LABELS = {
+  scheduled: '每日定时',
+  manual: '手动刷新',
+  startup: '首次采集',
+}
+
+function ServerStatusPanel() {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setError('')
+    getServerStatus(controller.signal)
+      .then((res) => setData(res))
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(userError(err.message) || '无法加载服务器状态')
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [])
+
+  async function handleRefresh() {
+    if (refreshing) return
+    setRefreshing(true)
+    setError('')
+    try {
+      const next = await refreshServerStatus()
+      setData(next)
+    } catch (err) {
+      setError(userError(err.message) || '刷新服务器状态失败')
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const latest = data?.latest
+  const history = Array.isArray(data?.history) ? data.history : []
+  const primaryDisk = latest?.disks?.[0] || null
+  const cpuLoadRatio = latest?.cpu?.cores
+    ? Math.min(100, Math.round(((latest.cpu.load1m || 0) / latest.cpu.cores) * 100))
+    : 0
+
+  return <section className="server-status" aria-labelledby="server-status-title">
+    <header className="server-status-head">
+      <div>
+        <h2 id="server-status-title">服务器状态</h2>
+        <p>
+          每天 {data?.schedule || '09:00'}（北京时间）自动更新快照
+          {latest ? ` · 最近采集：${displayTime(latest.capturedAt)}（${SNAPSHOT_SOURCE_LABELS[latest.source] || '定时'}）` : ''}
+        </p>
+      </div>
+      <button type="button" className="admin-refresh-btn" onClick={() => void handleRefresh()} disabled={refreshing || loading}>
+        <Icon name="redo" size={13}/>
+        <span>{refreshing ? '采集中…' : '立即采集'}</span>
+      </button>
+    </header>
+
+    {error && <div className="admin-error" role="alert">{error}</div>}
+    {loading && !latest ? <div className="admin-loading"><i/><span>正在加载服务器状态…</span></div> : !latest ? <div className="admin-images-empty">暂无服务器状态快照</div> : <>
+      <div className="admin-kpi-grid server-kpi-grid">
+        <section className="admin-kpi-card">
+          <header className="admin-kpi-head">
+            <h2>内存占用</h2>
+            <span className={`server-status-pill ${usageTone(latest.memory?.usedPercent)}`}>{latest.memory?.usedPercent ?? 0}%</span>
+          </header>
+          <div className="admin-kpi-hero">
+            <strong>{formatBytes(latest.memory?.usedBytes)}</strong>
+            <span>/ {formatBytes(latest.memory?.totalBytes)}</span>
+          </div>
+          <div className={`admin-progress server-progress ${usageTone(latest.memory?.usedPercent)}`} aria-label={`内存占用 ${latest.memory?.usedPercent ?? 0}%`}>
+            <span style={{ width: `${Math.min(100, Math.max(0, latest.memory?.usedPercent || 0))}%` }}/>
+          </div>
+          <footer className="admin-kpi-meta">
+            <span>可用 <b>{formatBytes(latest.memory?.freeBytes)}</b></span>
+            <span>Node RSS <b>{formatBytes(latest.memory?.processRssBytes)}</b></span>
+          </footer>
+        </section>
+
+        <section className="admin-kpi-card">
+          <header className="admin-kpi-head">
+            <h2>磁盘容量</h2>
+            {primaryDisk && <span className={`server-status-pill ${usageTone(primaryDisk.usedPercent)}`}>{primaryDisk.usedPercent}%</span>}
+          </header>
+          {primaryDisk ? <>
+            <div className="admin-kpi-hero">
+              <strong>{formatBytes(primaryDisk.usedBytes)}</strong>
+              <span>/ {formatBytes(primaryDisk.totalBytes)}</span>
+            </div>
+            <div className={`admin-progress server-progress ${usageTone(primaryDisk.usedPercent)}`} aria-label={`磁盘占用 ${primaryDisk.usedPercent}%`}>
+              <span style={{ width: `${Math.min(100, Math.max(0, primaryDisk.usedPercent || 0))}%` }}/>
+            </div>
+            <footer className="admin-kpi-meta">
+              <span>剩余 <b>{formatBytes(primaryDisk.freeBytes)}</b></span>
+              <span>挂载 <b>{primaryDisk.path}</b></span>
+            </footer>
+          </> : <div className="admin-images-empty">当前环境暂未提供磁盘容量数据</div>}
+        </section>
+
+        <section className="admin-kpi-card">
+          <header className="admin-kpi-head">
+            <h2>CPU 与负载</h2>
+            <span className={`server-status-pill ${usageTone(cpuLoadRatio)}`}>{latest.cpu?.cores ?? 1} 核</span>
+          </header>
+          <div className="admin-kpi-hero">
+            <strong>{Number(latest.cpu?.load1m ?? 0).toFixed(2)}</strong>
+            <span>1 分钟负载</span>
+          </div>
+          <div className="admin-kpi-subgrid is-two">
+            <div>
+              <span>5 分钟</span>
+              <b>{Number(latest.cpu?.load5m ?? 0).toFixed(2)}</b>
+            </div>
+            <div>
+              <span>15 分钟</span>
+              <b>{Number(latest.cpu?.load15m ?? 0).toFixed(2)}</b>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section className="admin-feature-card server-host-card">
+        <header className="admin-feature-head">
+          <h2>主机与运行环境</h2>
+        </header>
+        <div className="server-host-grid">
+          <div><span>主机名</span><b>{latest.host?.hostname || '—'}</b></div>
+          <div><span>操作系统</span><b>{[latest.host?.type, latest.host?.release].filter(Boolean).join(' ') || '—'}</b></div>
+          <div><span>架构</span><b>{latest.host?.arch || '—'}</b></div>
+          <div><span>Node.js</span><b>{latest.host?.nodeVersion || '—'}</b></div>
+          <div><span>系统运行</span><b>{formatUptime(latest.host?.uptimeSeconds)}</b></div>
+          <div><span>服务运行</span><b>{formatUptime(latest.host?.processUptimeSeconds)}</b></div>
+          <div><span>CPU 型号</span><b className="server-cpu-model" title={latest.cpu?.model}>{latest.cpu?.model || '—'}</b></div>
+          <div><span>堆内存</span><b>{formatBytes(latest.memory?.processHeapUsedBytes)} / {formatBytes(latest.memory?.processHeapTotalBytes)}</b></div>
+        </div>
+      </section>
+
+      {latest.disks?.length > 1 && (
+        <section className="admin-feature-card">
+          <header className="admin-feature-head"><h2>挂载磁盘明细</h2></header>
+          <div className="admin-identity-list glass-strong">
+            <table>
+              <thead><tr><th scope="col">挂载点</th><th scope="col">已用</th><th scope="col">剩余</th><th scope="col">总容量</th><th scope="col" className="admin-col-num">使用率</th></tr></thead>
+              <tbody>{latest.disks.map((disk) => (
+                <tr key={disk.path}>
+                  <td>{disk.path}</td>
+                  <td>{formatBytes(disk.usedBytes)}</td>
+                  <td>{formatBytes(disk.freeBytes)}</td>
+                  <td>{formatBytes(disk.totalBytes)}</td>
+                  <td className="admin-col-num">{disk.usedPercent}%</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {history.length > 0 && (
+        <section className="admin-feature-card">
+          <header className="admin-feature-head"><h2>近期每日快照</h2></header>
+          <div className="admin-identity-list glass-strong">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">采集时间</th>
+                  <th scope="col">来源</th>
+                  <th scope="col">内存占用</th>
+                  <th scope="col">磁盘占用</th>
+                  <th scope="col" className="admin-col-num">负载 (1m/5m/15m)</th>
+                </tr>
+              </thead>
+              <tbody>{history.map((item, idx) => {
+                const disk = item.disks?.[0]
+                return <tr key={`${item.capturedAt}-${idx}`}>
+                  <td>{displayTime(item.capturedAt)}</td>
+                  <td>{SNAPSHOT_SOURCE_LABELS[item.source] || '定时'}</td>
+                  <td>{formatBytes(item.memory?.usedBytes)} ({item.memory?.usedPercent ?? 0}%)</td>
+                  <td>{disk ? `${formatBytes(disk.usedBytes)} (${disk.usedPercent}%)` : '—'}</td>
+                  <td className="admin-col-num">{Number(item.cpu?.load1m ?? 0).toFixed(2)} / {Number(item.cpu?.load5m ?? 0).toFixed(2)} / {Number(item.cpu?.load15m ?? 0).toFixed(2)}</td>
+                </tr>
+              })}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>}
+  </section>
+}
+
 export default function AdminStudio() {
   const [section, setSection] = useState('accounts')
   const [overview, setOverview] = useState(null)
@@ -191,6 +411,7 @@ export default function AdminStudio() {
           <button type="button" aria-pressed={section === 'heat'} onClick={() => setSection('heat')}>功能点击热力图</button>
           <button type="button" aria-pressed={section === 'models'} onClick={() => setSection('models')}>模型广场</button>
           <button type="button" aria-pressed={section === 'cloud-cards'} onClick={() => setSection('cloud-cards')}>卡密管理</button>
+          <button type="button" aria-pressed={section === 'server'} onClick={() => setSection('server')}>服务器状态</button>
         </nav>
         {section === 'accounts' && overview && (
           <button type="button" className="admin-refresh-btn" onClick={() => void refresh()} disabled={loading}>
@@ -199,7 +420,7 @@ export default function AdminStudio() {
           </button>
         )}
       </div>
-      {section === 'heat' ? <Suspense fallback={<div>加载中…</div>}><FeatureHeatmap/></Suspense> : section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
+      {section === 'heat' ? <Suspense fallback={<div>加载中…</div>}><FeatureHeatmap/></Suspense> : section === 'models' ? <ModelMarket/> : section === 'cloud-cards' ? <CloudCardAdmin/> : section === 'server' ? <ServerStatusPanel/> : error ? <div className="admin-error" role="alert">{error}</div> : loading && !overview ? <div className="admin-loading"><i/><span>正在加载后台数据…</span></div> : <>
         <div className="admin-kpi-grid">
           <section className="admin-kpi-card">
             <header className="admin-kpi-head">

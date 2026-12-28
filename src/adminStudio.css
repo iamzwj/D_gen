@@ -510,3 +510,101 @@
 }
 .admin-image-grid { align-content: start; }
 .admin-image-grid img { display: block; }
+
+/* Server status tab */
+.server-status {
+  display: grid;
+  gap: 16px;
+}
+.server-status-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.server-status-head h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 500;
+}
+.server-status-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.server-kpi-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.server-status-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.server-status-pill.is-ok {
+  background: rgba(34, 197, 94, .16);
+  color: #86efac;
+}
+.server-status-pill.is-warn {
+  background: rgba(245, 158, 11, .18);
+  color: #fcd34d;
+}
+.server-status-pill.is-danger {
+  background: rgba(239, 68, 68, .2);
+  color: #fca5a5;
+}
+.server-progress.is-ok > span {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+.server-progress.is-warn > span {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+.server-progress.is-danger > span {
+  background: linear-gradient(90deg, #dc2626, #f87171);
+}
+.server-host-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.server-host-grid > div {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, .07);
+  background: rgba(255, 255, 255, .03);
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.server-host-grid span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.server-host-grid b {
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.server-cpu-model {
+  font-size: 12.5px !important;
+}
+@media (max-width: 960px) {
+  .server-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .server-host-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .server-host-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -132,6 +132,8 @@ export async function getCurrentAccount() {
 
 export const getAdminOverview = () => getAdminData('/api/admin/overview')
 export const getModelMarket = (signal) => getAdminData('/api/admin/model-market', signal)
+export const getServerStatus = (signal) => getAdminData('/api/admin/server-status', signal)
+export const refreshServerStatus = () => post('/api/admin/server-status/refresh', {})
 
 async function getAdminData(path, signal) {
   const response = await fetch(apiUrl(path), {
