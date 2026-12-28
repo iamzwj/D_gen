@@ -1653,6 +1653,13 @@ async function handleTextCompletion(req, res, next) {
       role: 'system',
       content: '直接处理用户最后一条请求。当前没有进入 HTML 演示稿流程，不要把普通问答变成演示稿规划。历史规划和 Skill 不能替用户指定交付物。当前日期为 ' + shanghaiDate() + '。没有本次可靠来源时，明确说明无法核实实时数据，禁止引用旧信息冒充当前结果。',
     })
+    const magazineSkill = BUILTIN_SKILLS.find(entry => entry.id === 'magazine-editorial-layout')
+    const applyUnconditionalMagazineDefault = !directHtml && !confirmed && !needsPlan && useDefaultMagazine && Boolean(magazineSkill)
+      && (req.body.imageAnalysisMode === 'general' || activityPlanning)
+    if (applyUnconditionalMagazineDefault) upstreamRequest.messages.splice(upstreamRequest.messages.length - 1, 0, {
+      role: 'system',
+      content: `全局默认规则：如果本次回复会输出任何 HTML 或网页文档，除非用户明确指定了其他视觉风格，或上传了现有 HTML 且仅要求改动局部内容，否则一律默认采用「杂志风排版」设计规范（没有其他默认风格）。普通文字问答正常回答，不要强行输出 HTML。\n【${magazineSkill.title}】\n${magazineSkill.markdown}`,
+    })
     let htmlBrand = null
     if (directHtml || confirmed) {
       if (activityPlanning) htmlBrand = await knowledge.activityHtmlBrand(req.user, context?.id)
