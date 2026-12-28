@@ -21,6 +21,7 @@ import { validateFilmDurationAnalysis } from './filmDurationAnalysis.js'
 import { parseCustomImageSize, validateCustomImageSize } from '../shared/customImageSize.js'
 import { installFilms } from './films.js'
 import { installDigitalHuman } from './digitalHuman.js'
+import { installDigitalHumanProperty } from './digitalHumanProperty.js'
 import { installConversationHistory } from './conversationHistory.js'
 import { probe as probeFilmMedia } from './filmEditing.js'
 import { installExternalSkills } from './externalSkills.js'
@@ -2543,6 +2544,7 @@ installFilms(app, { dataDir: waterfallDataDir, requireAuth, chargeAvailableCredi
   return { prompt: context?.prompt || '', sources: context?.sources || [], knowledgeTraceId: context?.id || null, skill: skill?.markdown || '', skillTitle: skill?.title || '' }
 } })
 installDigitalHuman(app, { dataDir: waterfallDataDir, requireAuth, spendCredits, refundCredits })
+installDigitalHumanProperty(app, { dataDir: waterfallDataDir, requireAuth, spendCredits, refundCredits })
 
 const distDir = path.join(rootDir, 'dist')
 if (fs.existsSync(distDir)) {

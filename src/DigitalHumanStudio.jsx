@@ -17,6 +17,8 @@ import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import ImagePreview from './ImagePreview.jsx'
 import { Icon } from './icons.jsx'
 import { userError } from './userErrors.js'
+import { isSuperAdmin } from '../shared/adminAccount.js'
+import DigitalHumanProperty from './DigitalHumanProperty.jsx'
 import {
   DIGITAL_HUMAN_CLONE_CREDITS,
   DIGITAL_HUMAN_SPEECH_CREDITS,
@@ -217,7 +219,8 @@ function useAudioRecorder({ onRecorded, onError }) {
 }
 
 export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
-  const [view, setView] = useState('library') // 'library' | 'studio'
+  const canUsePropertyBeta = isSuperAdmin(user?.email)
+  const [view, setView] = useState('library') // 'library' | 'studio' | 'property'
   const [libraryScope, setLibraryScope] = useState('all') // 'all' | 'mine' | 'team'
   const [searchQuery, setSearchQuery] = useState('')
   const [avatars, setAvatars] = useState([])
@@ -877,6 +880,19 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
               口播制作
               {runningTaskIds.length > 0 && <span className="dh-count-pill">{runningTaskIds.length} 进行中</span>}
             </button>
+            {canUsePropertyBeta && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === 'property'}
+                className={view === 'property' ? 'active' : ''}
+                onClick={() => setView('property')}
+              >
+                <Icon name="spark" size={15}/>
+                房源口播成片
+                <span className="dh-count-pill">内测</span>
+              </button>
+            )}
           </div>
           <button type="button" className="dh-primary-btn" onClick={openCloneModal}>
             <Icon name="plus" size={15}/>
@@ -891,7 +907,14 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
           <div className="dh-alert is-error" role="alert" style={{ marginTop: 0 }}>{studioError}</div>
         )}
 
-        {view === 'library' ? (
+        {view === 'property' && canUsePropertyBeta ? (
+          <DigitalHumanProperty
+            avatars={avatars}
+            selectedAvatarId={selectedAvatarId}
+            onSelectAvatar={setSelectedAvatarId}
+            onUserUpdate={onUserUpdate}
+          />
+        ) : view === 'library' ? (
           <div className="dh-card">
             <div className="dh-library-toolbar">
               <div className="dh-tabs" role="tablist" aria-label="数字人库分类">
