@@ -209,6 +209,20 @@
   color: var(--dp-secondary);
 }
 
+.pam-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--dp-highlight, #4589ff);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.pam-link-btn:hover {
+  text-decoration: underline;
+}
+
 /* Section Accordion */
 .pam-section-box {
   flex: 0 0 auto;
