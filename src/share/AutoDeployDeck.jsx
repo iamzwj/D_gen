@@ -2,48 +2,59 @@ import { useEffect, useState } from 'react'
 import GlobalBackground from '../GlobalBackground.jsx'
 import './autoDeployDeck.css'
 
+function Arrow({ top, sub, reverse = false }) {
+  return (
+    <div className={`dg-conn ${top || sub ? 'is-labeled' : ''}`} aria-hidden="true">
+      {top && <span className="dg-conn-top">{top}</span>}
+      <span className={`dg-arrow-line ${reverse ? 'is-reverse' : ''}`} />
+      {sub && <span className="dg-conn-sub">{sub}</span>}
+    </div>
+  )
+}
+
 function FigFourParts() {
   return (
     <figure className="mag-figure">
       <figcaption className="mag-figcaption">FIG. 01 — 本地单机文件 vs 完整可访问网站的四块拼图</figcaption>
-      <svg className="mag-svg" viewBox="0 0 780 112" role="img" aria-label="网页运行四个必备部分流向图">
-        <defs>
-          <marker id="m-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-        </defs>
+      <div className="dg-row">
+        <div className="dg-node is-dashed is-compact">
+          <span className="dg-kicker">仅在本地</span>
+          <strong className="dg-title">单机 HTML 文件</strong>
+          <span className="dg-desc">外部无法链接访问</span>
+        </div>
 
-        <rect x="1" y="8" width="158" height="96" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.22)" strokeDasharray="4 4" />
-        <text x="16" y="34" fill="#7e8796" fontSize="11" fontFamily="monospace">仅在本地</text>
-        <text x="16" y="60" fill="#bcc4d0" fontSize="14" fontWeight="600">单机 HTML 文件</text>
-        <text x="16" y="84" fill="#7e8796" fontSize="12">别人无法通过链接访问</text>
+        <div className="dg-divider-gap" aria-hidden="true" />
 
-        <rect x="189" y="8" width="130" height="96" fill="rgba(69,137,255,0.08)" stroke="rgba(142,192,255,0.42)" />
-        <text x="204" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">01 写代码</text>
-        <text x="204" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">Vibe Coding</text>
-        <text x="204" y="84" fill="#bcc4d0" fontSize="12">AI 生成，最简单</text>
+        <div className="dg-node is-compact">
+          <span className="dg-kicker">01 写代码</span>
+          <strong className="dg-title">Vibe Coding</strong>
+          <span className="dg-desc">AI 生成，最简单</span>
+        </div>
 
-        <line x1="319" y1="56" x2="345" y2="56" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr)" />
+        <Arrow />
 
-        <rect x="349" y="8" width="134" height="96" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
-        <text x="364" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">02 存源文件</text>
-        <text x="364" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">GitHub 代码库</text>
-        <text x="364" y="84" fill="#bcc4d0" fontSize="12">免费 · 跨设备编辑</text>
+        <div className="dg-node is-primary is-compact">
+          <span className="dg-kicker">02 存源文件</span>
+          <strong className="dg-title">GitHub 代码库</strong>
+          <span className="dg-desc">免费 · 跨设备编辑</span>
+        </div>
 
-        <line x1="483" y1="56" x2="509" y2="56" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr)" />
+        <Arrow />
 
-        <rect x="513" y="8" width="134" height="96" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
-        <text x="528" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">03 24h 在线主机</text>
-        <text x="528" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">云服务器</text>
-        <text x="528" y="84" fill="#8ec0ff" fontSize="12">约 99 元/年</text>
+        <div className="dg-node is-primary is-compact">
+          <span className="dg-kicker">03 24h 在线主机</span>
+          <strong className="dg-title">云服务器</strong>
+          <span className="dg-highlight-note">约 99 元/年</span>
+        </div>
 
-        <line x1="675" y1="56" x2="651" y2="56" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr)" />
+        <Arrow reverse />
 
-        <rect x="679" y="8" width="100" height="96" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.28)" />
-        <text x="694" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">04 入口</text>
-        <text x="694" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">域名</text>
-        <text x="694" y="84" fill="#7e8796" fontSize="12">下期展开</text>
-      </svg>
+        <div className="dg-node is-compact">
+          <span className="dg-kicker">04 访问入口</span>
+          <strong className="dg-title">域名</strong>
+          <span className="dg-desc">下期展开</span>
+        </div>
+      </div>
     </figure>
   )
 }
@@ -52,48 +63,37 @@ function FigThreePartLinkage() {
   return (
     <figure className="mag-figure">
       <figcaption className="mag-figcaption">FIG. 02 — 多 AI 工具共用本地目录，并通过两段自动联动直达云服务器</figcaption>
-      <svg className="mag-svg" viewBox="0 0 780 156" role="img" aria-label="多 AI 工具读写本地目录并自动联动 GitHub 与云服务器">
-        <defs>
-          <marker id="m-arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-        </defs>
+      <div className="dg-row align-center">
+        <div className="dg-tool-stack">
+          <div className="dg-tool-chip">之前多用：Codex</div>
+          <div className="dg-tool-chip is-active">现在多用：Antigravity</div>
+          <div className="dg-tool-chip is-dashed">未来新 AI 工具…</div>
+        </div>
 
-        <rect x="1" y="10" width="146" height="40" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.24)" />
-        <text x="16" y="35" fill="#bcc4d0" fontSize="13.5">之前多用：Codex</text>
+        <Arrow />
 
-        <rect x="1" y="58" width="146" height="40" fill="rgba(69,137,255,0.18)" stroke="#4589ff" />
-        <text x="16" y="83" fill="#ffffff" fontSize="13.5" fontWeight="700">现在多用：Antigravity</text>
+        <div className="dg-node">
+          <span className="dg-kicker">本地电脑</span>
+          <strong className="dg-title">同一项目目录</strong>
+          <span className="dg-desc">含仓库规则说明</span>
+        </div>
 
-        <rect x="1" y="106" width="146" height="40" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.18)" strokeDasharray="4 3" />
-        <text x="16" y="131" fill="#7e8796" fontSize="13">未来新 AI 工具…</text>
+        <Arrow top="联动 ① 自动推送" sub="pull / push" />
 
-        <line x1="147" y1="30" x2="188" y2="66" stroke="#4589ff" strokeWidth="1.3" markerEnd="url(#m-arr2)" />
-        <line x1="147" y1="78" x2="188" y2="78" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#m-arr2)" />
-        <line x1="147" y1="126" x2="188" y2="90" stroke="#4589ff" strokeWidth="1.3" markerEnd="url(#m-arr2)" />
+        <div className="dg-node is-primary">
+          <span className="dg-kicker">唯一源文件</span>
+          <strong className="dg-title">GitHub 代码库</strong>
+          <span className="dg-desc">跨工具版本对齐</span>
+        </div>
 
-        <rect x="192" y="28" width="150" height="100" fill="rgba(15,17,23,0.55)" stroke="rgba(255,255,255,0.34)" />
-        <text x="206" y="55" fill="#8ec0ff" fontSize="11" fontFamily="monospace">本地电脑</text>
-        <text x="206" y="81" fill="#ffffff" fontSize="15" fontWeight="700">同一项目文件夹</text>
-        <text x="206" y="106" fill="#bcc4d0" fontSize="12">+ 仓库内规则说明文件</text>
+        <Arrow top="联动 ② 自动部署" sub="Actions + SSH" />
 
-        <line x1="342" y1="78" x2="432" y2="78" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr2)" />
-        <text x="387" y="66" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontWeight="600">联动 ① 自动推送</text>
-        <text x="387" y="97" textAnchor="middle" fill="#7e8796" fontSize="11">pull / push 同步</text>
-
-        <rect x="436" y="28" width="134" height="100" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
-        <text x="450" y="55" fill="#8ec0ff" fontSize="11" fontFamily="monospace">唯一源文件资产</text>
-        <text x="450" y="81" fill="#ffffff" fontSize="15" fontWeight="700">GitHub 代码库</text>
-        <text x="450" y="106" fill="#bcc4d0" fontSize="12">跨工具版本永远对齐</text>
-
-        <line x1="570" y1="78" x2="649" y2="78" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr2)" />
-        <text x="609" y="66" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontWeight="600">联动 ② 自动部署</text>
-
-        <rect x="653" y="28" width="126" height="100" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
-        <text x="667" y="55" fill="#8ec0ff" fontSize="11" fontFamily="monospace">线上运行环境</text>
-        <text x="667" y="81" fill="#ffffff" fontSize="15" fontWeight="700">云服务器</text>
-        <text x="667" y="106" fill="#bcc4d0" fontSize="12">正式网页自动更新</text>
-      </svg>
+        <div className="dg-node is-primary">
+          <span className="dg-kicker">线上运行环境</span>
+          <strong className="dg-title">云服务器</strong>
+          <span className="dg-desc">网页自动更新</span>
+        </div>
+      </div>
     </figure>
   )
 }
@@ -102,34 +102,37 @@ function FigLocalToGithub() {
   return (
     <figure className="mag-figure">
       <figcaption className="mag-figcaption">FIG. 03 — 第一段联动原理：本机一次授权通行证 + main 正式版发令枪</figcaption>
-      <svg className="mag-svg" viewBox="0 0 780 128" role="img" aria-label="本地免密凭证推送到 GitHub main 分支流向图">
-        <defs>
-          <marker id="m-arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-        </defs>
+      <div className="dg-row">
+        <div className="dg-node">
+          <span className="dg-kicker">本地电脑 · 已办好一次登录授权</span>
+          <strong className="dg-title">本机免密通行证（Token）</strong>
+          <span className="dg-desc">AI 替你敲 commit 与 push，免每次输密码</span>
+        </div>
 
-        <rect x="1" y="8" width="250" height="112" fill="rgba(15,17,23,0.55)" stroke="rgba(255,255,255,0.3)" />
-        <text x="18" y="36" fill="#8ec0ff" fontSize="11" fontFamily="monospace">本地电脑（已办好一次登录授权）</text>
-        <text x="18" y="64" fill="#ffffff" fontSize="15" fontWeight="700">本机免密通行证（Token）</text>
-        <text x="18" y="92" fill="#bcc4d0" fontSize="12.5">AI 替你敲 commit 与 push，免每次输密码</text>
+        <Arrow top="git push" sub="携带本地凭证" />
 
-        <line x1="251" y1="64" x2="335" y2="64" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr3)" />
-        <text x="293" y="53" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontFamily="monospace">git push</text>
+        <div className="dg-branches">
+          <div className="dg-branch-row">
+            <div className="dg-branch-track is-draft" aria-hidden="true">
+              <span className="dg-dot is-muted" />
+              <span className="dg-dot is-muted" />
+            </div>
+            <div className="dg-branch-copy">其他分支：草稿实验，不触发上线</div>
+          </div>
 
-        <rect x="339" y="8" width="440" height="112" fill="rgba(69,137,255,0.08)" stroke="#4589ff" />
-        <line x1="362" y1="42" x2="570" y2="42" stroke="rgba(255,255,255,0.24)" strokeWidth="2" strokeDasharray="4 4" />
-        <circle cx="400" cy="42" r="4" fill="#7e8796" />
-        <circle cx="480" cy="42" r="4" fill="#7e8796" />
-        <text x="584" y="46" fill="#7e8796" fontSize="12">其他分支：草稿实验，不触发上线</text>
-
-        <line x1="362" y1="86" x2="570" y2="86" stroke="#4589ff" strokeWidth="3" />
-        <circle cx="400" cy="86" r="5" fill="#4589ff" />
-        <circle cx="480" cy="86" r="5" fill="#4589ff" />
-        <circle cx="556" cy="86" r="6" fill="#ffffff" stroke="#4589ff" strokeWidth="2.5" />
-        <text x="584" y="82" fill="#ffffff" fontSize="13.5" fontWeight="700">main 主分支：正式上线版</text>
-        <text x="584" y="102" fill="#8ec0ff" fontSize="12">推进 main = 拍板定稿，触发部署</text>
-      </svg>
+          <div className="dg-branch-row">
+            <div className="dg-branch-track" aria-hidden="true">
+              <span className="dg-dot" />
+              <span className="dg-dot" />
+              <span className="dg-dot is-head" />
+            </div>
+            <div className="dg-branch-copy is-main">
+              <strong>main 主分支：正式上线版</strong>
+              <span>推进 main = 拍板定稿，立即触发部署</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </figure>
   )
 }
@@ -138,37 +141,32 @@ function FigGithubToServer() {
   return (
     <figure className="mag-figure">
       <figcaption className="mag-figcaption">FIG. 04 — 第二段联动原理：Actions 云端打包 → Secrets 取私钥 → SSH 连上云服务器</figcaption>
-      <svg className="mag-svg" viewBox="0 0 780 136" role="img" aria-label="GitHub Actions 云端打包并通过 SSH 私钥同步到云服务器">
-        <defs>
-          <marker id="m-arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-        </defs>
+      <div className="dg-row">
+        <div className="dg-node is-primary">
+          <span className="dg-kicker">01 GITHUB ACTIONS</span>
+          <strong className="dg-title">免费云端临时电脑打包</strong>
+          <span className="dg-desc">盯住 main 更新，自动编译网页</span>
+          <span className="dg-highlight-note">不消耗 99 元小服务器内存</span>
+        </div>
 
-        <rect x="1" y="8" width="214" height="120" fill="rgba(69,137,255,0.10)" stroke="#4589ff" />
-        <text x="16" y="35" fill="#8ec0ff" fontSize="11" fontFamily="monospace">01 GITHUB ACTIONS</text>
-        <text x="16" y="63" fill="#ffffff" fontSize="15" fontWeight="700">免费云端临时电脑打包</text>
-        <text x="16" y="89" fill="#bcc4d0" fontSize="12">盯住 main 更新，自动编译网页</text>
-        <text x="16" y="110" fill="#8ec0ff" fontSize="12">不消耗 99 元小服务器内存</text>
+        <Arrow />
 
-        <line x1="215" y1="68" x2="261" y2="68" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#m-arr4)" />
+        <div className="dg-node">
+          <span className="dg-kicker">02 SECRETS 密码保险箱</span>
+          <strong className="dg-title">取出 SSH 私钥（钥匙）</strong>
+          <span className="dg-desc">私钥与 API 密码全部锁在后台</span>
+          <span className="dg-highlight-note">代码零密码，公开分享也安全</span>
+        </div>
 
-        <rect x="265" y="8" width="216" height="120" fill="rgba(15,17,23,0.55)" stroke="rgba(255,255,255,0.34)" />
-        <text x="280" y="35" fill="#8ec0ff" fontSize="11" fontFamily="monospace">02 GITHUB SECRETS 保险箱</text>
-        <text x="280" y="63" fill="#ffffff" fontSize="15" fontWeight="700">取出 SSH 私钥（钥匙）</text>
-        <text x="280" y="89" fill="#bcc4d0" fontSize="12">所有私钥与 API 密码锁在后台</text>
-        <text x="280" y="110" fill="#8ec0ff" fontSize="12">代码文件里零密码，公开也安全</text>
+        <Arrow top="SSH 通道" sub="加密传输" />
 
-        <line x1="481" y1="68" x2="561" y2="68" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr4)" />
-        <text x="521" y="56" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontWeight="600">SSH 通道</text>
-        <text x="521" y="87" textAnchor="middle" fill="#7e8796" fontSize="11">加密传输</text>
-
-        <rect x="565" y="8" width="214" height="120" fill="rgba(69,137,255,0.16)" stroke="#4589ff" />
-        <text x="580" y="35" fill="#8ec0ff" fontSize="11" fontFamily="monospace">03 腾讯云服务器</text>
-        <text x="580" y="63" fill="#ffffff" fontSize="15" fontWeight="700">核对 SSH 公钥（门锁）</text>
-        <text x="580" y="89" fill="#bcc4d0" fontSize="12">门锁对上钥匙，自动放行新文件</text>
-        <text x="580" y="110" fill="#ffffff" fontSize="12" fontWeight="600">→ 刷新服务，网页立即更新</text>
-      </svg>
+        <div className="dg-node is-primary">
+          <span className="dg-kicker">03 腾讯云服务器</span>
+          <strong className="dg-title">核对 SSH 公钥（门锁）</strong>
+          <span className="dg-desc">门锁对上钥匙，自动放行新文件</span>
+          <span className="dg-highlight-note">→ 刷新服务，网页立即生效</span>
+        </div>
+      </div>
     </figure>
   )
 }
@@ -177,41 +175,32 @@ function FigFiveStepTimeline() {
   return (
     <figure className="mag-figure">
       <figcaption className="mag-figcaption">FIG. 05 — 日常改一句话需求的 5 步全自动闭环（全程约 1–2 分钟）</figcaption>
-      <svg className="mag-svg" viewBox="0 0 780 84" role="img" aria-label="从本地提需求到线上生效五步时间轴">
-        <defs>
-          <marker id="m-arr5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-        </defs>
-
-        <rect x="1" y="8" width="138" height="68" fill="rgba(255,255,255,0.06)" stroke="#ffffff" strokeWidth="1.2" />
-        <text x="14" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 1 · 人指挥</text>
-        <text x="14" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">本地 Vibe Coding</text>
-
-        <line x1="139" y1="42" x2="158" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
-
-        <rect x="162" y="8" width="138" height="68" fill="rgba(69,137,255,0.12)" stroke="#4589ff" />
-        <text x="175" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 2 · 自动</text>
-        <text x="175" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">push 到 main</text>
-
-        <line x1="300" y1="42" x2="319" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
-
-        <rect x="323" y="8" width="138" height="68" fill="rgba(69,137,255,0.12)" stroke="#4589ff" />
-        <text x="336" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 3 · 自动</text>
-        <text x="336" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">Actions 云端打包</text>
-
-        <line x1="461" y1="42" x2="480" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
-
-        <rect x="484" y="8" width="138" height="68" fill="rgba(69,137,255,0.12)" stroke="#4589ff" />
-        <text x="497" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 4 · 自动</text>
-        <text x="497" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">SSH 增量传服务器</text>
-
-        <line x1="622" y1="42" x2="641" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
-
-        <rect x="645" y="8" width="134" height="68" fill="rgba(69,137,255,0.22)" stroke="#8ec0ff" />
-        <text x="658" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 5 · 自动</text>
-        <text x="658" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">刷新上线生效</text>
-      </svg>
+      <div className="dg-row">
+        <div className="dg-node is-compact">
+          <span className="dg-kicker">STEP 1 · 人指挥</span>
+          <strong className="dg-title">本地 Vibe Coding</strong>
+        </div>
+        <Arrow />
+        <div className="dg-node is-primary is-compact">
+          <span className="dg-kicker">STEP 2 · 自动</span>
+          <strong className="dg-title">push 到 main</strong>
+        </div>
+        <Arrow />
+        <div className="dg-node is-primary is-compact">
+          <span className="dg-kicker">STEP 3 · 自动</span>
+          <strong className="dg-title">Actions 云端打包</strong>
+        </div>
+        <Arrow />
+        <div className="dg-node is-primary is-compact">
+          <span className="dg-kicker">STEP 4 · 自动</span>
+          <strong className="dg-title">SSH 增量同步</strong>
+        </div>
+        <Arrow />
+        <div className="dg-node is-strong is-compact">
+          <span className="dg-kicker">STEP 5 · 自动</span>
+          <strong className="dg-title">刷新上线生效</strong>
+        </div>
+      </div>
     </figure>
   )
 }
@@ -281,22 +270,23 @@ export default function AutoDeployDeck() {
       </header>
 
       <main className="mag-main">
-        {/* ==================== 封面（共享同一左右网格线，顶部粗蓝线 + 底部双线与正文明确区分） ==================== */}
+        {/* ==================== 封面 ==================== */}
         <header className="mag-cover" id="cover">
           <div className="mag-cover-rail">
-            <span className="mag-cover-badge">COVER · 封面</span>
+            <span className="mag-cover-badge">月会分享</span>
             <p>
-              近期开发实战经验分享
+              结合近期开发经验
               <br />
-              共 6 章 · 纵向长卷
+              分享自动部署 TIPS
             </p>
           </div>
 
           <div className="mag-body">
             <h1 className="mag-h1">
-              AI 时代的独立开发闭环
-              <span>
-                从本地 Vibe Coding 到<em className="mag-nowrap" style={{ fontStyle: 'normal' }}>自动部署上线</em>
+              <span className="mag-h1-main">AI 时代的独立开发闭环</span>
+              <span className="mag-h1-sub">
+                <span className="mag-nowrap">从本地 Vibe Coding</span>{' '}
+                <span className="mag-nowrap">到自动部署上线</span>
               </span>
             </h1>
             <p className="mag-cover-lead">
@@ -307,15 +297,15 @@ export default function AutoDeployDeck() {
             <div className="mag-cover-toc">
               <div>
                 <small>01 — 02 · 全局认知</small>
-                <p>跑通一个网站的四个必备部分，以及为什么要用自己的 GitHub 与云服务器</p>
+                <p>跑通网页的四个必备部分，以及为什么要用自己的代码库与服务器</p>
               </div>
               <div>
                 <small>03 — 04 · 核心专业知识</small>
-                <p>本机免密自动推送、main 主分支、GitHub Actions 云端打包与 SSH 密钥安全</p>
+                <p>本机免密自动推送、main 主分支、Actions 云端打包与 SSH 密钥安全</p>
               </div>
               <div>
                 <small>05 — 06 · 闭环串讲</small>
-                <p>本地改完一句话后台 2 分钟的完整接力过程，以及跨 AI 工具即拿即用总结</p>
+                <p>本地改一句话后台两分钟的完整接力，以及跨 AI 工具即拿即用总结</p>
               </div>
             </div>
           </div>
@@ -326,13 +316,16 @@ export default function AutoDeployDeck() {
           <aside className="mag-rail">
             <div className="mag-rail-inner">
               <span className="mag-num">01</span>
-              <span className="mag-topic">四个必备部分</span>
-              <span className="mag-subtopic">从本地单机 HTML 走向随时可访问的网站</span>
+              <span className="mag-topic">网站四个必备部分</span>
+              <span className="mag-subtopic">从本地单机文件到公开网站</span>
             </div>
           </aside>
 
           <div className="mag-body">
-            <h2 className="mag-h2">跑通一个真正能给别人用的网页，需要哪四块拼图？</h2>
+            <h2 className="mag-h2">
+              <span className="mag-nowrap">跑通一个公开可用的网页，</span>
+              <span className="mag-nowrap">需要哪四块拼图？</span>
+            </h2>
             <p className="mag-intro">
               在电脑本地做出的一个 HTML 只是单机文件，自己能用浏览器打开，但别人访问不了。想让它变成随时随地谁都能打开的线上应用，需要以下四个部分配合：
             </p>
@@ -353,7 +346,7 @@ export default function AutoDeployDeck() {
               <div className="mag-item">
                 <div className="mag-item-term">
                   2. 代码库
-                  <small>GitHub · 云端源文件</small>
+                  <small>GitHub 云端源文件</small>
                 </div>
                 <p className="mag-item-desc">
                   用 WorkBuddy 时源文件放在平台自己的云上；如果将来要自己做项目，一定要用 <span className="mag-hl">GitHub</span>：第一不占本地电脑空间，第二免费云存储，第三 <span className="mag-hl">跨设备、跨 AI 工具编辑非常方便</span>。
@@ -363,7 +356,7 @@ export default function AutoDeployDeck() {
               <div className="mag-item">
                 <div className="mag-item-term">
                   3. 云服务器
-                  <small>24 小时开机的电脑</small>
+                  <small>24 小时在线电脑</small>
                 </div>
                 <p className="mag-item-desc">
                   把网页放到云服务器上，才能 24 小时在线让别人随时访问。<span className="mag-hl">腾讯云服务器一年也就 99 块钱</span>，AI 时代备一台真的一劳永逸。
@@ -389,12 +382,15 @@ export default function AutoDeployDeck() {
             <div className="mag-rail-inner">
               <span className="mag-num">02</span>
               <span className="mag-topic">三端联动与跨工具</span>
-              <span className="mag-subtopic">脱离平台云限制，AI 工具随时切换</span>
+              <span className="mag-subtopic">脱离平台云，AI 工具随时换</span>
             </div>
           </aside>
 
           <div className="mag-body">
-            <h2 className="mag-h2">自己有代码库和服务器后：怎么自动联动？为什么 AI 工具能随便换？</h2>
+            <h2 className="mag-h2">
+              <span className="mag-nowrap">脱离平台云：三端自动联动，</span>
+              <span className="mag-nowrap">AI 工具即拿即用</span>
+            </h2>
             <p className="mag-intro">
               从 WorkBuddy 这种平台托管走向自己的独立项目，总不能每次在本地改个小功能都手动打包、手动传服务器。我们要解决的就是<strong>「本地 Vibe Coding → GitHub 代码库 → 云服务器」</strong>的自动联动——而一旦源文件放在 GitHub，还会顺带解锁一个巨大红利：<strong>AI 工具可以随时换着用</strong>。
             </p>
@@ -415,7 +411,7 @@ export default function AutoDeployDeck() {
               <div className="mag-item">
                 <div className="mag-item-term">
                   多端同步修改
-                  <small>pull &amp; push</small>
+                  <small>pull &amp; push 对齐</small>
                 </div>
                 <p className="mag-item-desc">
                   源文件统一以 GitHub 为准。A 工具改完推（<code>push</code>）上去，换 B 工具或换台电脑拉取（<code>pull</code>）最新代码接着改，版本永远对齐，绝不被单一平台绑死。
@@ -435,13 +431,16 @@ export default function AutoDeployDeck() {
           <aside className="mag-rail">
             <div className="mag-rail-inner">
               <span className="mag-num">03</span>
-              <span className="mag-topic">第一段联动</span>
+              <span className="mag-topic">第一段自动联动</span>
               <span className="mag-subtopic">本地电脑 → GitHub 代码库</span>
             </div>
           </aside>
 
           <div className="mag-body">
-            <h2 className="mag-h2">本地改完的代码，怎么能“自动推送”？main 又是什么？</h2>
+            <h2 className="mag-h2">
+              <span className="mag-nowrap">本地怎么免密“自动推送”？</span>
+              <span className="mag-nowrap">main 又是什么？</span>
+            </h2>
             <p className="mag-intro">
               平时登录网站都要输密码，为什么我在本地跟 AI 说完修改需求，代码自己就传进我的 GitHub 并触发上线了？核心就靠下面两个机制：
             </p>
@@ -452,7 +451,7 @@ export default function AutoDeployDeck() {
               <div className="mag-item">
                 <div className="mag-item-term">
                   本机免密通行证
-                  <small>本地授权凭证 / Token</small>
+                  <small>本地授权凭证 Token</small>
                 </div>
                 <p className="mag-item-desc">
                   电脑提前做过一次 GitHub 登录授权，在本地存好了<span className="mag-hl">访问凭证（通行证）</span>。AI 并没有绕过权限，它只是替你在电脑后台敲了保存（<code>git commit</code>）和推送（<code>git push</code>）命令，电脑自动带上通行证完成上传。
@@ -477,13 +476,16 @@ export default function AutoDeployDeck() {
           <aside className="mag-rail">
             <div className="mag-rail-inner">
               <span className="mag-num">04</span>
-              <span className="mag-topic">第二段联动</span>
-              <span className="mag-subtopic">GitHub 代码库 → 云服务器</span>
+              <span className="mag-topic">第二段自动联动</span>
+              <span className="mag-subtopic">GitHub → 腾讯云服务器</span>
             </div>
           </aside>
 
           <div className="mag-body">
-            <h2 className="mag-h2">代码进了 GitHub 之后，怎么自动打包并安全发到腾讯云？</h2>
+            <h2 className="mag-h2">
+              <span className="mag-nowrap">进了 GitHub 后，</span>
+              <span className="mag-nowrap">怎么自动打包并安全发到服务器？</span>
+            </h2>
             <p className="mag-intro">
               代码推进 <code>main</code> 还只是存好了源文件。要让它自动变成云服务器上的最新网页，由 <strong>GitHub Actions</strong> 负责打包干活，由 <strong>SSH + Secrets</strong> 负责跨机器安全投递：
             </p>
@@ -530,14 +532,17 @@ export default function AutoDeployDeck() {
             <div className="mag-rail-inner">
               <span className="mag-num">05</span>
               <span className="mag-topic">五步完整闭环</span>
-              <span className="mag-subtopic">日常改一个功能的后台全过程</span>
+              <span className="mag-subtopic">日常改功能的后台全过程</span>
             </div>
           </aside>
 
           <div className="mag-body">
-            <h2 className="mag-h2">把前面所有概念串成一条线：本地改一句话，后台发生了什么？</h2>
+            <h2 className="mag-h2">
+              <span className="mag-nowrap">串成一条线：本地改一句话，</span>
+              <span className="mag-nowrap">后台发生了什么？</span>
+            </h2>
             <p className="mag-intro">
-              当上面这套配置搭通一次之后，平时每一次修改功能，都会按下面这 5 步自动跑完：
+              当上面这套配置搭通一次之后，平时每一次修改功能，都会按下面这 5 步在两分钟内自动跑完：
             </p>
 
             <FigFiveStepTimeline />
@@ -578,23 +583,26 @@ export default function AutoDeployDeck() {
             <div className="mag-rail-inner">
               <span className="mag-num">06</span>
               <span className="mag-topic">总结与下期预告</span>
-              <span className="mag-subtopic">工具一直变，底层逻辑一劳永逸</span>
+              <span className="mag-subtopic">工具常换，底层逻辑长留</span>
             </div>
           </aside>
 
           <div className="mag-body">
-            <h2 className="mag-h2">AI 负责把代码写好，你负责把这套运转逻辑搭好</h2>
+            <h2 className="mag-h2">
+              <span className="mag-nowrap">AI 负责写好代码，</span>
+              <span className="mag-nowrap">人负责搭好运转逻辑</span>
+            </h2>
 
             <div className="mag-list">
               <div className="mag-item">
-                <div className="mag-item-term">自己的独立阵地很轻</div>
+                <div className="mag-item-term">独立阵地成本极低</div>
                 <p className="mag-item-desc">
                   本地 AI 工具 + 免费的 <span className="mag-hl">GitHub 代码库</span> + <span className="mag-hl">99 元/年云服务器</span> + 主域名，就能脱离平台云限制，跑起完全属于自己的 24 小时在线项目。
                 </p>
               </div>
 
               <div className="mag-item">
-                <div className="mag-item-term">工具可换，资产永留</div>
+                <div className="mag-item-term">工具可换资产永留</div>
                 <p className="mag-item-desc">
                   从 WorkBuddy、Codex 到 Antigravity，AI 工具每个月都在进化；只要源文件在 GitHub、规则写在仓库里，任何新工具拿来都能即拿即用。
                 </p>

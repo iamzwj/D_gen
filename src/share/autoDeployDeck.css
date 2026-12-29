@@ -8,13 +8,13 @@
   --ed-body: #bcc4d0;
   --ed-muted: #7e8796;
   --ed-rule: rgba(255, 255, 255, 0.13);
-  --ed-rule-strong: rgba(255, 255, 255, 0.28);
+  --ed-rule-strong: rgba(255, 255, 255, 0.26);
   --ed-blue: #4589ff;
-  --ed-blue-soft: #8ec0ff;
-  --ed-rail-w: 196px;
-  --ed-gutter: 48px;
+  --ed-blue-bright: #7cb5ff;
+  --ed-blue-soft: #9ac8ff;
+  --ed-rail-w: 184px;
+  --ed-gutter: 44px;
   --ed-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
-  --ed-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
   --ed-mono: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
 }
 
@@ -57,20 +57,20 @@ body,
   min-height: 100vh;
 }
 
-/* Sticky Top Navigation Bar — aligned to the exact same 1140px container */
+/* Sticky Top Navigation Bar */
 .mag-topbar {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(6, 7, 9, 0.8);
+  background: rgba(6, 7, 9, 0.82);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--ed-rule);
 }
 
 .mag-topbar-inner {
-  max-width: 1140px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 12px clamp(20px, 4vw, 48px);
+  padding: 12px clamp(20px, 3.8vw, 44px);
   display: grid;
   grid-template-columns: var(--ed-rail-w) minmax(0, 1fr);
   gap: var(--ed-gutter);
@@ -83,6 +83,7 @@ body,
   font-weight: 600;
   letter-spacing: 0.14em;
   color: var(--ed-blue-soft);
+  white-space: nowrap;
 }
 
 .mag-nav {
@@ -132,13 +133,13 @@ body,
 
 /* Master Editorial Container */
 .mag-main {
-  max-width: 1140px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 0 clamp(20px, 4vw, 48px) 120px;
+  padding: 0 clamp(20px, 3.8vw, 44px) 120px;
 }
 
 /* =========================================================
-   UNIFIED 2-COLUMN SWISS GRID (Cover & All Chapters Share Plumb Lines)
+   UNIFIED 2-COLUMN SWISS GRID
    ========================================================= */
 .mag-cover,
 .mag-chapter {
@@ -148,62 +149,72 @@ body,
   gap: var(--ed-gutter);
 }
 
-/* Cover: Distinct heavy top rule, double bottom divider, larger display type */
 .mag-cover {
   margin-top: 28px;
-  padding: clamp(52px, 8vh, 88px) 0 clamp(52px, 8vh, 84px);
+  padding: clamp(48px, 7.5vh, 80px) 0 clamp(48px, 7.5vh, 76px);
   border-top: 3px solid var(--ed-blue);
   border-bottom: 3px double var(--ed-rule-strong);
 }
 
 .mag-cover-rail {
-  padding-top: 6px;
+  padding-top: 4px;
 }
 
 .mag-cover-badge {
   display: inline-block;
-  font-family: var(--ed-mono);
-  font-size: 11px;
+  font-family: var(--ed-sans);
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   color: #ffffff;
-  background: rgba(69, 137, 255, 0.22);
+  background: rgba(69, 137, 255, 0.24);
   border: 1px solid var(--ed-blue);
-  padding: 4px 10px;
+  padding: 5px 12px;
   margin-bottom: 14px;
+  white-space: nowrap;
 }
 
 .mag-cover-rail p {
   margin: 0;
   font-size: 12.5px;
-  line-height: 1.6;
+  line-height: 1.68;
   color: var(--ed-muted);
 }
 
+/* Cover H1: Strictly 2 Crisp Lines on Desktop — Main Line + Single-Line Subtitle */
 .mag-h1 {
   margin: 0;
-  font-family: var(--ed-serif);
-  font-size: clamp(2.2rem, 4.2vw, 3.65rem);
+  font-family: var(--ed-sans);
   font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: #ffffff;
 }
 
-.mag-h1 span {
+.mag-h1-main {
   display: block;
-  margin-top: 10px;
+  font-size: clamp(1.9rem, 3vw, 2.65rem);
+  line-height: 1.22;
+  color: #ffffff;
+}
+
+.mag-h1-sub {
+  display: block;
+  margin-top: 12px;
+  font-size: clamp(1.25rem, 1.95vw, 1.72rem);
+  font-weight: 600;
+  line-height: 1.35;
   color: var(--ed-blue-soft);
 }
 
 .mag-nowrap {
+  display: inline-block;
   white-space: nowrap;
 }
 
 .mag-cover-lead {
   margin: 24px 0 0;
-  font-size: 16.5px;
-  line-height: 1.8;
+  font-size: 15.5px;
+  line-height: 1.82;
   color: var(--ed-body);
 }
 
@@ -213,7 +224,7 @@ body,
 }
 
 .mag-cover-toc {
-  margin-top: 36px;
+  margin-top: 34px;
   padding-top: 20px;
   border-top: 1px solid var(--ed-rule);
   display: grid;
@@ -224,22 +235,24 @@ body,
 .mag-cover-toc div small {
   display: block;
   font-family: var(--ed-mono);
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   color: var(--ed-blue-soft);
   margin-bottom: 6px;
+  white-space: nowrap;
 }
 
 .mag-cover-toc div p {
   margin: 0;
   font-size: 13.5px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--ed-muted);
 }
 
 /* Body Chapters */
 .mag-chapter {
-  padding: clamp(48px, 6.5vh, 74px) 0;
+  padding: clamp(46px, 6vh, 70px) 0;
   border-bottom: 1px solid var(--ed-rule);
 }
 
@@ -255,21 +268,25 @@ body,
 .mag-num {
   display: block;
   font-family: var(--ed-mono);
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1;
   letter-spacing: -0.04em;
   color: var(--ed-blue);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .mag-topic {
-  display: block;
-  font-size: 14.5px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: #ffffff;
-  margin-bottom: 4px;
+  display: inline-block;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ed-blue-soft);
+  background: rgba(69, 137, 255, 0.14);
+  border: 1px solid rgba(69, 137, 255, 0.36);
+  padding: 3px 9px;
+  margin-bottom: 8px;
+  white-space: nowrap;
 }
 
 .mag-subtopic {
@@ -279,23 +296,26 @@ body,
   color: var(--ed-muted);
 }
 
-/* Right Main Column: 100% Flush Left & Right Edges */
 .mag-body {
   min-width: 0;
 }
 
+/* Highlighted Section Title: Single-Line Desktop Sizing + Accent Highlight Bar */
 .mag-h2 {
   margin: 0;
-  font-family: var(--ed-serif);
-  font-size: clamp(1.5rem, 2.35vw, 2.05rem);
+  padding: 10px 16px;
+  border-left: 4px solid var(--ed-blue);
+  background: linear-gradient(90deg, rgba(69, 137, 255, 0.2), rgba(69, 137, 255, 0.04) 78%, transparent);
+  font-family: var(--ed-sans);
+  font-size: clamp(1.22rem, 1.75vw, 1.55rem);
   font-weight: 700;
-  line-height: 1.28;
-  letter-spacing: -0.015em;
+  line-height: 1.38;
+  letter-spacing: -0.01em;
   color: #ffffff;
 }
 
 .mag-intro {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   font-size: 15.5px;
   line-height: 1.78;
   color: var(--ed-body);
@@ -306,9 +326,11 @@ body,
   font-weight: 600;
 }
 
-/* Flush Diagram Block: Zero Horizontal Padding so Left/Right Align Perfectly */
+/* =========================================================
+   DOM-MEASURED ARCHITECTURE DIAGRAMS (Zero Text Overflow)
+   ========================================================= */
 .mag-figure {
-  margin: 26px 0 28px;
+  margin: 24px 0 26px;
   padding: 18px 0 20px;
   border-top: 1px solid var(--ed-rule-strong);
   border-bottom: 1px solid var(--ed-rule-strong);
@@ -317,20 +339,277 @@ body,
 .mag-figcaption {
   font-family: var(--ed-mono);
   font-size: 11.5px;
-  letter-spacing: 0.08em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   color: var(--ed-blue-soft);
   margin-bottom: 14px;
 }
 
-.mag-svg {
-  display: block;
+.dg-row {
+  display: flex;
+  align-items: stretch;
   width: 100%;
-  height: auto;
 }
 
-/* Flush Key-Value Hairline List */
+.dg-row.align-center {
+  align-items: center;
+}
+
+.dg-node {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 17, 23, 0.58);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.dg-node.is-compact {
+  padding: 11px 10px;
+}
+
+.dg-node.is-primary {
+  border-color: var(--ed-blue);
+  background: rgba(69, 137, 255, 0.14);
+}
+
+.dg-node.is-strong {
+  border-color: var(--ed-blue-soft);
+  background: rgba(69, 137, 255, 0.24);
+}
+
+.dg-node.is-dashed {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 17, 23, 0.36);
+}
+
+.dg-kicker {
+  font-family: var(--ed-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: var(--ed-blue-soft);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.dg-node.is-dashed .dg-kicker {
+  color: var(--ed-muted);
+}
+
+.dg-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.dg-node.is-dashed .dg-title {
+  color: var(--ed-body);
+}
+
+.dg-desc {
+  font-size: 12px;
+  color: var(--ed-body);
+  line-height: 1.45;
+}
+
+.dg-node.is-dashed .dg-desc {
+  color: var(--ed-muted);
+}
+
+.dg-highlight-note {
+  font-size: 11.5px;
+  color: var(--ed-blue-soft);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+/* Arrow Connectors — Always Auto-Sized Around Label Text */
+.dg-conn {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  min-width: 28px;
+  gap: 5px;
+}
+
+.dg-conn.is-labeled {
+  padding: 0 12px;
+}
+
+.dg-conn-top {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ed-blue-soft);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.dg-conn-sub {
+  font-family: var(--ed-mono);
+  font-size: 10.5px;
+  color: var(--ed-muted);
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.dg-arrow-line {
+  position: relative;
+  width: 100%;
+  min-width: 16px;
+  height: 2px;
+  background: var(--ed-blue);
+}
+
+.dg-arrow-line::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6.5px solid var(--ed-blue);
+}
+
+.dg-arrow-line.is-reverse::after {
+  right: auto;
+  left: -1px;
+  border-left: 0;
+  border-right: 6.5px solid var(--ed-blue);
+}
+
+.dg-divider-gap {
+  flex: 0 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dg-divider-gap::before {
+  content: 'vs';
+  font-family: var(--ed-mono);
+  font-size: 11px;
+  color: var(--ed-muted);
+}
+
+/* Fig 02 Left Stack of Swappable AI Tools */
+.dg-tool-stack {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dg-tool-chip {
+  padding: 7px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(15, 17, 23, 0.56);
+  font-size: 12.5px;
+  color: var(--ed-body);
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.dg-tool-chip.is-active {
+  border-color: var(--ed-blue);
+  background: rgba(69, 137, 255, 0.22);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.dg-tool-chip.is-dashed {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--ed-muted);
+}
+
+/* Fig 03 Git Branch Tracks */
+.dg-branches {
+  flex: 1.45 1 0;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--ed-blue);
+  background: rgba(69, 137, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+
+.dg-branch-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dg-branch-track {
+  flex: 0 0 108px;
+  position: relative;
+  height: 2px;
+  background: var(--ed-blue);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.dg-branch-track.is-draft {
+  background: transparent;
+  border-top: 2px dashed rgba(255, 255, 255, 0.25);
+}
+
+.dg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ed-blue);
+}
+
+.dg-dot.is-muted {
+  background: var(--ed-muted);
+}
+
+.dg-dot.is-head {
+  width: 11px;
+  height: 11px;
+  background: #ffffff;
+  border: 2.5px solid var(--ed-blue);
+}
+
+.dg-branch-copy {
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ed-muted);
+}
+
+.dg-branch-copy.is-main {
+  color: #ffffff;
+}
+
+.dg-branch-copy strong {
+  display: block;
+  font-size: 13.5px;
+  color: #ffffff;
+}
+
+.dg-branch-copy span {
+  color: var(--ed-blue-soft);
+  font-size: 12px;
+}
+
+/* Flush Key-Value Hairline List — Highlighted Sub-Part Titles */
 .mag-list {
-  margin-top: 24px;
+  margin-top: 22px;
   border-top: 1px solid var(--ed-rule);
 }
 
@@ -341,7 +620,7 @@ body,
 
 .mag-item {
   display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-columns: 172px minmax(0, 1fr);
   gap: 28px;
   padding: 17px 0;
   border-bottom: 1px solid var(--ed-rule);
@@ -351,8 +630,9 @@ body,
 .mag-item-term {
   font-size: 15.5px;
   font-weight: 700;
-  line-height: 1.65;
-  color: #ffffff;
+  line-height: 1.6;
+  color: var(--ed-blue-soft);
+  white-space: nowrap;
 }
 
 .mag-item-term small {
@@ -362,13 +642,14 @@ body,
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.4;
-  color: var(--ed-blue-soft);
+  color: var(--ed-muted);
+  white-space: nowrap;
 }
 
 .mag-item-desc {
   margin: 0;
   font-size: 15px;
-  line-height: 1.72;
+  line-height: 1.74;
   color: var(--ed-body);
 }
 
@@ -377,11 +658,10 @@ body,
   font-weight: 600;
 }
 
-/* Clean Single-Style Editorial Highlight */
 .mag-hl {
   color: #ffffff;
   font-weight: 600;
-  background: linear-gradient(transparent 62%, rgba(69, 137, 255, 0.42) 62%);
+  background: linear-gradient(transparent 60%, rgba(69, 137, 255, 0.44) 60%);
   padding: 0 2px;
 }
 
@@ -389,15 +669,16 @@ code {
   font-family: var(--ed-mono);
   font-size: 0.9em;
   color: var(--ed-blue-soft);
-  background: rgba(69, 137, 255, 0.13);
+  background: rgba(69, 137, 255, 0.14);
   padding: 0.08em 0.36em;
   border-radius: 3px;
 }
 
 .mag-note {
   margin-top: 24px;
-  padding: 2px 0 2px 16px;
+  padding: 8px 14px 8px 16px;
   border-left: 3px solid var(--ed-blue);
+  background: rgba(69, 137, 255, 0.08);
 }
 
 .mag-note strong {
@@ -416,6 +697,25 @@ code {
   font-weight: 500;
 }
 
+@media (max-width: 960px) {
+  .dg-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .dg-conn {
+    padding: 4px 0;
+    flex-direction: row;
+    gap: 10px;
+  }
+  .dg-arrow-line {
+    width: 28px;
+  }
+  .dg-divider-gap {
+    flex: 0 0 18px;
+  }
+}
+
 @media (max-width: 860px) {
   .mag-topbar-inner,
   .mag-cover,
@@ -432,11 +732,14 @@ code {
   .mag-rail-inner {
     position: static;
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 12px;
   }
   .mag-num {
     font-size: 24px;
+    margin-bottom: 0;
+  }
+  .mag-topic {
     margin-bottom: 0;
   }
   .mag-subtopic {
@@ -444,7 +747,7 @@ code {
   }
   .mag-item {
     grid-template-columns: 1fr;
-    gap: 4px;
+    gap: 6px;
   }
   .mag-cover-toc {
     grid-template-columns: 1fr;
