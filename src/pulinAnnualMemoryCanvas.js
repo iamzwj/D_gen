@@ -77,29 +77,29 @@ export const DEFAULT_MEMORY_DATA = {
           id: 'glory-1',
           icon: 'crown',
           name: '千万总监',
-          headline: '聚势而上，收入破千万',
-          detail: '2026年，武汉朴邻涌现出多位收入破千万总监，带领团队在存量市场逆势突围，树立区域标杆。',
+          headline: '带队向上，收入破千万',
+          detail: '武汉【XX】位总监年度累计收入突破千万。【姓名】以【XX】万位居第一。从一线到领队，他们把一个人的突破，走成了一支队伍的高度。',
         },
         {
           id: 'glory-2',
           icon: 'users',
           name: '千万片区',
-          headline: '合力攻坚，片区业绩千万',
-          detail: '多个核心片区联动协同，全年累计营收突破千万大关，实现规模与口碑双丰收。',
+          headline: '合力攻坚，片区跻身千万',
+          detail: '武汉【片区名称】年度业绩【XX】万元，含新房部，成为武汉朴邻第【XX】个千万片区。【月份】撞线千万。不是一个人的高光，是一整支队伍把目标做成了结果。',
         },
         {
           id: 'glory-3',
           icon: 'store',
           name: '百万门店',
-          headline: '精耕细作，家家能打硬仗',
-          detail: '全年涌现多批百万级标杆门店，聚焦核心楼盘深耕，单店经营韧性与人效持续提升。',
+          headline: '稳稳百万，家家能打硬仗',
+          detail: '武汉朴邻全年【XX】家门店业绩突破百万，其中【XX】家突破 200 万。【门店名称】以【XX】万元位居第一。每一家百万门店背后，都站着一支敢打敢拼的队伍。',
         },
         {
           id: 'glory-4',
           icon: 'trophy',
           name: '业绩销冠',
-          headline: '锐意进取，一骑绝尘',
-          detail: '一线经纪人与租赁顾问屡创佳绩，以专业服务赢得业主与客户的高度信赖。',
+          headline: '新队出尖兵，一路向前冲',
+          detail: '【团队/姓名】全年业绩【XX】万元，以【XX%】目标达成率领跑全城。每一次冲刺与突破，都是团队实力的最好证明。',
         },
         {
           id: 'glory-5',
@@ -498,7 +498,7 @@ export async function exportAnnualMemoryPng(data) {
   const LEFT_COL_W = 248
   const RIGHT_COL_X = CARD_X + LEFT_COL_W + 40
   const RIGHT_COL_W = CARD_W - LEFT_COL_W - 88
-  const SERIF_FONT = '"STKaiti", "Kaiti SC", "Songti SC", "STSong", "PingFang SC", serif'
+  const SERIF_FONT = '"Hannotate SC", "Kaiti SC", "STKaiti", "Songti SC", "PingFang SC", serif'
   const BODY_FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif'
 
   // Pre-measure heights using an offscreen context
@@ -528,7 +528,7 @@ export async function exportAnnualMemoryPng(data) {
 
   const totalBodyH = measuredSections.reduce((sum, s) => sum + s.cardH, 0)
     + Math.max(0, measuredSections.length - 1) * DIVIDER_H
-  const H = HEADER_H + 30 + totalBodyH + FOOTER_H
+  const H = HEADER_H - 72 + totalBodyH + FOOTER_H
 
   const canvas = document.createElement('canvas')
   canvas.width = W
@@ -569,65 +569,75 @@ export async function exportAnnualMemoryPng(data) {
     ctx.fillRect(0, 0, W, HEADER_H)
   }
 
-  // Soft top vignette so overlaid title always pops cleanly
-  const topFade = ctx.createLinearGradient(0, 0, 0, 340)
-  topFade.addColorStop(0, 'rgba(6, 16, 34, 0.72)')
-  topFade.addColorStop(0.7, 'rgba(6, 16, 34, 0.25)')
-  topFade.addColorStop(1, 'rgba(6, 16, 34, 0)')
+  // Soft top vignette so overlaid title pops cleanly without muting the golden sunrise
+  const topFade = ctx.createLinearGradient(0, 0, 0, 320)
+  topFade.addColorStop(0, 'rgba(6, 20, 44, 0.48)')
+  topFade.addColorStop(0.65, 'rgba(6, 20, 44, 0.12)')
+  topFade.addColorStop(1, 'rgba(6, 20, 44, 0)')
   ctx.fillStyle = topFade
-  ctx.fillRect(0, 0, W, 340)
+  ctx.fillRect(0, 0, W, 320)
 
-  // Bottom fade into section 01
-  const bottomFade = ctx.createLinearGradient(0, HEADER_H - 130, 0, HEADER_H + 30)
-  bottomFade.addColorStop(0, 'rgba(9, 21, 41, 0)')
-  bottomFade.addColorStop(1, '#091529')
-  ctx.fillStyle = bottomFade
-  ctx.fillRect(0, HEADER_H - 130, W, 160)
-
-  // Title line 1: "{city}{suffix}"
+  // Title block: bold slanted brush-calligraphy feel with golden swoosh
   ctx.save()
+  ctx.translate(W / 2, 228)
+  ctx.transform(1, -0.02, -0.12, 1, 0, 0)
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)'
-  ctx.shadowBlur = 22
-  ctx.shadowOffsetY = 6
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `900 116px ${SERIF_FONT}`
-  ctx.fillText(`${data.city || '武汉'}${data.suffix || '朴邻'}`, W / 2, 166)
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.52)'
+  ctx.shadowBlur = 24
+  ctx.shadowOffsetY = 8
 
-  // Title line 2: "{year}" in gold + "{subtitle}" in white
+  ctx.font = `900 162px ${SERIF_FONT}`
+  ctx.lineWidth = 4
+  ctx.strokeStyle = '#ffffff'
+  ctx.fillStyle = '#ffffff'
+  const mainTitle = `${data.city || '武汉'}${data.suffix || '朴邻'}`
+  ctx.strokeText(mainTitle, 0, -68)
+  ctx.fillText(mainTitle, 0, -68)
+
   const yearText = String(data.year || '2026')
   const subText = String(data.subtitle || '年终回顾')
-  ctx.font = `900 84px ${SERIF_FONT}`
+  ctx.font = `900 124px ${SERIF_FONT}`
   const yearW = ctx.measureText(yearText).width
+  ctx.font = `900 108px ${SERIF_FONT}`
   const subW = ctx.measureText(subText).width
-  const gap = 18
-  const startX = (W - (yearW + gap + subW)) / 2
+  const gap = 22
+  const startX = -(yearW + gap + subW) / 2
 
   ctx.textAlign = 'left'
-  const goldTextGrad = ctx.createLinearGradient(startX, 240, startX, 325)
-  goldTextGrad.addColorStop(0, '#ffe8b3')
-  goldTextGrad.addColorStop(0.55, '#ecc172')
-  goldTextGrad.addColorStop(1, '#c6903f')
+  ctx.font = `900 124px ${SERIF_FONT}`
+  const goldTextGrad = ctx.createLinearGradient(0, 12, 0, 124)
+  goldTextGrad.addColorStop(0, '#fff0c2')
+  goldTextGrad.addColorStop(0.55, '#f1c46d')
+  goldTextGrad.addColorStop(1, '#c88d32')
   ctx.fillStyle = goldTextGrad
-  ctx.fillText(yearText, startX, 286)
+  ctx.fillText(yearText, startX, 66)
 
+  ctx.font = `900 108px ${SERIF_FONT}`
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#ffffff'
   ctx.fillStyle = '#ffffff'
-  ctx.fillText(subText, startX + yearW + gap, 286)
+  ctx.strokeText(subText, startX + yearW + gap, 66)
+  ctx.fillText(subText, startX + yearW + gap, 66)
 
-  // Golden brush underline beneath title
-  ctx.beginPath()
-  ctx.moveTo(W * 0.19, 344)
-  ctx.quadraticCurveTo(W * 0.5, 328, W * 0.81, 336)
-  ctx.strokeStyle = '#f2cc85'
-  ctx.lineWidth = 4
-  ctx.shadowColor = 'rgba(242, 204, 133, 0.8)'
+  // Tapered golden brush swoosh underneath
   ctx.shadowBlur = 12
-  ctx.stroke()
+  ctx.shadowColor = 'rgba(242, 204, 133, 0.7)'
+  ctx.beginPath()
+  ctx.moveTo(-360, 138)
+  ctx.bezierCurveTo(-120, 108, 120, 106, 360, 122)
+  ctx.bezierCurveTo(120, 118, -110, 126, -348, 146)
+  ctx.closePath()
+  const swooshGrad = ctx.createLinearGradient(-360, 125, 360, 125)
+  swooshGrad.addColorStop(0, '#d99d43')
+  swooshGrad.addColorStop(0.5, '#ffeab8')
+  swooshGrad.addColorStop(1, 'rgba(242, 204, 133, 0.18)')
+  ctx.fillStyle = swooshGrad
+  ctx.fill()
   ctx.restore()
 
-  // 2. Render each section card with golden wave dividers
-  let cursorY = HEADER_H + 30
+  // 2. Render each section card overlapping UP onto the hero image
+  let cursorY = HEADER_H - 72
   measuredSections.forEach(({ section, measuredItems, cardH }, sIdx) => {
     if (sIdx > 0) {
       drawDividerWave(ctx, cursorY - DIVIDER_H, W, DIVIDER_H, sIdx === 1 || sIdx === 3)
