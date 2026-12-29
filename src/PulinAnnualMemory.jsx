@@ -10,12 +10,11 @@ import {
   buildMemoryHeaderPrompt,
   DEFAULT_MEMORY_DATA,
   exportAnnualMemoryPng,
-  ICON_CHOICES,
 } from './pulinAnnualMemoryCanvas.js'
 import './pulinAnnualMemory.css'
 
-const STORAGE_KEY = 'dgen-pulin-annual-memory-v2'
-const LEGACY_STORAGE_KEY = 'dgen-pulin-annual-memory-v1'
+const STORAGE_KEY = 'dgen-pulin-annual-memory-v3'
+const LEGACY_STORAGE_KEYS = ['dgen-pulin-annual-memory-v2', 'dgen-pulin-annual-memory-v1']
 
 function GoldIcon({ name }) {
   const gradId = `pam-gold-${name}`
@@ -112,21 +111,33 @@ function loadDraft() {
   try {
     const saved = JSON.parse(readWorkspaceStorage(STORAGE_KEY) || 'null')
     if (saved && Array.isArray(saved.sections)) {
+      const savedMap = new Map()
+      saved.sections.forEach((s) => (s.items || []).forEach((it) => savedMap.set(it.id, it.detail)))
       return {
         ...DEFAULT_MEMORY_DATA,
-        ...saved,
-        year: '2026',
-        suffix: '朴邻',
-        subtitle: '年度记忆',
+        city: saved.city || DEFAULT_MEMORY_DATA.city,
+        footnote: saved.footnote ?? DEFAULT_MEMORY_DATA.footnote,
+        headerUrl: saved.headerUrl || '',
+        customHeader: Boolean(saved.customHeader),
+        headerTaskId: saved.headerTaskId || '',
+        sections: DEFAULT_MEMORY_DATA.sections.map((section) => ({
+          ...section,
+          items: section.items.map((item) => ({
+            ...item,
+            detail: savedMap.has(item.id) ? savedMap.get(item.id) : item.detail,
+          })),
+        })),
       }
     }
-    const legacy = JSON.parse(readWorkspaceStorage(LEGACY_STORAGE_KEY) || 'null')
-    if (legacy?.headerUrl) {
-      return {
-        ...DEFAULT_MEMORY_DATA,
-        city: legacy.city || DEFAULT_MEMORY_DATA.city,
-        headerUrl: legacy.headerUrl,
-        customHeader: true,
+    for (const key of LEGACY_STORAGE_KEYS) {
+      const legacy = JSON.parse(readWorkspaceStorage(key) || 'null')
+      if (legacy?.headerUrl) {
+        return {
+          ...DEFAULT_MEMORY_DATA,
+          city: legacy.city || DEFAULT_MEMORY_DATA.city,
+          headerUrl: legacy.headerUrl,
+          customHeader: key.endsWith('-v1') ? true : Boolean(legacy.customHeader),
+        }
       }
     }
   } catch { /* fall back to default template */ }
@@ -178,13 +189,6 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
     setData((prev) => ({ ...prev, [key]: value }))
   }
 
-  function updateSectionTitle(sectionId, value) {
-    setData((prev) => ({
-      ...prev,
-      sections: prev.sections.map((s) => (s.id === sectionId ? { ...s, title: value } : s)),
-    }))
-  }
-
   function updateItem(sectionId, itemId, patch) {
     setData((prev) => ({
       ...prev,
@@ -192,30 +196,6 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
         s.id === sectionId
           ? { ...s, items: s.items.map((item) => (item.id === itemId ? { ...item, ...patch } : item)) }
           : s
-      )),
-    }))
-  }
-
-  function addItem(sectionId) {
-    const newId = `${sectionId}-${Date.now()}`
-    setData((prev) => ({
-      ...prev,
-      sections: prev.sections.map((s) => (
-        s.id === sectionId
-          ? {
-            ...s,
-            items: [...s.items, { id: newId, icon: 'star', name: '新增指标', headline: '', detail: '在此输入详细数据说明。' }],
-          }
-          : s
-      )),
-    }))
-  }
-
-  function removeItem(sectionId, itemId) {
-    setData((prev) => ({
-      ...prev,
-      sections: prev.sections.map((s) => (
-        s.id === sectionId ? { ...s, items: s.items.filter((i) => i.id !== itemId) } : s
       )),
     }))
   }
@@ -384,64 +364,22 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
                 </button>
                 {isOpen && (
                   <div className="pam-section-body">
-                    <div className="pam-field" style={{ marginTop: 10 }}>
-                      <label>板块标题</label>
-                      <input
-                        value={section.title}
-                        onChange={(e) => updateSectionTitle(section.id, e.target.value)}
-                      />
-                    </div>
                     {section.items.map((item) => (
                       <div className="pam-item-editor" key={item.id}>
                         <div className="pam-item-editor-head">
-                          <div className="pam-field">
-                            <select
-                              aria-label="图标"
-                              value={item.icon}
-                              onChange={(e) => updateItem(section.id, item.id, { icon: e.target.value })}
-                            >
-                              {ICON_CHOICES.map((opt) => (
-                                <option key={opt.id} value={opt.id}>{opt.label}</option>
-                              ))}
-                            </select>
-                          </div>
-                          <div className="pam-field">
-                            <input
-                              aria-label="指标名称"
-                              value={item.name}
-                              placeholder="指标名称"
-                              onChange={(e) => updateItem(section.id, item.id, { name: e.target.value })}
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            className="pam-icon-btn"
-                            title="删除此项"
-                            aria-label="删除此项"
-                            onClick={() => removeItem(section.id, item.id)}
-                          >
-                            <Icon name="x" size={14} />
-                          </button>
-                        </div>
-                        <div className="pam-field">
-                          <input
-                            value={item.headline || ''}
-                            placeholder="小标题（可选，如：带队向上，收入破千万）"
-                            onChange={(e) => updateItem(section.id, item.id, { headline: e.target.value })}
-                          />
+                          <span className="pam-item-fixed-name">{item.name}</span>
+                          {item.headline && <span className="pam-item-fixed-headline">{item.headline}</span>}
                         </div>
                         <div className="pam-field">
                           <textarea
+                            aria-label={`${item.name} 数据文案`}
                             value={item.detail || ''}
-                            placeholder="详细数据文案（支持换行与 • 列表）"
+                            placeholder={`填写「${item.name}」的数据内容`}
                             onChange={(e) => updateItem(section.id, item.id, { detail: e.target.value })}
                           />
                         </div>
                       </div>
                     ))}
-                    <button type="button" className="pam-add-item-btn" onClick={() => addItem(section.id)}>
-                      + 添加数据条目
-                    </button>
                   </div>
                 )}
               </div>
@@ -449,17 +387,9 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
           })}
 
           <div className="pam-card">
-            <h2 className="pam-card-title">底部收尾与备注</h2>
+            <h2 className="pam-card-title">底部口径备注</h2>
             <div className="pam-field">
-              <label htmlFor="pam-tagline">底部金句</label>
-              <input
-                id="pam-tagline"
-                value={data.tagline}
-                onChange={(e) => updateField('tagline', e.target.value)}
-              />
-            </div>
-            <div className="pam-field">
-              <label htmlFor="pam-footnote">右下角口径备注</label>
+              <label htmlFor="pam-footnote">右下角口径备注（底部金句固定为「周期藏轮回，更迭见新生」）</label>
               <input
                 id="pam-footnote"
                 value={data.footnote}

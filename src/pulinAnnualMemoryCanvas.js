@@ -141,7 +141,7 @@ export const DEFAULT_MEMORY_DATA = {
           id: 'talent-4',
           icon: 'flag',
           name: '干部培养',
-          headline: '梯队完善，蓄势待发',
+          headline: '多一重担，成长为将',
           detail: '内部晋升通道畅通，多名优秀店经理成长为区域中坚力量，为新一年储备动能。',
         },
       ],
