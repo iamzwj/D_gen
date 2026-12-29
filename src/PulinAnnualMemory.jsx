@@ -112,15 +112,21 @@ function loadDraft() {
   try {
     const saved = JSON.parse(readWorkspaceStorage(STORAGE_KEY) || 'null')
     if (saved && Array.isArray(saved.sections)) {
-      return { ...DEFAULT_MEMORY_DATA, ...saved }
+      return {
+        ...DEFAULT_MEMORY_DATA,
+        ...saved,
+        year: '2026',
+        suffix: '朴邻',
+        subtitle: '年度记忆',
+      }
     }
     const legacy = JSON.parse(readWorkspaceStorage(LEGACY_STORAGE_KEY) || 'null')
     if (legacy?.headerUrl) {
       return {
         ...DEFAULT_MEMORY_DATA,
         city: legacy.city || DEFAULT_MEMORY_DATA.city,
-        year: legacy.year || DEFAULT_MEMORY_DATA.year,
         headerUrl: legacy.headerUrl,
+        customHeader: true,
       }
     }
   } catch { /* fall back to default template */ }
@@ -158,7 +164,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
       .then((result) => {
         const url = result.urls?.[0]
         if (!url) throw new Error('未返回有效头图')
-        setData((prev) => ({ ...prev, headerUrl: url, headerTaskId: '' }))
+        setData((prev) => ({ ...prev, headerUrl: url, customHeader: false, headerTaskId: '' }))
         setStatus('城市地标头图已生成，右侧长图已自动拼接。')
       })
       .catch((err) => {
@@ -244,7 +250,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
       const result = await waitForConversationImageTask(taskId)
       const url = result.urls?.[0]
       if (!url) throw new Error('未返回有效头图')
-      setData((prev) => ({ ...prev, headerUrl: url, headerTaskId: '' }))
+      setData((prev) => ({ ...prev, headerUrl: url, customHeader: false, headerTaskId: '' }))
       setStatus(`「${city}」地标头图已生成，下方数据可直接编辑并实时同步到右侧长图。`)
     } catch (err) {
       setData((prev) => ({ ...prev, headerTaskId: '' }))
@@ -263,7 +269,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
     try {
       const prepared = await compressImageForUpload(file)
       const dataUrl = await fileToDataUrl(prepared)
-      setData((prev) => ({ ...prev, headerUrl: dataUrl }))
+      setData((prev) => ({ ...prev, headerUrl: dataUrl, customHeader: true }))
       setError('')
       setStatus('已替换为自定义头图背景。')
     } catch (err) {
@@ -316,45 +322,14 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
               <span>头图设置（城市名与地标背景）</span>
               <span className="pam-status-info">消耗 {imageCreditCost(DEFAULT_IMAGE_MODEL)} 分</span>
             </h2>
-            <div className="pam-row-2">
-              <div className="pam-field">
-                <label htmlFor="pam-city">城市名称</label>
-                <input
-                  id="pam-city"
-                  value={data.city}
-                  placeholder="如：武汉、上海、成都"
-                  onChange={(e) => updateField('city', e.target.value)}
-                />
-              </div>
-              <div className="pam-field">
-                <label htmlFor="pam-year">年份</label>
-                <input
-                  id="pam-year"
-                  value={data.year}
-                  placeholder="2026"
-                  onChange={(e) => updateField('year', e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="pam-row-2">
-              <div className="pam-field">
-                <label htmlFor="pam-suffix">品牌后缀</label>
-                <input
-                  id="pam-suffix"
-                  value={data.suffix}
-                  placeholder="朴邻"
-                  onChange={(e) => updateField('suffix', e.target.value)}
-                />
-              </div>
-              <div className="pam-field">
-                <label htmlFor="pam-subtitle">主标题</label>
-                <input
-                  id="pam-subtitle"
-                  value={data.subtitle}
-                  placeholder="年终回顾"
-                  onChange={(e) => updateField('subtitle', e.target.value)}
-                />
-              </div>
+            <div className="pam-field">
+              <label htmlFor="pam-city">城市名称（唯一变量，标题固定为「{data.city || '武汉'}朴邻 2026年度记忆」）</label>
+              <input
+                id="pam-city"
+                value={data.city}
+                placeholder="如：武汉、上海、成都"
+                onChange={(e) => updateField('city', e.target.value)}
+              />
             </div>
             <button type="button" className="pam-btn-primary" onClick={generateHeader} disabled={generating}>
               <Icon name="spark" size={16} />
@@ -499,26 +474,28 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
           <div className="pam-preview-hint">实时长图预览 · 左右两侧各自独立滚动 · 点击右上角导出高清 PNG</div>
           <article className="pam-poster" aria-label="朴邻年终回顾长图实时预览">
             <header
-              className="pam-poster-hero"
+              className={`pam-poster-hero ${data.headerUrl && !data.customHeader ? 'has-ai-title' : ''}`}
               style={data.headerUrl ? { backgroundImage: `url(${data.headerUrl})` } : undefined}
             >
-              <div className="pam-poster-title-group">
-                <div className="pam-poster-title">{data.city || '武汉'}{data.suffix || '朴邻'}</div>
-                <div className="pam-poster-subtitle">
-                  <span className="pam-poster-year">{data.year || '2026'}</span>
-                  <span className="pam-poster-subtext">{data.subtitle || '年终回顾'}</span>
+              {(!data.headerUrl || data.customHeader) && (
+                <div className="pam-poster-title-group">
+                  <div className="pam-poster-title">{data.city || '武汉'}朴邻</div>
+                  <div className="pam-poster-subtitle">
+                    <span className="pam-poster-year">2026</span>
+                    <span className="pam-poster-subtext">年度记忆</span>
+                  </div>
+                  <svg className="pam-poster-swoosh" viewBox="0 0 360 18" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="pam-swoosh-g" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#d99d43" />
+                        <stop offset="50%" stopColor="#ffeab8" />
+                        <stop offset="100%" stopColor="rgba(242,204,133,0.18)" />
+                      </linearGradient>
+                    </defs>
+                    <path d="M6 15 C115 2, 240 2, 354 8 C240 7, 118 9, 10 17 Z" fill="url(#pam-swoosh-g)" />
+                  </svg>
                 </div>
-                <svg className="pam-poster-swoosh" viewBox="0 0 360 18" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="pam-swoosh-g" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#d99d43" />
-                      <stop offset="50%" stopColor="#ffeab8" />
-                      <stop offset="100%" stopColor="rgba(242,204,133,0.18)" />
-                    </linearGradient>
-                  </defs>
-                  <path d="M6 15 C115 2, 240 2, 354 8 C240 7, 118 9, 10 17 Z" fill="url(#pam-swoosh-g)" />
-                </svg>
-              </div>
+              )}
             </header>
 
             <div className="pam-poster-body">

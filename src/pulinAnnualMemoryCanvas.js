@@ -32,14 +32,15 @@ export function buildMemoryHeaderPrompt(city = '武汉') {
   const landmarkHint = CITY_LANDMARKS[cleanCity]
     || `iconic recognizable landmarks, bridges, and modern skyline of ${cleanCity}, China`
   return [
-    `Wide panoramic cinematic architectural landscape illustration for an annual memory poster header featuring ${cleanCity}, China.`,
+    `Vertical-top panoramic annual recap poster hero header featuring ${cleanCity}, China.`,
     `Landmarks: ${landmarkHint}.`,
-    `Composition: The upper 45% of the frame is a clean, uncluttered deep midnight navy-blue twilight sky (#071326 to #102545) with very soft golden horizon clouds near the center, deliberately reserved as clean empty negative space for a title overlay.`,
-    `The middle shows the iconic skyline and bridge of ${cleanCity} backlit by a warm, uplifting golden sunrise glow.`,
-    `The lower foreground features a sweeping, luminous golden highway / light-trail ribbon curving gracefully from the horizon toward the bottom right over calm deep-blue water reflections.`,
-    `Color palette: deep navy blue (#0a1b36), slate indigo (#1a355c), and warm metallic champagne gold (#f0c97e, #d99d43).`,
-    `Style: refined commercial editorial illustration, majestic, hopeful, high detail, crisp atmospheric perspective.`,
-    `Strict constraints: ABSOLUTELY NO text, NO Chinese characters, NO English letters, NO numbers, NO logos, NO watermarks, NO banners, NO people close-ups.`,
+    `Exact centered Chinese brush calligraphy title rendered in the upper 45% deep midnight-blue sky:`,
+    `Line 1: "${cleanCity}朴邻" in huge, bold, energetic tilted white Chinese brush calligraphy (毛笔行草/尚巍手书风格) with crisp brush texture and subtle dark shadow.`,
+    `Line 2: "2026年度记忆" where "2026" is bold metallic champagne-gold brush calligraphy (#fff0c2 to #c88d32) and "年度记忆" is bold white brush calligraphy, followed underneath by one sweeping tapered golden brushstroke swoosh.`,
+    `Middle: iconic skyline and bridge of ${cleanCity} backlit by a warm, uplifting golden sunrise glow.`,
+    `Lower foreground: sweeping luminous golden light-trail river/highway curving from the horizon toward the bottom right over calm deep-blue water reflections.`,
+    `Color palette: deep navy blue (#081832), slate indigo (#1a355c), and warm metallic champagne gold (#f0c97e, #d99d43).`,
+    `Strict constraints: ONLY write the exact Chinese text "${cleanCity}朴邻" and "2026年度记忆" — NO extra text, NO English letters, NO logos, NO watermarks, NO banners, NO typos.`,
   ].join(' ')
 }
 
@@ -63,7 +64,7 @@ export const DEFAULT_MEMORY_DATA = {
   city: '武汉',
   year: '2026',
   suffix: '朴邻',
-  subtitle: '年终回顾',
+  subtitle: '年度记忆',
   tagline: '周期藏轮回，更迭见新生',
   footnote: '注：以上为示例数据，请在左侧编辑替换',
   headerUrl: '',
@@ -577,64 +578,66 @@ export async function exportAnnualMemoryPng(data) {
   ctx.fillStyle = topFade
   ctx.fillRect(0, 0, W, 320)
 
-  // Title block: bold slanted brush-calligraphy feel with golden swoosh
-  ctx.save()
-  ctx.translate(W / 2, 228)
-  ctx.transform(1, -0.02, -0.12, 1, 0, 0)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.52)'
-  ctx.shadowBlur = 24
-  ctx.shadowOffsetY = 8
+  const hasAiTitleHeader = Boolean(data.headerUrl && !data.customHeader)
+  if (!hasAiTitleHeader) {
+    // Fallback title overlay when no AI-rendered brush-calligraphy header is present
+    ctx.save()
+    ctx.translate(W / 2, 228)
+    ctx.transform(1, -0.02, -0.12, 1, 0, 0)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.52)'
+    ctx.shadowBlur = 24
+    ctx.shadowOffsetY = 8
 
-  ctx.font = `900 162px ${SERIF_FONT}`
-  ctx.lineWidth = 4
-  ctx.strokeStyle = '#ffffff'
-  ctx.fillStyle = '#ffffff'
-  const mainTitle = `${data.city || '武汉'}${data.suffix || '朴邻'}`
-  ctx.strokeText(mainTitle, 0, -68)
-  ctx.fillText(mainTitle, 0, -68)
+    ctx.font = `900 162px ${SERIF_FONT}`
+    ctx.lineWidth = 4
+    ctx.strokeStyle = '#ffffff'
+    ctx.fillStyle = '#ffffff'
+    const mainTitle = `${data.city || '武汉'}朴邻`
+    ctx.strokeText(mainTitle, 0, -68)
+    ctx.fillText(mainTitle, 0, -68)
 
-  const yearText = String(data.year || '2026')
-  const subText = String(data.subtitle || '年终回顾')
-  ctx.font = `900 124px ${SERIF_FONT}`
-  const yearW = ctx.measureText(yearText).width
-  ctx.font = `900 108px ${SERIF_FONT}`
-  const subW = ctx.measureText(subText).width
-  const gap = 22
-  const startX = -(yearW + gap + subW) / 2
+    const yearText = '2026'
+    const subText = '年度记忆'
+    ctx.font = `900 124px ${SERIF_FONT}`
+    const yearW = ctx.measureText(yearText).width
+    ctx.font = `900 108px ${SERIF_FONT}`
+    const subW = ctx.measureText(subText).width
+    const gap = 22
+    const startX = -(yearW + gap + subW) / 2
 
-  ctx.textAlign = 'left'
-  ctx.font = `900 124px ${SERIF_FONT}`
-  const goldTextGrad = ctx.createLinearGradient(0, 12, 0, 124)
-  goldTextGrad.addColorStop(0, '#fff0c2')
-  goldTextGrad.addColorStop(0.55, '#f1c46d')
-  goldTextGrad.addColorStop(1, '#c88d32')
-  ctx.fillStyle = goldTextGrad
-  ctx.fillText(yearText, startX, 66)
+    ctx.textAlign = 'left'
+    ctx.font = `900 124px ${SERIF_FONT}`
+    const goldTextGrad = ctx.createLinearGradient(0, 12, 0, 124)
+    goldTextGrad.addColorStop(0, '#fff0c2')
+    goldTextGrad.addColorStop(0.55, '#f1c46d')
+    goldTextGrad.addColorStop(1, '#c88d32')
+    ctx.fillStyle = goldTextGrad
+    ctx.fillText(yearText, startX, 66)
 
-  ctx.font = `900 108px ${SERIF_FONT}`
-  ctx.lineWidth = 3
-  ctx.strokeStyle = '#ffffff'
-  ctx.fillStyle = '#ffffff'
-  ctx.strokeText(subText, startX + yearW + gap, 66)
-  ctx.fillText(subText, startX + yearW + gap, 66)
+    ctx.font = `900 108px ${SERIF_FONT}`
+    ctx.lineWidth = 3
+    ctx.strokeStyle = '#ffffff'
+    ctx.fillStyle = '#ffffff'
+    ctx.strokeText(subText, startX + yearW + gap, 66)
+    ctx.fillText(subText, startX + yearW + gap, 66)
 
-  // Tapered golden brush swoosh underneath
-  ctx.shadowBlur = 12
-  ctx.shadowColor = 'rgba(242, 204, 133, 0.7)'
-  ctx.beginPath()
-  ctx.moveTo(-360, 138)
-  ctx.bezierCurveTo(-120, 108, 120, 106, 360, 122)
-  ctx.bezierCurveTo(120, 118, -110, 126, -348, 146)
-  ctx.closePath()
-  const swooshGrad = ctx.createLinearGradient(-360, 125, 360, 125)
-  swooshGrad.addColorStop(0, '#d99d43')
-  swooshGrad.addColorStop(0.5, '#ffeab8')
-  swooshGrad.addColorStop(1, 'rgba(242, 204, 133, 0.18)')
-  ctx.fillStyle = swooshGrad
-  ctx.fill()
-  ctx.restore()
+    ctx.shadowBlur = 12
+    ctx.shadowColor = 'rgba(242, 204, 133, 0.7)'
+    ctx.beginPath()
+    ctx.moveTo(-360, 138)
+    ctx.bezierCurveTo(-120, 108, 120, 106, 360, 122)
+    ctx.bezierCurveTo(120, 118, -110, 126, -348, 146)
+    ctx.closePath()
+    const swooshGrad = ctx.createLinearGradient(-360, 125, 360, 125)
+    swooshGrad.addColorStop(0, '#d99d43')
+    swooshGrad.addColorStop(0.5, '#ffeab8')
+    swooshGrad.addColorStop(1, 'rgba(242, 204, 133, 0.18)')
+    ctx.fillStyle = swooshGrad
+    ctx.fill()
+    ctx.restore()
+  }
 
   // 2. Render each section card overlapping UP onto the hero image
   let cursorY = HEADER_H - 72
