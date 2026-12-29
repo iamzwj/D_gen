@@ -578,6 +578,16 @@ export async function exportAnnualMemoryPng(data) {
   ctx.fillStyle = topFade
   ctx.fillRect(0, 0, W, 320)
 
+  // Seamless bottom fade so the hero river blends smoothly into the navy canvas with zero hard edge
+  const bottomFadeH = 220
+  const bottomFade = ctx.createLinearGradient(0, HEADER_H - bottomFadeH, 0, HEADER_H)
+  bottomFade.addColorStop(0, 'rgba(9, 21, 41, 0)')
+  bottomFade.addColorStop(0.55, 'rgba(9, 21, 41, 0.55)')
+  bottomFade.addColorStop(0.88, 'rgba(9, 21, 41, 0.96)')
+  bottomFade.addColorStop(1, '#08152b')
+  ctx.fillStyle = bottomFade
+  ctx.fillRect(0, HEADER_H - bottomFadeH, W, bottomFadeH)
+
   const hasAiTitleHeader = Boolean(data.headerUrl && !data.customHeader)
   if (!hasAiTitleHeader) {
     // Fallback title overlay when no AI-rendered brush-calligraphy header is present
