@@ -492,7 +492,7 @@ function loadImage(src) {
 export async function exportAnnualMemoryPng(data) {
   const W = 1080
   const HEADER_H = 720
-  const DIVIDER_H = 128
+  const DIVIDER_H = 207
   const FOOTER_H = 220
   const CARD_X = 56
   const CARD_W = W - CARD_X * 2
@@ -639,11 +639,23 @@ export async function exportAnnualMemoryPng(data) {
     ctx.restore()
   }
 
+  // Load the real fixed divider artwork once
+  let dividerImg = null
+  try {
+    dividerImg = await loadImage('/pulin/memory-divider-runner.png')
+  } catch {
+    dividerImg = null
+  }
+
   // 2. Render each section card overlapping UP onto the hero image
   let cursorY = HEADER_H - 72
   measuredSections.forEach(({ section, measuredItems, cardH }, sIdx) => {
     if (sIdx > 0) {
-      drawDividerWave(ctx, cursorY - DIVIDER_H, W, DIVIDER_H, sIdx === 1 || sIdx === 3)
+      if (dividerImg) {
+        ctx.drawImage(dividerImg, 0, cursorY - DIVIDER_H, W, DIVIDER_H)
+      } else {
+        drawDividerWave(ctx, cursorY - DIVIDER_H, W, DIVIDER_H, sIdx === 1 || sIdx === 3)
+      }
     }
 
     drawRoundedRect(ctx, CARD_X, cursorY, CARD_W, cardH, 24)
@@ -683,16 +695,26 @@ export async function exportAnnualMemoryPng(data) {
     measuredItems.forEach(({ item, headlineLines, detailLines, rowH }, idx) => {
       if (idx > 0) {
         const lineGrad = ctx.createLinearGradient(CARD_X + 36, rowY, CARD_X + CARD_W - 36, rowY)
-        lineGrad.addColorStop(0, 'rgba(242, 204, 133, 0)')
-        lineGrad.addColorStop(0.5, 'rgba(242, 204, 133, 0.42)')
-        lineGrad.addColorStop(1, 'rgba(242, 204, 133, 0)')
+        lineGrad.addColorStop(0, 'rgba(255, 255, 255, 0)')
+        lineGrad.addColorStop(0.28, 'rgba(255, 240, 204, 0.85)')
+        lineGrad.addColorStop(0.5, 'rgba(255, 246, 224, 0.95)')
+        lineGrad.addColorStop(0.72, 'rgba(255, 240, 204, 0.85)')
+        lineGrad.addColorStop(1, 'rgba(255, 255, 255, 0)')
         ctx.strokeStyle = lineGrad
-        ctx.lineWidth = 1.5
+        ctx.lineWidth = 1.6
         ctx.beginPath()
         ctx.moveTo(CARD_X + 36, rowY)
         ctx.lineTo(CARD_X + CARD_W - 36, rowY)
         ctx.stroke()
       }
+
+      // Vertical rule separating icon column and text column
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(CARD_X + LEFT_COL_W + 16, rowY + 24)
+      ctx.lineTo(CARD_X + LEFT_COL_W + 16, rowY + rowH - 24)
+      ctx.stroke()
 
       // Left icon + item name
       const iconCx = CARD_X + 32 + LEFT_COL_W / 2

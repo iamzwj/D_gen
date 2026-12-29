@@ -75,34 +75,10 @@ function GoldIcon({ name }) {
   )
 }
 
-function WaveDivider({ withRunner }) {
+function WaveDivider() {
   return (
     <div className="pam-poster-divider" aria-hidden="true">
-      <svg viewBox="0 0 500 58" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id="pam-wave-stroke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="rgba(242,204,133,0.18)" />
-            <stop offset="45%" stopColor="#f8d896" />
-            <stop offset="100%" stopColor="rgba(242,204,133,0.65)" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0 44 C130 16, 235 50, 388 22 Q446 12, 500 18 L500 58 L0 58 Z"
-          fill="rgba(24,44,74,0.88)"
-        />
-        <path
-          d="M0 44 C130 16, 235 50, 388 22 Q446 12, 500 18"
-          fill="none"
-          stroke="url(#pam-wave-stroke)"
-          strokeWidth="2.2"
-        />
-        {withRunner && (
-          <g fill="#0b182d" transform="translate(442, 4)">
-            <circle cx="8" cy="4" r="3" />
-            <path d="M7 8l-3 7-5 5M4 15l6 6M6 10l6-3M6 10l-6 2" stroke="#0b182d" strokeWidth="2.4" strokeLinecap="round" fill="none" />
-          </g>
-        )}
-      </svg>
+      <img src="/pulin/memory-divider-runner.png" alt="" draggable="false" />
     </div>
   )
 }
@@ -431,7 +407,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
             <div className="pam-poster-body">
               {data.sections.map((section, idx) => (
                 <div key={section.id}>
-                  {idx > 0 && <WaveDivider withRunner={idx === 1 || idx === 3} />}
+                  {idx > 0 && <WaveDivider />}
                   <section className="pam-poster-section">
                     <div className="pam-poster-section-head">
                       <em>{section.num}</em>
