@@ -799,32 +799,26 @@ export async function exportAnnualMemoryPng(data) {
     cursorY += cardH + DIVIDER_H
   })
 
-  // 3. Golden sunrise road footer
+  // 3. Clean deep-navy footer with warm gold hairline and centered tagline
   const footY = H - FOOTER_H
-  const footGrad = ctx.createLinearGradient(0, footY, W, H)
-  footGrad.addColorStop(0, '#0a1b34')
-  footGrad.addColorStop(0.55, '#7e633b')
-  footGrad.addColorStop(1, '#f3d493')
+  const footGrad = ctx.createLinearGradient(0, footY, 0, H)
+  footGrad.addColorStop(0, '#09172e')
+  footGrad.addColorStop(1, '#071326')
   ctx.fillStyle = footGrad
   ctx.fillRect(0, footY, W, FOOTER_H)
 
-  // Glowing road curve
-  ctx.save()
+  ctx.strokeStyle = 'rgba(242, 204, 133, 0.35)'
+  ctx.lineWidth = 2
   ctx.beginPath()
-  ctx.moveTo(W * 0.25, H)
-  ctx.quadraticCurveTo(W * 0.72, footY + 70, W, footY + 36)
-  ctx.strokeStyle = 'rgba(255, 240, 198, 0.75)'
-  ctx.lineWidth = 10
-  ctx.shadowColor = 'rgba(255, 226, 150, 0.85)'
-  ctx.shadowBlur = 24
+  ctx.moveTo(CARD_X, footY + 12)
+  ctx.lineTo(W - CARD_X, footY + 12)
   ctx.stroke()
-  ctx.restore()
 
-  ctx.fillStyle = '#0f1c31'
-  ctx.font = `700 50px ${SERIF_FONT}`
-  ctx.textAlign = 'left'
+  ctx.fillStyle = '#f4d28b'
+  ctx.font = `800 50px ${SERIF_FONT}`
+  ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText(data.tagline || '周期藏轮回，更迭见新生', 74, footY + FOOTER_H * 0.56)
+  ctx.fillText(data.tagline || '周期藏轮回，更迭见新生', W / 2, footY + FOOTER_H * 0.56)
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('长图导出失败，请重试')
