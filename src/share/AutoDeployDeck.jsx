@@ -454,29 +454,81 @@ function EndToEndPipelineDiagram() {
 
 const SLIDES = [
   {
-    num: '01',
-    kicker: 'OPENING · 开场立意',
-    shortTitle: '开场与主题',
+    id: 'cover',
+    railLabel: '封面',
+    isCover: true,
+    shortTitle: '封面',
     render: () => (
-      <div className="ed-cover">
-        <div>
-          <div className="ed-cover-topline">
-            <span>FIELD NOTES ON VIBE CODING</span>
-            <span>·</span>
-            <span>PRACTICAL ARCHITECTURE</span>
-          </div>
+      <div className="ed-cover-frame">
+        <div className="ed-cover-meta-top">
+          <span className="ed-cover-badge">COVER · 实战经验分享</span>
+          <span>FIELD NOTES ON VIBE CODING &amp; AUTO-DEPLOYMENT</span>
+        </div>
+
+        <div className="ed-cover-hero">
+          <div className="ed-cover-eyebrow">LOCAL VIBE CODING  ──▶  GITHUB (main)  ──▶  CLOUD SERVER</div>
           <h1 className="ed-cover-title">
             AI 时代的独立开发闭环
-            <span>从本地 Vibe Coding 到自动部署上线</span>
+            <span>
+              从本地 Vibe Coding 到<wbr />
+              <em className="ed-nowrap" style={{ fontStyle: 'normal' }}>自动部署上线</em>
+            </span>
           </h1>
           <p className="ed-cover-subtitle">
-            大家现在都在用 AI 工具写代码，随着 AI 发展越来越快，写代码本身只会越来越容易。但{' '}
-            <span className="hl-gold">AI 再好用也只是工具，真正把产品跑通离不开人的指挥</span>。结合近期实战开发经验，拆解写完代码怎么自动推到 GitHub、又怎么从 GitHub 自动部署到自己的云服务器。
+            结合近期实战开发经验，用最通俗的底层逻辑拆解：为什么有了自己的 GitHub 代码库就能跨 AI 工具即拿即用，以及本地改完代码后如何自动推送、自动发布到云服务器。
           </p>
+        </div>
+
+        <div className="ed-cover-footer">
+          <div className="ed-cover-index-item is-gold">
+            <small>PART I · 认知与全景 (01–03)</small>
+            <strong>人的指挥逻辑、网页四块拼图与三端联动</strong>
+          </div>
+          <div className="ed-cover-index-item">
+            <small>PART II · 核心机制拆解 (04–07)</small>
+            <strong>跨工具同步、免密推送、main、Actions 与 SSH</strong>
+          </div>
+          <div className="ed-cover-index-item">
+            <small>PART III · 闭环串讲 (08–09)</small>
+            <strong>后台 2 分钟五步自动接力与独立开发总结</strong>
+          </div>
+        </div>
+      </div>
+    ),
+  },
+  {
+    id: '01',
+    num: '01',
+    railLabel: '01',
+    kicker: 'OPENING · 开场立意与核心前提',
+    shortTitle: 'AI写代码与人的指挥',
+    title: '可以不懂怎么手敲代码，但一定要懂整套系统运转的逻辑',
+    takeaway: 'AI 写代码的能力进化极快，但“源文件放哪、工具怎么接力、怎么自动发上线”必须由人来指挥。',
+    render: () => (
+      <div className="ed-two-col">
+        <div className="ed-article-stack">
+          <div className="ed-article-block">
+            <h3>AI 写代码越来越容易，但离不开人的指挥</h3>
+            <p>
+              大家现在都在用 AI 工具写代码，随着 AI 发展得越来越快，写代码这件事本身只会越来越容易。但{' '}
+              <span className="hl-gold">AI 虽然是很好的工具，依然离不开人的指挥</span>。
+            </p>
+          </div>
+          <div className="ed-article-block">
+            <h3>今天结合近期实战经验聊透两件事</h3>
+            <ul>
+              <li>
+                在本地用 AI 写完或改完代码后，怎么 <span className="hl">自动推送放到 GitHub 代码库</span>？
+              </li>
+              <li>
+                代码进了 GitHub 之后，又是怎么 <span className="hl">自动发布部署到自己的云服务器</span> 上的？
+              </li>
+            </ul>
+          </div>
           <div className="ed-callout is-gold">
             <span className="ed-callout-label">CORE THESIS · 核心前提</span>
             <p>
-              可以不懂怎么手敲每一行代码，但一定要懂 <span className="hl-gold">本地开发 → 代码库 → 云服务器</span> 之间是怎么联动运转的。
+              语法细节全都可以交给 AI，人最核心的价值是把 <span className="hl-gold">本地开发 → 代码库 → 云服务器</span> 这条自动化轨道铺好。
             </p>
           </div>
         </div>
@@ -846,8 +898,10 @@ export default function AutoDeployDeck() {
       } else if (e.key === 'End') {
         e.preventDefault()
         setIndex(total - 1)
+      } else if (e.key === '0') {
+        setIndex(0)
       } else if (/^[1-9]$/.test(e.key)) {
-        const target = Number(e.key) - 1
+        const target = Number(e.key)
         if (target < total) setIndex(target)
       }
     }
@@ -864,7 +918,7 @@ export default function AutoDeployDeck() {
 
       <header className="ed-masthead">
         <div className="ed-masthead-left">
-          <span className="ed-issue-badge">EDITORIAL DECK · 09 CHAPTERS</span>
+          <span className="ed-issue-badge">COVER + 09 CHAPTERS</span>
           <span className="ed-masthead-title">
             本地 Vibe Coding → GitHub 代码库 → 云服务器 自动联动实战分享
           </span>
@@ -895,7 +949,10 @@ export default function AutoDeployDeck() {
 
       <main className="ed-stage">
         {mode === 'slides' ? (
-          <section className="ed-spread" key={activeSlide.num}>
+          <section
+            className={`ed-spread ${activeSlide.isCover ? 'is-cover-spread' : ''}`}
+            key={activeSlide.id || activeSlide.num}
+          >
             {activeSlide.title && (
               <header className="ed-slide-header">
                 <div className="ed-numeral">{activeSlide.num}</div>
@@ -910,7 +967,11 @@ export default function AutoDeployDeck() {
           </section>
         ) : (
           SLIDES.map((slide) => (
-            <section className="ed-spread" key={slide.num} id={`chapter-${slide.num}`}>
+            <section
+              className={`ed-spread ${slide.isCover ? 'is-cover-spread' : ''}`}
+              key={slide.id || slide.num}
+              id={`chapter-${slide.id || slide.num}`}
+            >
               {slide.title && (
                 <header className="ed-slide-header">
                   <div className="ed-numeral">{slide.num}</div>
@@ -937,19 +998,19 @@ export default function AutoDeployDeck() {
             {SLIDES.map((slide, idx) => (
               <button
                 type="button"
-                key={slide.num}
+                key={slide.id || slide.num}
                 className={`ed-rail-btn ${idx === index ? 'is-active' : ''}`}
-                title={`${slide.num} · ${slide.shortTitle}`}
+                title={`${slide.railLabel || slide.num} · ${slide.shortTitle}`}
                 onClick={() => setIndex(idx)}
               >
-                {slide.num}
+                {slide.railLabel || slide.num}
               </button>
             ))}
           </nav>
 
           <div className="ed-nav-buttons">
             <span className="ed-page-indicator">
-              {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+              {activeSlide.isCover ? 'COVER' : `CH.${activeSlide.num}`} · {index + 1}/{total}
             </span>
             <button type="button" className="ed-nav-btn" onClick={goPrev} disabled={index === 0}>
               ← 上一页
