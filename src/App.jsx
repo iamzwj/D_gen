@@ -101,6 +101,7 @@ const MORE_WORKSPACE_TITLES = {
   'uniform-photo': ['UNIFORM PHOTO', '商务/工装照制作'],
   'pulin-recruit': ['PULIN RECRUIT', '朴邻招聘海报'],
   'yanxuan-xhs': ['YANXUAN XHS', '研选小红书图文'],
+  'pulin-annual-memory': ['PULIN MEMORY', '朴邻年度记忆'],
 }
 
 const RATIO_OPTIONS = [
@@ -701,6 +702,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'uniform-photo' ? 'true' : undefined} className={active === 'more' && moreTool === 'uniform-photo' ? 'active' : ''} onClick={() => { onSelectMoreTool('uniform-photo'); onClose() }}>商务/工装照制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'yanxuan-xhs' ? 'true' : undefined} className={active === 'more' && moreTool === 'yanxuan-xhs' ? 'active' : ''} onClick={() => { onSelectMoreTool('yanxuan-xhs'); onClose() }}>研选小红书图文</button>
+            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-annual-memory' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-annual-memory' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-annual-memory'); onClose() }}>朴邻年度记忆</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'please-day' ? 'true' : undefined} className={active === 'more' && moreTool === 'please-day' ? 'active' : ''} onClick={() => { onSelectMoreTool('please-day'); onClose() }}>头像框制作</button>
             {isSuperAdmin(user) && <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-recruit' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-recruit' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-recruit'); onClose() }}>朴邻招聘海报</button>}
           </div>}
@@ -2287,7 +2289,7 @@ export default function App() {
     return () => window.removeEventListener('dgen-storage-unavailable', warn)
   }, [])
   const localPreviewParams = new URLSearchParams(window.location.search)
-  const directPulinReport = ['pulin-report', 'uniform-photo', 'pulin-recruit', 'yanxuan-xhs'].includes(localPreviewParams.get('module'))
+  const directPulinReport = ['pulin-report', 'uniform-photo', 'pulin-recruit', 'yanxuan-xhs', 'pulin-annual-memory'].includes(localPreviewParams.get('module'))
   const directAvatarTool = localPreviewParams.get('tool') === 'avatar'
   const directCompliance = localPreviewParams.get('module') === 'compliance'
   const directSkills = ['skills', 'discover-skills'].includes(localPreviewParams.get('module')) ? localPreviewParams.get('module') : ''
@@ -2307,7 +2309,7 @@ export default function App() {
     const url = new URL(window.location.href)
     if (active !== 'film') url.searchParams.delete('filmProject')
     if (active === 'strategy' || active === 'film' || active === 'digital-human' || KNOWLEDGE_SECTIONS.some((item) => item.id === active)) url.searchParams.set('module', active)
-    else if (url.searchParams.get('module') === 'strategy' || url.searchParams.get('module') === 'film' || url.searchParams.get('module') === 'digital-human' || (['pulin-report', 'uniform-photo', 'pulin-recruit', 'yanxuan-xhs'].includes(url.searchParams.get('module')) && active !== 'more') || KNOWLEDGE_SECTIONS.some((item) => item.id === url.searchParams.get('module'))) {
+    else if (url.searchParams.get('module') === 'strategy' || url.searchParams.get('module') === 'film' || url.searchParams.get('module') === 'digital-human' || (['pulin-report', 'uniform-photo', 'pulin-recruit', 'yanxuan-xhs', 'pulin-annual-memory'].includes(url.searchParams.get('module')) && active !== 'more') || KNOWLEDGE_SECTIONS.some((item) => item.id === url.searchParams.get('module'))) {
       for (const key of ['module', 'brand', 'document', 'version', 'material', 'filmProject', 'conversation']) url.searchParams.delete(key)
     }
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
@@ -2625,12 +2627,12 @@ export default function App() {
 
   function selectMoreTool(tool) {
     if (tool === 'pulin-recruit' && !isSuperAdmin(user)) return
-    if (!user && !['please-day', 'qr', 'uniform-photo', 'pulin-report', 'yanxuan-xhs'].includes(tool)) { setLoginPromptModule('more-qr'); return }
+    if (!user && !['please-day', 'qr', 'uniform-photo', 'pulin-report', 'yanxuan-xhs', 'pulin-annual-memory'].includes(tool)) { setLoginPromptModule('more-qr'); return }
     const url = new URL(window.location.href)
     if (tool === 'please-day') url.searchParams.set('tool', 'avatar')
     else url.searchParams.delete('tool')
-    if (['pulin-recruit', 'yanxuan-xhs'].includes(tool)) url.searchParams.set('module', tool)
-    else if (['pulin-recruit', 'yanxuan-xhs'].includes(url.searchParams.get('module'))) url.searchParams.delete('module')
+    if (['pulin-recruit', 'yanxuan-xhs', 'pulin-annual-memory'].includes(tool)) url.searchParams.set('module', tool)
+    else if (['pulin-recruit', 'yanxuan-xhs', 'pulin-annual-memory'].includes(url.searchParams.get('module'))) url.searchParams.delete('module')
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
     setMoreTool(tool)
     startNew('more')
