@@ -38,13 +38,9 @@ const ITEM_BADGE_IMAGES = {
   'eff-3': '/pulin/memory-badge-eff-3.png',
   'eff-4': '/pulin/memory-badge-eff-4.png',
   'eff-5': '/pulin/memory-badge-eff-5.png',
-}
-
-// 04运营原图误用了无衬线体，保留原版金色图标，下方文字统一改为与上方一致的斜体金书法风格
-const ITEM_ICON_ONLY_IMAGES = {
-  'op-1': '/pulin/memory-icon-op-1.png',
-  'op-2': '/pulin/memory-icon-op-2.png',
-  'op-3': '/pulin/memory-icon-op-3.png',
+  'op-1': '/pulin/memory-badge-op-1.png',
+  'op-2': '/pulin/memory-badge-op-2.png',
+  'op-3': '/pulin/memory-badge-op-3.png',
 }
 
 function GoldIcon({ name }) {
@@ -686,16 +682,6 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
                               alt={item.name}
                               draggable="false"
                             />
-                          ) : ITEM_ICON_ONLY_IMAGES[item.id] ? (
-                            <>
-                              <img
-                                className="pam-poster-icon-img"
-                                src={ITEM_ICON_ONLY_IMAGES[item.id]}
-                                alt=""
-                                draggable="false"
-                              />
-                              <b>{item.name}</b>
-                            </>
                           ) : (
                             <>
                               <GoldIcon name={item.icon} />

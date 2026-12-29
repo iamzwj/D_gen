@@ -673,15 +673,12 @@ export async function exportAnnualMemoryPng(data) {
     'eff-3': '/pulin/memory-badge-eff-3.png',
     'eff-4': '/pulin/memory-badge-eff-4.png',
     'eff-5': '/pulin/memory-badge-eff-5.png',
-  }
-  const ITEM_ICON_ONLY_IMAGES = {
-    'op-1': '/pulin/memory-icon-op-1.png',
-    'op-2': '/pulin/memory-icon-op-2.png',
-    'op-3': '/pulin/memory-icon-op-3.png',
+    'op-1': '/pulin/memory-badge-op-1.png',
+    'op-2': '/pulin/memory-badge-op-2.png',
+    'op-3': '/pulin/memory-badge-op-3.png',
   }
   const headImgs = {}
   const badgeImgs = {}
-  const iconOnlyImgs = {}
   let dividerRunnerImg = null
   let dividerWaveImg = null
   let footerRoadImg = null
@@ -691,9 +688,6 @@ export async function exportAnnualMemoryPng(data) {
     }),
     ...Object.entries(ITEM_BADGE_IMAGES).map(async ([k, src]) => {
       try { badgeImgs[k] = await loadImage(src) } catch { /* fallback to canvas icon */ }
-    }),
-    ...Object.entries(ITEM_ICON_ONLY_IMAGES).map(async ([k, src]) => {
-      try { iconOnlyImgs[k] = await loadImage(src) } catch { /* fallback to canvas icon */ }
     }),
     loadImage('/pulin/memory-divider-runner.png').then((img) => { dividerRunnerImg = img }).catch(() => {}),
     loadImage('/pulin/memory-divider-wave.png').then((img) => { dividerWaveImg = img }).catch(() => {}),
@@ -800,25 +794,6 @@ export async function exportAnnualMemoryPng(data) {
         const bw = bImg.width * sc
         const bh = bImg.height * sc
         ctx.drawImage(bImg, iconCx - bw / 2, rowY + (rowH - bh) / 2, bw, bh)
-      } else if (iconOnlyImgs[item.id]) {
-        const iImg = iconOnlyImgs[item.id]
-        const targetH = 54
-        const iw = (iImg.width / iImg.height) * targetH
-        ctx.drawImage(iImg, iconCx - iw / 2, rowY + rowH * 0.4 - targetH * 0.6, iw, targetH)
-        ctx.save()
-        ctx.translate(iconCx, rowY + rowH * 0.4 + 40)
-        ctx.transform(1, 0, -0.14, 1, 0, 0)
-        ctx.fillStyle = '#f8d998'
-        ctx.strokeStyle = '#f8d998'
-        ctx.lineWidth = 1.2
-        ctx.font = `900 36px ${SERIF_FONT}`
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)'
-        ctx.shadowBlur = 8
-        ctx.strokeText(item.name || '', 0, 0)
-        ctx.fillText(item.name || '', 0, 0)
-        ctx.restore()
       } else {
         drawVectorIcon(ctx, item.icon, iconCx, rowY + rowH * 0.4, '#f2cc85')
         ctx.fillStyle = '#ffe2a6'
