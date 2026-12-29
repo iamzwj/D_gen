@@ -474,10 +474,11 @@
 /* Real reference golden-wave + runner artwork divider between sections */
 .pam-poster-divider {
   position: relative;
-  margin: -10px -22px;
+  margin: -16px -22px;
   overflow: hidden;
   z-index: 1;
-  background: #0b1c37;
+  background: transparent;
+  pointer-events: none;
 }
 
 .pam-poster-divider img {
@@ -485,6 +486,8 @@
   width: 100%;
   height: auto;
   object-fit: cover;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
 }
 
 /* Section Card: Rounded navy translucent glass matching reference */
