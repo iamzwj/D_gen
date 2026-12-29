@@ -16,6 +16,18 @@ import './pulinAnnualMemory.css'
 const STORAGE_KEY = 'dgen-pulin-annual-memory-v3'
 const LEGACY_STORAGE_KEYS = ['dgen-pulin-annual-memory-v2', 'dgen-pulin-annual-memory-v1']
 
+const SECTION_HEADER_IMAGES = {
+  glory: '/pulin/memory-head-01.png',
+  talent: '/pulin/memory-head-02.png',
+}
+
+const ITEM_BADGE_IMAGES = {
+  'glory-1': '/pulin/memory-badge-glory-1.png',
+  'glory-2': '/pulin/memory-badge-glory-2.png',
+  'glory-3': '/pulin/memory-badge-glory-3.png',
+  'glory-4': '/pulin/memory-badge-glory-4.png',
+}
+
 function GoldIcon({ name }) {
   const gradId = `pam-gold-${name}`
   return (
@@ -410,14 +422,36 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
                   {idx > 0 && <WaveDivider />}
                   <section className="pam-poster-section">
                     <div className="pam-poster-section-head">
-                      <em>{section.num}</em>
-                      <strong>{section.title}</strong>
+                      {SECTION_HEADER_IMAGES[section.id] ? (
+                        <img
+                          className="pam-poster-head-img"
+                          src={SECTION_HEADER_IMAGES[section.id]}
+                          alt={`${section.num}${section.title}`}
+                          draggable="false"
+                        />
+                      ) : (
+                        <>
+                          <em>{section.num}</em>
+                          <strong>{section.title}</strong>
+                        </>
+                      )}
                     </div>
                     {section.items.map((item) => (
                       <div className="pam-poster-item" key={item.id}>
                         <div className="pam-poster-item-left">
-                          <GoldIcon name={item.icon} />
-                          <b>{item.name}</b>
+                          {ITEM_BADGE_IMAGES[item.id] ? (
+                            <img
+                              className="pam-poster-badge-img"
+                              src={ITEM_BADGE_IMAGES[item.id]}
+                              alt={item.name}
+                              draggable="false"
+                            />
+                          ) : (
+                            <>
+                              <GoldIcon name={item.icon} />
+                              <b>{item.name}</b>
+                            </>
+                          )}
                         </div>
                         <div className="pam-poster-item-right">
                           {item.headline?.trim() && <strong>{item.headline}</strong>}

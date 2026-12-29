@@ -639,6 +639,28 @@ export async function exportAnnualMemoryPng(data) {
     ctx.restore()
   }
 
+  // Preload transparent original header & badge PNGs
+  const SECTION_HEADER_IMAGES = {
+    glory: '/pulin/memory-head-01.png',
+    talent: '/pulin/memory-head-02.png',
+  }
+  const ITEM_BADGE_IMAGES = {
+    'glory-1': '/pulin/memory-badge-glory-1.png',
+    'glory-2': '/pulin/memory-badge-glory-2.png',
+    'glory-3': '/pulin/memory-badge-glory-3.png',
+    'glory-4': '/pulin/memory-badge-glory-4.png',
+  }
+  const headImgs = {}
+  const badgeImgs = {}
+  await Promise.all([
+    ...Object.entries(SECTION_HEADER_IMAGES).map(async ([k, src]) => {
+      try { headImgs[k] = await loadImage(src) } catch { /* fallback to canvas text */ }
+    }),
+    ...Object.entries(ITEM_BADGE_IMAGES).map(async ([k, src]) => {
+      try { badgeImgs[k] = await loadImage(src) } catch { /* fallback to canvas icon */ }
+    }),
+  ])
+
   // Load the real fixed divider artwork once
   let dividerImg = null
   try {
@@ -668,27 +690,34 @@ export async function exportAnnualMemoryPng(data) {
     ctx.lineWidth = 1.5
     ctx.stroke()
 
-    // Section heading e.g. "01 荣耀"
-    ctx.save()
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    const numStr = String(section.num || '')
-    const titleStr = String(section.title || '')
-    ctx.font = `italic 900 68px ${SERIF_FONT}`
-    const nW = ctx.measureText(numStr).width
-    ctx.font = `700 58px ${SERIF_FONT}`
-    const tW = ctx.measureText(titleStr).width
-    const headX = (W - (nW + 14 + tW)) / 2
-    ctx.textAlign = 'left'
-    const headGrad = ctx.createLinearGradient(0, cursorY + 34, 0, cursorY + 102)
-    headGrad.addColorStop(0, '#ffe8b3')
-    headGrad.addColorStop(1, '#cf9945')
-    ctx.fillStyle = headGrad
-    ctx.font = `italic 900 68px ${SERIF_FONT}`
-    ctx.fillText(numStr, headX, cursorY + 72)
-    ctx.font = `700 58px ${SERIF_FONT}`
-    ctx.fillText(titleStr, headX + nW + 14, cursorY + 72)
-    ctx.restore()
+    // Section heading e.g. "01荣耀" — prefer original transparent calligraphy PNG
+    if (headImgs[section.id]) {
+      const hImg = headImgs[section.id]
+      const targetH = 90
+      const targetW = (hImg.width / hImg.height) * targetH
+      ctx.drawImage(hImg, (W - targetW) / 2, cursorY + 26, targetW, targetH)
+    } else {
+      ctx.save()
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const numStr = String(section.num || '')
+      const titleStr = String(section.title || '')
+      ctx.font = `italic 900 68px ${SERIF_FONT}`
+      const nW = ctx.measureText(numStr).width
+      ctx.font = `700 58px ${SERIF_FONT}`
+      const tW = ctx.measureText(titleStr).width
+      const headX = (W - (nW + 14 + tW)) / 2
+      ctx.textAlign = 'left'
+      const headGrad = ctx.createLinearGradient(0, cursorY + 34, 0, cursorY + 102)
+      headGrad.addColorStop(0, '#ffe8b3')
+      headGrad.addColorStop(1, '#cf9945')
+      ctx.fillStyle = headGrad
+      ctx.font = `italic 900 68px ${SERIF_FONT}`
+      ctx.fillText(numStr, headX, cursorY + 72)
+      ctx.font = `700 58px ${SERIF_FONT}`
+      ctx.fillText(titleStr, headX + nW + 14, cursorY + 72)
+      ctx.restore()
+    }
 
     // Rows
     let rowY = cursorY + 122
@@ -716,14 +745,24 @@ export async function exportAnnualMemoryPng(data) {
       ctx.lineTo(CARD_X + LEFT_COL_W + 16, rowY + rowH - 24)
       ctx.stroke()
 
-      // Left icon + item name
-      const iconCx = CARD_X + 32 + LEFT_COL_W / 2
-      drawVectorIcon(ctx, item.icon, iconCx, rowY + rowH * 0.4, '#f2cc85')
-      ctx.fillStyle = '#ffe2a6'
-      ctx.font = `700 32px ${SERIF_FONT}`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText(item.name || '', iconCx, rowY + rowH * 0.4 + 44)
+      // Left icon + item name — prefer original transparent badge PNG
+      const iconCx = CARD_X + LEFT_COL_W / 2 + 8
+      if (badgeImgs[item.id]) {
+        const bImg = badgeImgs[item.id]
+        const maxW = 196
+        const maxH = rowH - 28
+        const sc = Math.min(maxW / bImg.width, maxH / bImg.height)
+        const bw = bImg.width * sc
+        const bh = bImg.height * sc
+        ctx.drawImage(bImg, iconCx - bw / 2, rowY + (rowH - bh) / 2, bw, bh)
+      } else {
+        drawVectorIcon(ctx, item.icon, iconCx, rowY + rowH * 0.4, '#f2cc85')
+        ctx.fillStyle = '#ffe2a6'
+        ctx.font = `700 32px ${SERIF_FONT}`
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(item.name || '', iconCx, rowY + rowH * 0.4 + 44)
+      }
 
       // Right headline & detail
       ctx.textAlign = 'left'

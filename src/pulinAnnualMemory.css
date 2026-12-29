@@ -531,6 +531,20 @@
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
 }
 
+.pam-poster-head-img {
+  display: block;
+  height: 48px;
+  width: auto;
+  margin: 0 auto;
+}
+
+.pam-poster-badge-img {
+  display: block;
+  width: 96px;
+  height: auto;
+  margin: 0 auto;
+}
+
 .pam-poster-item {
   position: relative;
   display: grid;
