@@ -1,441 +1,240 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import GlobalBackground from '../GlobalBackground.jsx'
 import './autoDeployDeck.css'
 
-function CommanderDiagram() {
+function FigFourParts() {
   return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 01 · ROLE DIVISION</span>
-        <span>人负责指挥与搭轨道 · AI 负责写代码</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 500 280" role="img" aria-label="人指挥与 AI 自动闭环分工图">
+    <figure className="mag-figure">
+      <figcaption className="mag-figcaption">FIG. 01 — 本地单机文件 vs 完整可访问网站的四块拼图</figcaption>
+      <svg className="mag-svg" viewBox="0 0 780 112" role="img" aria-label="网页运行四个必备部分流向图">
         <defs>
-          <marker id="a1-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-          <marker id="a1-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#f5b963" />
-          </marker>
-        </defs>
-
-        <rect x="24" y="16" width="452" height="54" fill="rgba(245,185,99,0.12)" stroke="#f5b963" strokeWidth="1.4" />
-        <text x="42" y="38" fill="#ffd99e" fontSize="11" fontFamily="monospace">HUMAN · 人的指挥层</text>
-        <text x="42" y="58" fill="#ffffff" fontSize="15" fontWeight="700">提需求  ·  搭联动逻辑  ·  验收结果</text>
-
-        <line x1="250" y1="70" x2="250" y2="98" stroke="#f5b963" strokeWidth="1.5" strokeDasharray="3 3" markerEnd="url(#a1-g)" />
-
-        <rect x="24" y="102" width="132" height="122" fill="rgba(0,127,255,0.11)" stroke="rgba(147,197,255,0.45)" />
-        <text x="38" y="128" fill="#93c5ff" fontSize="11" fontFamily="monospace">01 LOCAL</text>
-        <text x="38" y="156" fill="#ffffff" fontSize="15.5" fontWeight="700">本地写代码</text>
-        <text x="38" y="182" fill="#c6cbd6" fontSize="12.5">Vibe Coding</text>
-        <text x="38" y="204" fill="#858c9b" fontSize="11.5">AI 完成编码</text>
-
-        <line x1="156" y1="163" x2="184" y2="163" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a1-b)" />
-
-        <rect x="188" y="102" width="132" height="122" fill="rgba(0,127,255,0.18)" stroke="#4589ff" strokeWidth="1.4" />
-        <text x="202" y="128" fill="#93c5ff" fontSize="11" fontFamily="monospace">02 GITHUB</text>
-        <text x="202" y="156" fill="#ffffff" fontSize="15.5" fontWeight="700">自动推送</text>
-        <text x="202" y="182" fill="#c2deff" fontSize="12.5">云端源文件库</text>
-        <text x="202" y="204" fill="#ffd99e" fontSize="11.5">main 触发发布</text>
-
-        <line x1="320" y1="163" x2="348" y2="163" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a1-b)" />
-
-        <rect x="352" y="102" width="124" height="122" fill="rgba(0,127,255,0.18)" stroke="#4589ff" strokeWidth="1.4" />
-        <text x="366" y="128" fill="#93c5ff" fontSize="11" fontFamily="monospace">03 SERVER</text>
-        <text x="366" y="156" fill="#ffffff" fontSize="15.5" fontWeight="700">自动部署</text>
-        <text x="366" y="182" fill="#c2deff" fontSize="12.5">24h 云服务器</text>
-        <text x="366" y="204" fill="#858c9b" fontSize="11.5">随时公开访问</text>
-
-        <text x="250" y="256" textAnchor="middle" fill="#93c5ff" fontSize="12" fontFamily="monospace">
-          ─── 一次搭通自动链路，后续改功能全程免人工传文件 ───
-        </text>
-      </svg>
-    </div>
-  )
-}
-
-function FourPiecesDiagram() {
-  return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 02 · FOUR BUILDING BLOCKS</span>
-        <span>本地 HTML（仅自己可见） vs 完整网站四件套（全网随时访问）</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 880 156" role="img" aria-label="网页运行四个必备部分逻辑图">
-        <defs>
-          <marker id="a2-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-          <marker id="a2-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#f5b963" />
-          </marker>
-        </defs>
-
-        <rect x="16" y="18" width="182" height="120" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.18)" strokeDasharray="4 4" />
-        <text x="30" y="44" fill="#858c9b" fontSize="11" fontFamily="monospace">LOCAL FILE</text>
-        <text x="30" y="72" fill="#c6cbd6" fontSize="15" fontWeight="700">本地单机 HTML</text>
-        <text x="30" y="98" fill="#858c9b" fontSize="12.5">只能自己浏览器打开</text>
-        <text x="30" y="120" fill="#ffd99e" fontSize="12.5" fontWeight="600">× 别人无法访问</text>
-
-        <rect x="232" y="24" width="136" height="108" fill="rgba(0,127,255,0.10)" stroke="rgba(147,197,255,0.42)" />
-        <text x="246" y="50" fill="#93c5ff" fontSize="11" fontFamily="monospace">01 写代码</text>
-        <text x="246" y="78" fill="#ffffff" fontSize="15.5" fontWeight="700">Vibe Coding</text>
-        <text x="246" y="106" fill="#858c9b" fontSize="12.5">AI 轻松生成</text>
-
-        <line x1="368" y1="78" x2="398" y2="78" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#a2-b)" />
-
-        <rect x="402" y="24" width="144" height="108" fill="rgba(0,127,255,0.18)" stroke="#4589ff" strokeWidth="1.4" />
-        <text x="416" y="50" fill="#93c5ff" fontSize="11" fontFamily="monospace">02 存源文件</text>
-        <text x="416" y="78" fill="#ffffff" fontSize="15.5" fontWeight="700">GitHub 代码库</text>
-        <text x="416" y="106" fill="#c2deff" fontSize="12.5">免费 · 跨设备编辑</text>
-
-        <line x1="546" y1="78" x2="576" y2="78" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#a2-b)" />
-
-        <rect x="580" y="24" width="144" height="108" fill="rgba(0,127,255,0.18)" stroke="#4589ff" strokeWidth="1.4" />
-        <text x="594" y="50" fill="#93c5ff" fontSize="11" fontFamily="monospace">03 24h 在线电脑</text>
-        <text x="594" y="78" fill="#ffffff" fontSize="15.5" fontWeight="700">云服务器</text>
-        <text x="594" y="106" fill="#ffd99e" fontSize="12.5">约 99 元/年</text>
-
-        <line x1="754" y1="78" x2="728" y2="78" stroke="#f5b963" strokeWidth="1.8" markerEnd="url(#a2-g)" />
-
-        <rect x="758" y="24" width="106" height="108" fill="rgba(245,185,99,0.10)" stroke="#f5b963" />
-        <text x="772" y="50" fill="#ffd99e" fontSize="11" fontFamily="monospace">04 入口</text>
-        <text x="772" y="78" fill="#ffffff" fontSize="15.5" fontWeight="700">域名</text>
-        <text x="772" y="106" fill="#c6cbd6" fontSize="12">可拆子域名</text>
-      </svg>
-    </div>
-  )
-}
-
-function RelayComparisonDiagram() {
-  return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 03 · TWO AUTOMATED LINKS</span>
-        <span>从平台云托管 → 自己的三端自动联动</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 620 245" role="img" aria-label="平台云托管与独立两段联动对比图">
-        <defs>
-          <marker id="a3-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <marker id="m-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
           </marker>
         </defs>
 
-        <rect x="18" y="18" width="584" height="58" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.16)" />
-        <text x="34" y="42" fill="#858c9b" fontSize="11" fontFamily="monospace">平台云模式（如 WorkBuddy）</text>
-        <text x="34" y="63" fill="#c6cbd6" fontSize="13.5">源文件与运行都在平台云上 —— 试手很方便，但做自己的独立项目不够自由</text>
+        <rect x="1" y="8" width="158" height="96" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.22)" strokeDasharray="4 4" />
+        <text x="16" y="34" fill="#7e8796" fontSize="11" fontFamily="monospace">仅在本地</text>
+        <text x="16" y="60" fill="#bcc4d0" fontSize="14" fontWeight="600">单机 HTML 文件</text>
+        <text x="16" y="84" fill="#7e8796" fontSize="12">别人无法通过链接访问</text>
 
-        <text x="18" y="108" fill="#ffd99e" fontSize="11.5" fontFamily="monospace">独立项目模式 · 今天要打通的“两段自动接力”</text>
+        <rect x="189" y="8" width="130" height="96" fill="rgba(69,137,255,0.08)" stroke="rgba(142,192,255,0.42)" />
+        <text x="204" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">01 写代码</text>
+        <text x="204" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">Vibe Coding</text>
+        <text x="204" y="84" fill="#bcc4d0" fontSize="12">AI 生成，最简单</text>
 
-        <rect x="18" y="124" width="146" height="96" fill="rgba(0,127,255,0.10)" stroke="rgba(147,197,255,0.45)" />
-        <text x="32" y="152" fill="#93c5ff" fontSize="11" fontFamily="monospace">LOCAL</text>
-        <text x="32" y="180" fill="#ffffff" fontSize="15.5" fontWeight="700">本地写代码</text>
-        <text x="32" y="203" fill="#858c9b" fontSize="12">Vibe Coding</text>
+        <line x1="319" y1="56" x2="345" y2="56" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr)" />
 
-        <line x1="164" y1="172" x2="234" y2="172" stroke="#4589ff" strokeWidth="2.2" markerEnd="url(#a3-b)" />
-        <rect x="169" y="138" width="62" height="22" fill="rgba(245,185,99,0.18)" stroke="#f5b963" />
-        <text x="200" y="153" textAnchor="middle" fill="#ffd99e" fontSize="11" fontWeight="700">联动 ①</text>
-        <text x="200" y="194" textAnchor="middle" fill="#c2deff" fontSize="11.5" fontWeight="600">自动推送</text>
+        <rect x="349" y="8" width="134" height="96" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
+        <text x="364" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">02 存源文件</text>
+        <text x="364" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">GitHub 代码库</text>
+        <text x="364" y="84" fill="#bcc4d0" fontSize="12">免费 · 跨设备编辑</text>
 
-        <rect x="238" y="124" width="146" height="96" fill="rgba(0,127,255,0.18)" stroke="#4589ff" strokeWidth="1.5" />
-        <text x="252" y="152" fill="#93c5ff" fontSize="11" fontFamily="monospace">GITHUB</text>
-        <text x="252" y="180" fill="#ffffff" fontSize="15.5" fontWeight="700">自己的代码库</text>
-        <text x="252" y="203" fill="#c2deff" fontSize="12">存源文件</text>
+        <line x1="483" y1="56" x2="509" y2="56" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr)" />
 
-        <line x1="384" y1="172" x2="454" y2="172" stroke="#4589ff" strokeWidth="2.2" markerEnd="url(#a3-b)" />
-        <rect x="389" y="138" width="62" height="22" fill="rgba(245,185,99,0.18)" stroke="#f5b963" />
-        <text x="420" y="153" textAnchor="middle" fill="#ffd99e" fontSize="11" fontWeight="700">联动 ②</text>
-        <text x="420" y="194" textAnchor="middle" fill="#c2deff" fontSize="11.5" fontWeight="600">自动部署</text>
+        <rect x="513" y="8" width="134" height="96" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
+        <text x="528" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">03 24h 在线主机</text>
+        <text x="528" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">云服务器</text>
+        <text x="528" y="84" fill="#8ec0ff" fontSize="12">约 99 元/年</text>
 
-        <rect x="458" y="124" width="144" height="96" fill="rgba(0,127,255,0.18)" stroke="#4589ff" strokeWidth="1.5" />
-        <text x="472" y="152" fill="#93c5ff" fontSize="11" fontFamily="monospace">SERVER</text>
-        <text x="472" y="180" fill="#ffffff" fontSize="15.5" fontWeight="700">自己的服务器</text>
-        <text x="472" y="203" fill="#c2deff" fontSize="12">24h 在线生效</text>
+        <line x1="675" y1="56" x2="651" y2="56" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr)" />
+
+        <rect x="679" y="8" width="100" height="96" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.28)" />
+        <text x="694" y="34" fill="#8ec0ff" fontSize="11" fontFamily="monospace">04 入口</text>
+        <text x="694" y="60" fill="#ffffff" fontSize="14.5" fontWeight="700">域名</text>
+        <text x="694" y="84" fill="#7e8796" fontSize="12">下期展开</text>
       </svg>
-    </div>
+    </figure>
   )
 }
 
-function MultiToolSyncDiagram() {
+function FigThreePartLinkage() {
   return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 04 · MULTI-TOOL SYNC</span>
-        <span>Codex / Antigravity 随时切换 · 读写同一份仓库资产</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 600 246" role="img" aria-label="多 AI 工具共享本地目录与 GitHub 同步图">
+    <figure className="mag-figure">
+      <figcaption className="mag-figcaption">FIG. 02 — 多 AI 工具共用本地目录，并通过两段自动联动直达云服务器</figcaption>
+      <svg className="mag-svg" viewBox="0 0 780 156" role="img" aria-label="多 AI 工具读写本地目录并自动联动 GitHub 与云服务器">
         <defs>
-          <marker id="a4-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <marker id="m-arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
           </marker>
         </defs>
 
-        <rect x="18" y="20" width="162" height="54" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.22)" />
-        <text x="32" y="53" fill="#c6cbd6" fontSize="15" fontWeight="600">之前多用：Codex</text>
+        <rect x="1" y="10" width="146" height="40" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.24)" />
+        <text x="16" y="35" fill="#bcc4d0" fontSize="13.5">之前多用：Codex</text>
 
-        <rect x="18" y="94" width="162" height="58" fill="rgba(0,127,255,0.20)" stroke="#4589ff" strokeWidth="1.5" />
-        <text x="32" y="129" fill="#ffffff" fontSize="15" fontWeight="700">现在多用：Antigravity</text>
+        <rect x="1" y="58" width="146" height="40" fill="rgba(69,137,255,0.18)" stroke="#4589ff" />
+        <text x="16" y="83" fill="#ffffff" fontSize="13.5" fontWeight="700">现在多用：Antigravity</text>
 
-        <rect x="18" y="172" width="162" height="54" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.18)" strokeDasharray="4 3" />
-        <text x="32" y="205" fill="#858c9b" fontSize="14.5" fontWeight="600">未来更强的新 AI…</text>
+        <rect x="1" y="106" width="146" height="40" fill="rgba(15,17,23,0.5)" stroke="rgba(255,255,255,0.18)" strokeDasharray="4 3" />
+        <text x="16" y="131" fill="#7e8796" fontSize="13">未来新 AI 工具…</text>
 
-        <line x1="180" y1="47" x2="228" y2="102" stroke="#4589ff" strokeWidth="1.5" markerEnd="url(#a4-b)" />
-        <line x1="180" y1="123" x2="228" y2="123" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a4-b)" />
-        <line x1="180" y1="199" x2="228" y2="144" stroke="#4589ff" strokeWidth="1.5" markerEnd="url(#a4-b)" />
+        <line x1="147" y1="30" x2="188" y2="66" stroke="#4589ff" strokeWidth="1.3" markerEnd="url(#m-arr2)" />
+        <line x1="147" y1="78" x2="188" y2="78" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#m-arr2)" />
+        <line x1="147" y1="126" x2="188" y2="90" stroke="#4589ff" strokeWidth="1.3" markerEnd="url(#m-arr2)" />
 
-        <rect x="232" y="52" width="166" height="142" fill="rgba(245,185,99,0.10)" stroke="#f5b963" strokeWidth="1.4" />
-        <text x="248" y="82" fill="#ffd99e" fontSize="11" fontFamily="monospace">LOCAL FOLDER</text>
-        <text x="248" y="110" fill="#ffffff" fontSize="15.5" fontWeight="700">同一本地项目目录</text>
-        <text x="248" y="140" fill="#ffd99e" fontSize="13" fontWeight="600">+ 仓库内项目规则文件</text>
-        <text x="248" y="168" fill="#c6cbd6" fontSize="12">新工具打开即读懂规范</text>
+        <rect x="192" y="28" width="150" height="100" fill="rgba(15,17,23,0.55)" stroke="rgba(255,255,255,0.34)" />
+        <text x="206" y="55" fill="#8ec0ff" fontSize="11" fontFamily="monospace">本地电脑</text>
+        <text x="206" y="81" fill="#ffffff" fontSize="15" fontWeight="700">同一项目文件夹</text>
+        <text x="206" y="106" fill="#bcc4d0" fontSize="12">+ 仓库内规则说明文件</text>
 
-        <line x1="402" y1="110" x2="444" y2="110" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#a4-b)" />
-        <line x1="444" y1="138" x2="402" y2="138" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#a4-b)" />
-        <text x="423" y="101" textAnchor="middle" fill="#93c5ff" fontSize="10.5" fontFamily="monospace">push</text>
-        <text x="423" y="155" textAnchor="middle" fill="#93c5ff" fontSize="10.5" fontFamily="monospace">pull</text>
+        <line x1="342" y1="78" x2="432" y2="78" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr2)" />
+        <text x="387" y="66" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontWeight="600">联动 ① 自动推送</text>
+        <text x="387" y="97" textAnchor="middle" fill="#7e8796" fontSize="11">pull / push 同步</text>
 
-        <rect x="448" y="52" width="134" height="142" fill="rgba(0,127,255,0.18)" stroke="#4589ff" strokeWidth="1.5" />
-        <text x="462" y="82" fill="#93c5ff" fontSize="11" fontFamily="monospace">SINGLE TRUTH</text>
-        <text x="462" y="110" fill="#ffffff" fontSize="15.5" fontWeight="700">GitHub 仓库</text>
-        <text x="462" y="140" fill="#c2deff" fontSize="12.5">唯一云端源文件</text>
-        <text x="462" y="168" fill="#ffd99e" fontSize="12.5" fontWeight="600">版本永远对齐</text>
+        <rect x="436" y="28" width="134" height="100" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
+        <text x="450" y="55" fill="#8ec0ff" fontSize="11" fontFamily="monospace">唯一源文件资产</text>
+        <text x="450" y="81" fill="#ffffff" fontSize="15" fontWeight="700">GitHub 代码库</text>
+        <text x="450" y="106" fill="#bcc4d0" fontSize="12">跨工具版本永远对齐</text>
+
+        <line x1="570" y1="78" x2="649" y2="78" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr2)" />
+        <text x="609" y="66" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontWeight="600">联动 ② 自动部署</text>
+
+        <rect x="653" y="28" width="126" height="100" fill="rgba(69,137,255,0.14)" stroke="#4589ff" />
+        <text x="667" y="55" fill="#8ec0ff" fontSize="11" fontFamily="monospace">线上运行环境</text>
+        <text x="667" y="81" fill="#ffffff" fontSize="15" fontWeight="700">云服务器</text>
+        <text x="667" y="106" fill="#bcc4d0" fontSize="12">正式网页自动更新</text>
       </svg>
-    </div>
+    </figure>
   )
 }
 
-function LocalToGithubDiagram() {
+function FigLocalToGithub() {
   return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 05 · TOKEN AUTH &amp; MAIN BRANCH</span>
-        <span>本机免密通行证 → 自动推进 main 正式版发令枪</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 620 236" role="img" aria-label="本地免密凭证推送到 GitHub main 主分支图">
+    <figure className="mag-figure">
+      <figcaption className="mag-figcaption">FIG. 03 — 第一段联动原理：本机一次授权通行证 + main 正式版发令枪</figcaption>
+      <svg className="mag-svg" viewBox="0 0 780 128" role="img" aria-label="本地免密凭证推送到 GitHub main 分支流向图">
         <defs>
-          <marker id="a5-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
-          </marker>
-          <marker id="a5-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#f5b963" />
-          </marker>
-        </defs>
-
-        <rect x="18" y="20" width="224" height="196" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.2)" />
-        <text x="34" y="46" fill="#93c5ff" fontSize="11" fontFamily="monospace">本地电脑</text>
-
-        <rect x="34" y="60" width="192" height="62" fill="rgba(245,185,99,0.12)" stroke="#f5b963" />
-        <text x="48" y="84" fill="#ffd99e" fontSize="13.5" fontWeight="700">① 本机免密通行证 (Token)</text>
-        <text x="48" y="107" fill="#c6cbd6" fontSize="12">登录授权一次，后续免输密码</text>
-
-        <rect x="34" y="136" width="192" height="64" fill="rgba(0,127,255,0.12)" stroke="rgba(147,197,255,0.45)" />
-        <text x="48" y="160" fill="#ffffff" fontSize="13.5" fontWeight="600">AI 代执行命令：</text>
-        <text x="48" y="184" fill="#c2deff" fontSize="12.5" fontFamily="monospace">commit → push main</text>
-
-        <line x1="242" y1="150" x2="314" y2="150" stroke="#4589ff" strokeWidth="2.2" markerEnd="url(#a5-b)" />
-        <text x="278" y="139" textAnchor="middle" fill="#c2deff" fontSize="11.5" fontWeight="600">自动推送</text>
-
-        <rect x="318" y="20" width="284" height="196" fill="rgba(0,127,255,0.08)" stroke="#4589ff" strokeWidth="1.4" />
-        <text x="336" y="46" fill="#93c5ff" fontSize="11" fontFamily="monospace">GitHub 代码库分支</text>
-
-        <line x1="342" y1="82" x2="576" y2="82" stroke="rgba(255,255,255,0.25)" strokeWidth="2" strokeDasharray="5 4" />
-        <circle cx="380" cy="82" r="5" fill="#858c9b" />
-        <circle cx="456" cy="82" r="5" fill="#858c9b" />
-        <text x="342" y="68" fill="#858c9b" fontSize="12">草稿/测试分支（随便试，不触发上线）</text>
-
-        <rect x="336" y="112" width="248" height="88" fill="rgba(0,127,255,0.18)" stroke="#4589ff" />
-        <text x="352" y="138" fill="#ffd99e" fontSize="14" fontWeight="700">② main 主分支 = 正式上线版</text>
-        <line x1="352" y1="162" x2="516" y2="162" stroke="#4589ff" strokeWidth="3" />
-        <circle cx="384" cy="162" r="6" fill="#4589ff" />
-        <circle cx="448" cy="162" r="6" fill="#4589ff" />
-        <circle cx="510" cy="162" r="7" fill="#f5b963" stroke="#fff" strokeWidth="1.5" />
-        <line x1="520" y1="162" x2="568" y2="162" stroke="#f5b963" strokeWidth="2.2" markerEnd="url(#a5-g)" />
-        <text x="352" y="188" fill="#ffffff" fontSize="12">推进 main = 打响自动部署发令枪</text>
-      </svg>
-    </div>
-  )
-}
-
-function ActionsPipelineDiagram() {
-  return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 06 · GITHUB ACTIONS</span>
-        <span>云端免费临时电脑先完成打包 · 不卡自己的小服务器</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 620 216" role="img" aria-label="GitHub Actions 自动打包流程图">
-        <defs>
-          <marker id="a6-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <marker id="m-arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
           </marker>
         </defs>
 
-        <rect x="18" y="34" width="150" height="148" fill="rgba(0,127,255,0.12)" stroke="#4589ff" />
-        <text x="32" y="62" fill="#93c5ff" fontSize="11" fontFamily="monospace">01 TRIGGER</text>
-        <text x="32" y="92" fill="#ffffff" fontSize="15.5" fontWeight="700">main 有新代码</text>
-        <text x="32" y="122" fill="#c6cbd6" fontSize="12.5">自动唤醒仓库内的</text>
-        <text x="32" y="146" fill="#ffd99e" fontSize="12.5" fontFamily="monospace">workflow 脚本</text>
+        <rect x="1" y="8" width="250" height="112" fill="rgba(15,17,23,0.55)" stroke="rgba(255,255,255,0.3)" />
+        <text x="18" y="36" fill="#8ec0ff" fontSize="11" fontFamily="monospace">本地电脑（已办好一次登录授权）</text>
+        <text x="18" y="64" fill="#ffffff" fontSize="15" fontWeight="700">本机免密通行证（Token）</text>
+        <text x="18" y="92" fill="#bcc4d0" fontSize="12.5">AI 替你敲 commit 与 push，免每次输密码</text>
 
-        <line x1="168" y1="108" x2="208" y2="108" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a6-b)" />
+        <line x1="251" y1="64" x2="335" y2="64" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr3)" />
+        <text x="293" y="53" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontFamily="monospace">git push</text>
 
-        <rect x="212" y="22" width="222" height="172" fill="rgba(245,185,99,0.10)" stroke="#f5b963" strokeWidth="1.4" />
-        <text x="228" y="50" fill="#ffd99e" fontSize="11" fontFamily="monospace">02 GITHUB ACTIONS</text>
-        <text x="228" y="78" fill="#ffffff" fontSize="16" fontWeight="700">免费启动云端临时电脑</text>
-        <text x="228" y="110" fill="#c6cbd6" fontSize="13">· 云端编译打包出静态网页</text>
-        <text x="228" y="136" fill="#c6cbd6" fontSize="13">· 自动校验资源完整性</text>
-        <text x="228" y="170" fill="#ffd99e" fontSize="12.5" fontWeight="700">★ 零消耗 99 元小服务器内存</text>
+        <rect x="339" y="8" width="440" height="112" fill="rgba(69,137,255,0.08)" stroke="#4589ff" />
+        <line x1="362" y1="42" x2="570" y2="42" stroke="rgba(255,255,255,0.24)" strokeWidth="2" strokeDasharray="4 4" />
+        <circle cx="400" cy="42" r="4" fill="#7e8796" />
+        <circle cx="480" cy="42" r="4" fill="#7e8796" />
+        <text x="584" y="46" fill="#7e8796" fontSize="12">其他分支：草稿实验，不触发上线</text>
 
-        <line x1="434" y1="108" x2="474" y2="108" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a6-b)" />
-
-        <rect x="478" y="34" width="124" height="148" fill="rgba(0,127,255,0.18)" stroke="#4589ff" />
-        <text x="492" y="62" fill="#93c5ff" fontSize="11" fontFamily="monospace">03 READY</text>
-        <text x="492" y="92" fill="#ffffff" fontSize="15.5" fontWeight="700">打包产物就绪</text>
-        <text x="492" y="122" fill="#c2deff" fontSize="12.5">准备经 SSH</text>
-        <text x="492" y="146" fill="#c2deff" fontSize="12.5">送往云服务器</text>
+        <line x1="362" y1="86" x2="570" y2="86" stroke="#4589ff" strokeWidth="3" />
+        <circle cx="400" cy="86" r="5" fill="#4589ff" />
+        <circle cx="480" cy="86" r="5" fill="#4589ff" />
+        <circle cx="556" cy="86" r="6" fill="#ffffff" stroke="#4589ff" strokeWidth="2.5" />
+        <text x="584" y="82" fill="#ffffff" fontSize="13.5" fontWeight="700">main 主分支：正式上线版</text>
+        <text x="584" y="102" fill="#8ec0ff" fontSize="12">推进 main = 拍板定稿，触发部署</text>
       </svg>
-    </div>
+    </figure>
   )
 }
 
-function SshSecurityDiagram() {
+function FigGithubToServer() {
   return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 07 · SSH &amp; SECRETS VAULT</span>
-        <span>服务器装“公钥门锁” · GitHub 保险箱锁“私钥钥匙”</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 640 236" role="img" aria-label="SSH 公钥门锁与 GitHub Secrets 私钥保险箱连接图">
+    <figure className="mag-figure">
+      <figcaption className="mag-figcaption">FIG. 04 — 第二段联动原理：Actions 云端打包 → Secrets 取私钥 → SSH 连上云服务器</figcaption>
+      <svg className="mag-svg" viewBox="0 0 780 136" role="img" aria-label="GitHub Actions 云端打包并通过 SSH 私钥同步到云服务器">
         <defs>
-          <marker id="a7-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M 0 1 L 9 5 L 0 9 z" fill="#f5b963" />
-          </marker>
-        </defs>
-
-        <rect x="18" y="18" width="234" height="72" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.2)" />
-        <text x="34" y="43" fill="#858c9b" fontSize="11" fontFamily="monospace">普通代码文件（可公开）</text>
-        <text x="34" y="69" fill="#93c5ff" fontSize="13.5" fontWeight="600">✓ 绝不写任何密码或私钥</text>
-
-        <line x1="18" y1="104" x2="252" y2="104" stroke="#f5b963" strokeDasharray="4 4" />
-
-        <rect x="18" y="118" width="234" height="100" fill="rgba(245,185,99,0.13)" stroke="#f5b963" strokeWidth="1.5" />
-        <text x="34" y="144" fill="#ffd99e" fontSize="11" fontFamily="monospace">GitHub Secrets 密码保险箱</text>
-        <text x="34" y="172" fill="#ffffff" fontSize="15" fontWeight="700">存：SSH 私钥（钥匙）</text>
-        <text x="34" y="198" fill="#c6cbd6" fontSize="12.5">+ 各类 API Key 敏感配置</text>
-
-        <rect x="276" y="136" width="130" height="64" fill="rgba(0,127,255,0.18)" stroke="#4589ff" />
-        <text x="341" y="164" textAnchor="middle" fill="#c2deff" fontSize="13.5" fontWeight="700">SSH 加密通道</text>
-        <text x="341" y="185" textAnchor="middle" fill="#c6cbd6" fontSize="11.5">远程传文件 + 重启</text>
-        <line x1="252" y1="168" x2="276" y2="168" stroke="#f5b963" strokeWidth="2" />
-        <line x1="406" y1="168" x2="432" y2="168" stroke="#f5b963" strokeWidth="2" markerEnd="url(#a7-g)" />
-
-        <rect x="436" y="34" width="186" height="184" fill="rgba(0,127,255,0.13)" stroke="#4589ff" strokeWidth="1.5" />
-        <text x="452" y="62" fill="#93c5ff" fontSize="11" fontFamily="monospace">腾讯云服务器</text>
-        <text x="452" y="90" fill="#ffffff" fontSize="16" fontWeight="700">24h 在线主机</text>
-
-        <rect x="452" y="110" width="154" height="58" fill="rgba(245,185,99,0.13)" stroke="#f5b963" />
-        <text x="464" y="135" fill="#ffd99e" fontSize="13.5" fontWeight="700">装：SSH 公钥（门锁）</text>
-        <text x="464" y="156" fill="#c6cbd6" fontSize="12">钥匙对上自动放行</text>
-
-        <text x="452" y="198" fill="#93c5ff" fontSize="13" fontWeight="600">→ 接收新网页立即生效</text>
-      </svg>
-    </div>
-  )
-}
-
-function EndToEndPipelineDiagram() {
-  return (
-    <div className="ed-diagram-box">
-      <div className="ed-diagram-caption">
-        <span>FIG. 08 · 2-MINUTE FULL LOOP</span>
-        <span>人只管第 1 步提需求 · 第 2–5 步全自动接力上线</span>
-      </div>
-      <svg className="ed-svg" viewBox="0 0 960 126" role="img" aria-label="五步自动接力全流程图">
-        <defs>
-          <marker id="a8-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+          <marker id="m-arr4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
           </marker>
         </defs>
 
-        <line x1="214" y1="16" x2="940" y2="16" stroke="#4589ff" strokeWidth="1.2" />
-        <text x="577" y="12" textAnchor="middle" fill="#93c5ff" fontSize="10.5" fontFamily="monospace">
-          AUTO PIPELINE · 第 2–5 步后台全自动完成（零人工登服务器）
-        </text>
+        <rect x="1" y="8" width="214" height="120" fill="rgba(69,137,255,0.10)" stroke="#4589ff" />
+        <text x="16" y="35" fill="#8ec0ff" fontSize="11" fontFamily="monospace">01 GITHUB ACTIONS</text>
+        <text x="16" y="63" fill="#ffffff" fontSize="15" fontWeight="700">免费云端临时电脑打包</text>
+        <text x="16" y="89" fill="#bcc4d0" fontSize="12">盯住 main 更新，自动编译网页</text>
+        <text x="16" y="110" fill="#8ec0ff" fontSize="12">不消耗 99 元小服务器内存</text>
 
-        <rect x="16" y="28" width="166" height="82" fill="rgba(245,185,99,0.14)" stroke="#f5b963" strokeWidth="1.4" />
-        <text x="28" y="52" fill="#ffd99e" fontSize="11" fontFamily="monospace">01 人提需求</text>
-        <text x="28" y="78" fill="#ffffff" fontSize="14.5" fontWeight="700">本地 Vibe Coding</text>
-        <text x="28" y="98" fill="#c6cbd6" fontSize="11.5">AI 改代码 + 本地自检</text>
+        <line x1="215" y1="68" x2="261" y2="68" stroke="#4589ff" strokeWidth="1.8" markerEnd="url(#m-arr4)" />
 
-        <line x1="182" y1="69" x2="208" y2="69" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a8-b)" />
+        <rect x="265" y="8" width="216" height="120" fill="rgba(15,17,23,0.55)" stroke="rgba(255,255,255,0.34)" />
+        <text x="280" y="35" fill="#8ec0ff" fontSize="11" fontFamily="monospace">02 GITHUB SECRETS 保险箱</text>
+        <text x="280" y="63" fill="#ffffff" fontSize="15" fontWeight="700">取出 SSH 私钥（钥匙）</text>
+        <text x="280" y="89" fill="#bcc4d0" fontSize="12">所有私钥与 API 密码锁在后台</text>
+        <text x="280" y="110" fill="#8ec0ff" fontSize="12">代码文件里零密码，公开也安全</text>
 
-        <rect x="212" y="28" width="166" height="82" fill="rgba(0,127,255,0.13)" stroke="#4589ff" />
-        <text x="224" y="52" fill="#93c5ff" fontSize="11" fontFamily="monospace">02 本机通行证</text>
-        <text x="224" y="78" fill="#ffffff" fontSize="14.5" fontWeight="700">自动 push 到 main</text>
-        <text x="224" y="98" fill="#c6cbd6" fontSize="11.5">进入正式版主分支</text>
+        <line x1="481" y1="68" x2="561" y2="68" stroke="#4589ff" strokeWidth="2" markerEnd="url(#m-arr4)" />
+        <text x="521" y="56" textAnchor="middle" fill="#8ec0ff" fontSize="11.5" fontWeight="600">SSH 通道</text>
+        <text x="521" y="87" textAnchor="middle" fill="#7e8796" fontSize="11">加密传输</text>
 
-        <line x1="378" y1="69" x2="404" y2="69" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a8-b)" />
-
-        <rect x="408" y="28" width="166" height="82" fill="rgba(0,127,255,0.13)" stroke="#4589ff" />
-        <text x="420" y="52" fill="#93c5ff" fontSize="11" fontFamily="monospace">03 GitHub Actions</text>
-        <text x="420" y="78" fill="#ffffff" fontSize="14.5" fontWeight="700">云端自动打包</text>
-        <text x="420" y="98" fill="#c6cbd6" fontSize="11.5">编译静态网页产物</text>
-
-        <line x1="574" y1="69" x2="600" y2="69" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a8-b)" />
-
-        <rect x="604" y="28" width="166" height="82" fill="rgba(0,127,255,0.13)" stroke="#4589ff" />
-        <text x="616" y="52" fill="#93c5ff" fontSize="11" fontFamily="monospace">04 Secrets + SSH</text>
-        <text x="616" y="78" fill="#ffffff" fontSize="14.5" fontWeight="700">加密增量同步</text>
-        <text x="616" y="98" fill="#c6cbd6" fontSize="11.5">取私钥连腾讯云传文件</text>
-
-        <line x1="770" y1="69" x2="796" y2="69" stroke="#4589ff" strokeWidth="2" markerEnd="url(#a8-b)" />
-
-        <rect x="800" y="28" width="144" height="82" fill="rgba(0,127,255,0.24)" stroke="#93c5ff" strokeWidth="1.5" />
-        <text x="812" y="52" fill="#ffd99e" fontSize="11" fontFamily="monospace">05 LIVE</text>
-        <text x="812" y="78" fill="#ffffff" fontSize="14.5" fontWeight="700">上线 &amp; 健康自检</text>
-        <text x="812" y="98" fill="#c2deff" fontSize="11.5">打开网址即最新版</text>
+        <rect x="565" y="8" width="214" height="120" fill="rgba(69,137,255,0.16)" stroke="#4589ff" />
+        <text x="580" y="35" fill="#8ec0ff" fontSize="11" fontFamily="monospace">03 腾讯云服务器</text>
+        <text x="580" y="63" fill="#ffffff" fontSize="15" fontWeight="700">核对 SSH 公钥（门锁）</text>
+        <text x="580" y="89" fill="#bcc4d0" fontSize="12">门锁对上钥匙，自动放行新文件</text>
+        <text x="580" y="110" fill="#ffffff" fontSize="12" fontWeight="600">→ 刷新服务，网页立即更新</text>
       </svg>
-    </div>
+    </figure>
   )
 }
 
-const NAV_ITEMS = [
-  { id: 'cover', label: '封面' },
-  { id: 'ch-01', label: '01' },
-  { id: 'ch-02', label: '02' },
-  { id: 'ch-03', label: '03' },
-  { id: 'ch-04', label: '04' },
-  { id: 'ch-05', label: '05' },
-  { id: 'ch-06', label: '06' },
-  { id: 'ch-07', label: '07' },
-  { id: 'ch-08', label: '08' },
-  { id: 'ch-09', label: '09' },
+function FigFiveStepTimeline() {
+  return (
+    <figure className="mag-figure">
+      <figcaption className="mag-figcaption">FIG. 05 — 日常改一句话需求的 5 步全自动闭环（全程约 1–2 分钟）</figcaption>
+      <svg className="mag-svg" viewBox="0 0 780 84" role="img" aria-label="从本地提需求到线上生效五步时间轴">
+        <defs>
+          <marker id="m-arr5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1 L 9 5 L 0 9 z" fill="#4589ff" />
+          </marker>
+        </defs>
+
+        <rect x="1" y="8" width="138" height="68" fill="rgba(255,255,255,0.06)" stroke="#ffffff" strokeWidth="1.2" />
+        <text x="14" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 1 · 人指挥</text>
+        <text x="14" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">本地 Vibe Coding</text>
+
+        <line x1="139" y1="42" x2="158" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
+
+        <rect x="162" y="8" width="138" height="68" fill="rgba(69,137,255,0.12)" stroke="#4589ff" />
+        <text x="175" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 2 · 自动</text>
+        <text x="175" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">push 到 main</text>
+
+        <line x1="300" y1="42" x2="319" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
+
+        <rect x="323" y="8" width="138" height="68" fill="rgba(69,137,255,0.12)" stroke="#4589ff" />
+        <text x="336" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 3 · 自动</text>
+        <text x="336" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">Actions 云端打包</text>
+
+        <line x1="461" y1="42" x2="480" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
+
+        <rect x="484" y="8" width="138" height="68" fill="rgba(69,137,255,0.12)" stroke="#4589ff" />
+        <text x="497" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 4 · 自动</text>
+        <text x="497" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">SSH 增量传服务器</text>
+
+        <line x1="622" y1="42" x2="641" y2="42" stroke="#4589ff" strokeWidth="1.6" markerEnd="url(#m-arr5)" />
+
+        <rect x="645" y="8" width="134" height="68" fill="rgba(69,137,255,0.22)" stroke="#8ec0ff" />
+        <text x="658" y="32" fill="#8ec0ff" fontSize="10.5" fontFamily="monospace">STEP 5 · 自动</text>
+        <text x="658" y="57" fill="#ffffff" fontSize="13.5" fontWeight="700">刷新上线生效</text>
+      </svg>
+    </figure>
+  )
+}
+
+const SECTIONS = [
+  { id: 'cover', num: '', label: '封面' },
+  { id: 'sec-01', num: '01', label: '四个必备部分' },
+  { id: 'sec-02', num: '02', label: '三端联动与跨工具' },
+  { id: 'sec-03', num: '03', label: '自动推送与 main' },
+  { id: 'sec-04', num: '04', label: 'Actions 与 SSH' },
+  { id: 'sec-05', num: '05', label: '五步完整闭环' },
+  { id: 'sec-06', num: '06', label: '总结与预告' },
 ]
 
 export default function AutoDeployDeck() {
   const [activeId, setActiveId] = useState('cover')
-  const [scrollPct, setScrollPct] = useState(0)
-  const [isFullscreen, setIsFullscreen] = useState(false)
-
-  const toggleFullscreen = useCallback(() => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {})
-    } else {
-      document.exitFullscreen?.().catch(() => {})
-    }
-  }, [])
-
-  useEffect(() => {
-    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement))
-    document.addEventListener('fullscreenchange', onFsChange)
-    return () => document.removeEventListener('fullscreenchange', onFsChange)
-  }, [])
+  const [progress, setProgress] = useState(0)
 
   useEffect(() => {
     const onScroll = () => {
       const doc = document.documentElement
       const max = doc.scrollHeight - doc.clientHeight
-      setScrollPct(max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0)
+      setProgress(max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0)
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
@@ -443,512 +242,371 @@ export default function AutoDeployDeck() {
   }, [])
 
   useEffect(() => {
-    const elements = NAV_ITEMS.map((item) => document.getElementById(item.id)).filter(Boolean)
-    if (!elements.length) return undefined
+    const nodes = SECTIONS.map((s) => document.getElementById(s.id)).filter(Boolean)
+    if (!nodes.length) return undefined
     const observer = new IntersectionObserver(
       (entries) => {
-        const visible = entries
+        const hit = entries
           .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)
-        if (visible[0]?.target?.id) setActiveId(visible[0].target.id)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0]
+        if (hit?.target?.id) setActiveId(hit.target.id)
       },
-      { rootMargin: '-18% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] },
+      { rootMargin: '-15% 0px -60% 0px', threshold: [0.1, 0.4] },
     )
-    elements.forEach((el) => observer.observe(el))
+    nodes.forEach((n) => observer.observe(n))
     return () => observer.disconnect()
   }, [])
 
   return (
-    <div className="ed-longform">
+    <div className="mag-page">
       <GlobalBackground />
 
-      <header className="ed-topbar">
-        <div className="ed-topbar-brand">
-          <span className="ed-issue-tag">EDITORIAL LONGFORM</span>
+      <header className="mag-topbar">
+        <div className="mag-topbar-inner">
+          <span className="mag-brand-tag">VIBE CODING NOTES</span>
+          <nav className="mag-nav" aria-label="章节目录">
+            {SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                href={`#${s.id}`}
+                className={activeId === s.id ? 'is-active' : ''}
+              >
+                {s.num && <span>{s.num}</span>}
+                {s.label}
+              </a>
+            ))}
+          </nav>
         </div>
-
-        <nav className="ed-jump-nav" aria-label="章节导航">
-          {NAV_ITEMS.map((item) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              className={`ed-jump-link ${activeId === item.id ? 'is-active' : ''}`}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-
-        <button type="button" className="ed-fs-btn" onClick={toggleFullscreen}>
-          {isFullscreen ? '退出全屏' : '全屏演示'}
-        </button>
-
-        <div className="ed-scroll-progress" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
+        <div className="mag-progress" style={{ width: `${progress}%` }} aria-hidden="true" />
       </header>
 
-      <main className="ed-container">
-        {/* ==================== COVER ==================== */}
-        <section className="ed-cover-section" id="cover">
-          <div className="ed-cover-card">
-            <div className="ed-cover-head">
-              <span className="ed-cover-pill">COVER · 实战开发经验分享</span>
-              <span>VIBE CODING · GITHUB · CLOUD AUTO-DEPLOY</span>
-            </div>
+      <main className="mag-main">
+        {/* ==================== 封面（共享同一左右网格线，顶部粗蓝线 + 底部双线与正文明确区分） ==================== */}
+        <header className="mag-cover" id="cover">
+          <div className="mag-cover-rail">
+            <span className="mag-cover-badge">COVER · 封面</span>
+            <p>
+              近期开发实战经验分享
+              <br />
+              共 6 章 · 纵向长卷
+            </p>
+          </div>
 
-            <div className="ed-cover-center">
-              <div className="ed-cover-route">LOCAL VIBE CODING  ──▶  GITHUB (main)  ──▶  CLOUD SERVER</div>
-              <h1 className="ed-cover-h1">
-                AI 时代的独立开发闭环
-                <span>
-                  从本地 Vibe Coding 到<wbr />
-                  <em className="ed-nowrap" style={{ fontStyle: 'normal' }}>自动部署上线</em>
-                </span>
-              </h1>
-              <p className="ed-cover-lead">
-                结合近期实战经验，讲清「本地写代码 → 代码库 → 云服务器」如何自动联动，实现换 AI 工具即拿即用、改完功能自动发布。
-              </p>
-            </div>
+          <div className="mag-body">
+            <h1 className="mag-h1">
+              AI 时代的独立开发闭环
+              <span>
+                从本地 Vibe Coding 到<em className="mag-nowrap" style={{ fontStyle: 'normal' }}>自动部署上线</em>
+              </span>
+            </h1>
+            <p className="mag-cover-lead">
+              大家现在都在用 AI 工具写代码，随着 AI 发展越来越快，写代码本身只会越来越容易。但{' '}
+              <strong>AI 再好用也只是工具，真正把东西跑通依然离不开人的指挥</strong>——你可以不懂怎么手敲代码，但一定要懂「本地写代码 → 代码库 → 云服务器」是怎么自动联动运转的。
+            </p>
 
-            <div className="ed-cover-toc">
-              <div className="ed-toc-col is-gold">
-                <small>PART I · 认知与全景 (01–03)</small>
-                <strong>人的指挥逻辑、网站四件套与两段联动</strong>
+            <div className="mag-cover-toc">
+              <div>
+                <small>01 — 02 · 全局认知</small>
+                <p>跑通一个网站的四个必备部分，以及为什么要用自己的 GitHub 与云服务器</p>
               </div>
-              <div className="ed-toc-col">
-                <small>PART II · 关键机制拆解 (04–07)</small>
-                <strong>跨工具同步、免密推送、main、Actions 与 SSH</strong>
+              <div>
+                <small>03 — 04 · 核心专业知识</small>
+                <p>本机免密自动推送、main 主分支、GitHub Actions 云端打包与 SSH 密钥安全</p>
               </div>
-              <div className="ed-toc-col">
-                <small>PART III · 全链路闭环 (08–09)</small>
-                <strong>后台 2 分钟五步自动接力与总结</strong>
+              <div>
+                <small>05 — 06 · 闭环串讲</small>
+                <p>本地改完一句话后台 2 分钟的完整接力过程，以及跨 AI 工具即拿即用总结</p>
               </div>
             </div>
           </div>
+        </header>
 
-          <div className="ed-cover-divider">CHAPTERS 01 — 09 · 正文拆解</div>
-        </section>
-
-        {/* ==================== CHAPTER 01 ==================== */}
-        <section className="ed-chapter" id="ch-01">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">01</div>
-            <div>
-              <span className="ed-ch-kicker">OPENING · 开场认知</span>
-              <h2 className="ed-ch-title">可以不懂手敲代码，但必须懂运转逻辑</h2>
-              <p className="ed-ch-summary">AI 让写代码越来越容易，但把系统串起来靠人的指挥。</p>
+        {/* ==================== 01 四个必备部分 ==================== */}
+        <section className="mag-chapter" id="sec-01">
+          <aside className="mag-rail">
+            <div className="mag-rail-inner">
+              <span className="mag-num">01</span>
+              <span className="mag-topic">四个必备部分</span>
+              <span className="mag-subtopic">从本地单机 HTML 走向随时可访问的网站</span>
             </div>
-          </header>
+          </aside>
 
-          <div className="ed-split">
-            <div className="ed-cards-stack">
-              <article className="ed-kcard is-gold">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">AI 是强工具，人是总指挥</h3>
-                  <span className="ed-pill is-gold">核心前提</span>
+          <div className="mag-body">
+            <h2 className="mag-h2">跑通一个真正能给别人用的网页，需要哪四块拼图？</h2>
+            <p className="mag-intro">
+              在电脑本地做出的一个 HTML 只是单机文件，自己能用浏览器打开，但别人访问不了。想让它变成随时随地谁都能打开的线上应用，需要以下四个部分配合：
+            </p>
+
+            <FigFourParts />
+
+            <div className="mag-list">
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  1. 写代码
+                  <small>Vibe Coding</small>
                 </div>
-                <ul className="ed-points">
-                  <li>
-                    <strong>AI 负责写代码</strong>：你把需求说清，代码实现会越来越简单。
-                  </li>
-                  <li>
-                    <strong>人负责定逻辑</strong>：<span className="hl-gold">代码存哪、工具怎么换、怎么自动上线</span>，必须由人搭好。
-                  </li>
-                </ul>
-              </article>
+                <p className="mag-item-desc">
+                  <strong>目前最简单的一步。</strong>AI 已经能把代码写得非常好，几乎你把需求跟它说清楚都能实现。大家平时用 WorkBuddy 做 HTML 或小工具，核心就是这一步。
+                </p>
+              </div>
 
-              <article className="ed-kcard">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">今天要讲透的两段自动接力</h3>
-                  <span className="ed-pill">实战主线</span>
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  2. 代码库
+                  <small>GitHub · 云端源文件</small>
                 </div>
-                <ul className="ed-points">
-                  <li>
-                    <strong>第一段</strong>：本地写完的代码，怎么 <span className="hl">自动推到 GitHub</span>？
-                  </li>
-                  <li>
-                    <strong>第二段</strong>：进了 GitHub 后，怎么 <span className="hl">自动部署到云服务器</span>？
-                  </li>
-                </ul>
-              </article>
+                <p className="mag-item-desc">
+                  用 WorkBuddy 时源文件放在平台自己的云上；如果将来要自己做项目，一定要用 <span className="mag-hl">GitHub</span>：第一不占本地电脑空间，第二免费云存储，第三 <span className="mag-hl">跨设备、跨 AI 工具编辑非常方便</span>。
+                </p>
+              </div>
+
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  3. 云服务器
+                  <small>24 小时开机的电脑</small>
+                </div>
+                <p className="mag-item-desc">
+                  把网页放到云服务器上，才能 24 小时在线让别人随时访问。<span className="mag-hl">腾讯云服务器一年也就 99 块钱</span>，AI 时代备一台真的一劳永逸。
+                </p>
+              </div>
+
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  4. 域名
+                  <small>访问入口 · 下期展开</small>
+                </div>
+                <p className="mag-item-desc">
+                  拥有一个主域名，其实就可以拆出很多个<strong>可独立使用的子域名</strong>给不同项目用。域名解析与子域名配置比较细，留到下次专门展开分享。
+                </p>
+              </div>
             </div>
-            <CommanderDiagram />
-          </div>
-
-          <div className="ed-keyline is-gold">
-            <span className="ed-keyline-tag">重点记住</span>
-            <p>不会写代码没关系；搞懂「本地 → 代码库 → 服务器」的联动逻辑，才能真正指挥 AI 交付产品。</p>
-          </div>
-        </section>
-
-        {/* ==================== CHAPTER 02 ==================== */}
-        <section className="ed-chapter" id="ch-02">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">02</div>
-            <div>
-              <span className="ed-ch-kicker">FOUNDATION · 网站四件套</span>
-              <h2 className="ed-ch-title">跑通一个公开能用的网页，有哪 4 个必备部分？</h2>
-              <p className="ed-ch-summary">本地 HTML 只是单机文件；凑齐四块拼图，别人才能随时访问。</p>
-            </div>
-          </header>
-
-          <FourPiecesDiagram />
-
-          <div className="ed-cards-grid-4">
-            <article className="ed-kcard">
-              <div className="ed-kcard-top">
-                <h3 className="ed-kcard-title">1. Vibe Coding</h3>
-                <span className="ed-pill">最简单</span>
-              </div>
-              <ul className="ed-points">
-                <li>用 AI 写代码，目前最容易的一步。</li>
-                <li>平时用 WorkBuddy 做页面/小工具就是这一步。</li>
-              </ul>
-            </article>
-
-            <article className="ed-kcard">
-              <div className="ed-kcard-top">
-                <h3 className="ed-kcard-title">2. GitHub 代码库</h3>
-                <span className="ed-pill">云端源文件</span>
-              </div>
-              <ul className="ed-points">
-                <li>独立做项目必用，替代平台自带云。</li>
-                <li><span className="hl">免费、不占空间、跨设备跨工具编辑</span>。</li>
-              </ul>
-            </article>
-
-            <article className="ed-kcard is-gold">
-              <div className="ed-kcard-top">
-                <h3 className="ed-kcard-title">3. 云服务器</h3>
-                <span className="ed-pill is-gold">约 99 元/年</span>
-              </div>
-              <ul className="ed-points">
-                <li>本质是一台 <span className="hl-gold">24 小时开机的远程电脑</span>。</li>
-                <li>网页放上去，所有人才能随时访问，一劳永逸。</li>
-              </ul>
-            </article>
-
-            <article className="ed-kcard">
-              <div className="ed-kcard-top">
-                <h3 className="ed-kcard-title">4. 域名</h3>
-                <span className="ed-pill is-muted">下期展开</span>
-              </div>
-              <ul className="ed-points">
-                <li>网站的外部访问入口。</li>
-                <li>1 个主域名可拆出 <span className="hl">多个独立子域名</span> 复用。</li>
-              </ul>
-            </article>
           </div>
         </section>
 
-        {/* ==================== CHAPTER 03 ==================== */}
-        <section className="ed-chapter" id="ch-03">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">03</div>
-            <div>
-              <span className="ed-ch-kicker">CORE PROBLEM · 核心问题</span>
-              <h2 className="ed-ch-title">脱离平台云之后，三者怎么自动联动？</h2>
-              <p className="ed-ch-summary">拥有自己的代码库和服务器后，不能靠“手动传文件”更新。</p>
+        {/* ==================== 02 三端自动联动与跨工具红利 ==================== */}
+        <section className="mag-chapter" id="sec-02">
+          <aside className="mag-rail">
+            <div className="mag-rail-inner">
+              <span className="mag-num">02</span>
+              <span className="mag-topic">三端联动与跨工具</span>
+              <span className="mag-subtopic">脱离平台云限制，AI 工具随时切换</span>
             </div>
-          </header>
+          </aside>
 
-          <div className="ed-split">
-            <div className="ed-cards-stack">
-              <article className="ed-kcard">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">平台云 vs 独立阵地</h3>
-                  <span className="ed-pill is-muted">为什么要独立</span>
+          <div className="mag-body">
+            <h2 className="mag-h2">自己有代码库和服务器后：怎么自动联动？为什么 AI 工具能随便换？</h2>
+            <p className="mag-intro">
+              从 WorkBuddy 这种平台托管走向自己的独立项目，总不能每次在本地改个小功能都手动打包、手动传服务器。我们要解决的就是<strong>「本地 Vibe Coding → GitHub 代码库 → 云服务器」</strong>的自动联动——而一旦源文件放在 GitHub，还会顺带解锁一个巨大红利：<strong>AI 工具可以随时换着用</strong>。
+            </p>
+
+            <FigThreePartLinkage />
+
+            <div className="mag-list">
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  跨工具即拿即用
+                  <small>Codex → Antigravity</small>
                 </div>
-                <ul className="ed-points">
-                  <li>
-                    <strong>WorkBuddy 等平台</strong>：默认托管在平台云，试手快但受限于平台。
-                  </li>
-                  <li>
-                    <strong>自己做长期项目</strong>：必须掌握 <span className="hl">自己的代码库 + 自己的服务器</span>。
-                  </li>
-                </ul>
-              </article>
-
-              <article className="ed-kcard is-gold">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">要解决的痛点：改完即上线</h3>
-                  <span className="ed-pill is-gold">拒绝手工搬运</span>
-                </div>
-                <ul className="ed-points">
-                  <li>
-                    <strong>联动 ①</strong>：本地改完代码 → <span className="hl">自动推送进 GitHub</span>。
-                  </li>
-                  <li>
-                    <strong>联动 ②</strong>：GitHub 收到更新 → <span className="hl-gold">自动部署到云服务器</span>。
-                  </li>
-                </ul>
-              </article>
-            </div>
-            <RelayComparisonDiagram />
-          </div>
-        </section>
-
-        {/* ==================== CHAPTER 04 ==================== */}
-        <section className="ed-chapter" id="ch-04">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">04</div>
-            <div>
-              <span className="ed-ch-kicker">MULTI-AGENT · 跨工具红利</span>
-              <h2 className="ed-ch-title">有了 GitHub，为什么 AI 工具能随便换？</h2>
-              <p className="ed-ch-summary">之前多用 Codex，现在多用 Antigravity——换工具零断档。</p>
-            </div>
-          </header>
-
-          <div className="ed-split">
-            <div className="ed-cards-stack">
-              <article className="ed-kcard">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">即拿即用：共用目录 + 仓库规则</h3>
-                  <span className="ed-pill">不用重新教</span>
-                </div>
-                <ul className="ed-points">
-                  <li>所有 AI 打开的都是电脑里 <span className="hl">同一个本地项目文件夹</span>。</li>
-                  <li>仓库内自带项目规则文件（写明规范与自动上线），新 AI 一读就懂。</li>
-                </ul>
-              </article>
-
-              <article className="ed-kcard is-gold">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">同步修改：GitHub 是唯一标准</h3>
-                  <span className="ed-pill is-gold">跨设备对齐</span>
-                </div>
-                <ul className="ed-points">
-                  <li>A 工具改完 <code>push</code> 上去，换 B 工具或换电脑 <code>pull</code> 下来接着改。</li>
-                  <li>源文件沉淀在 GitHub，<span className="hl-gold">永远不被单一 AI 软件绑死</span>。</li>
-                </ul>
-              </article>
-            </div>
-            <MultiToolSyncDiagram />
-          </div>
-
-          <div className="ed-keyline">
-            <span className="ed-keyline-tag">重点记住</span>
-            <p>AI 工具只是随时可换的“施工队”，GitHub 仓库才是永远属于你的“源文件总账本”。</p>
-          </div>
-        </section>
-
-        {/* ==================== CHAPTER 05 ==================== */}
-        <section className="ed-chapter" id="ch-05">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">05</div>
-            <div>
-              <span className="ed-ch-kicker">LINK 01 · 本地 → GitHub</span>
-              <h2 className="ed-ch-title">第一段联动：电脑怎么自动推送？main 是什么？</h2>
-              <p className="ed-ch-summary">本机办一次免密通行证，推入 main 分支就是按下发布键。</p>
-            </div>
-          </header>
-
-          <div className="ed-split">
-            <div className="ed-cards-stack">
-              <article className="ed-kcard">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">① 电脑怎么免密自动推送？</h3>
-                  <span className="ed-pill">本机通行证 Token</span>
-                </div>
-                <ul className="ed-points">
-                  <li>电脑提前登录授权过一次 GitHub，本地存好了 <span className="hl">访问凭证</span>。</li>
-                  <li>AI 没有特殊权限，只是替你在后台执行了 <code>commit</code> + <code>push</code>。</li>
-                </ul>
-              </article>
-
-              <article className="ed-kcard is-gold">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">② main 是什么？</h3>
-                  <span className="ed-pill is-gold">正式版发令枪</span>
-                </div>
-                <ul className="ed-points">
-                  <li>仓库可建草稿分支做测试；<span className="hl-gold">main 是最核心的“正式版主分支”</span>。</li>
-                  <li>约定规则：<strong>只要代码推进 <code>main</code>，就代表定稿并立即触发上线。</strong></li>
-                </ul>
-              </article>
-            </div>
-            <LocalToGithubDiagram />
-          </div>
-
-          <div className="ed-keyline is-gold">
-            <span className="ed-keyline-tag">重点记住</span>
-            <p>一次本地授权 = 自动推送免输密码；推进 main 主分支 = 正式拍板触发自动部署。</p>
-          </div>
-        </section>
-
-        {/* ==================== CHAPTER 06 ==================== */}
-        <section className="ed-chapter" id="ch-06">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">06</div>
-            <div>
-              <span className="ed-ch-kicker">LINK 02-A · GitHub 云端打包</span>
-              <h2 className="ed-ch-title">第二段联动 ①：谁在后台盯着 main 并自动打包？</h2>
-              <p className="ed-ch-summary">靠 GitHub Actions —— 写在仓库里的 24 小时免费流水线。</p>
-            </div>
-          </header>
-
-          <div className="ed-split">
-            <div className="ed-cards-stack">
-              <article className="ed-kcard">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">GitHub Actions 自动触发</h3>
-                  <span className="ed-pill">24h 值班机器人</span>
-                </div>
-                <ul className="ed-points">
-                  <li>在仓库放一份部署剧本（<code>workflow.yml</code>），全天候盯住 <code>main</code>。</li>
-                  <li>一旦 <code>main</code> 有新代码进入，立刻 <span className="hl">免费拉起云端临时电脑</span> 开工。</li>
-                </ul>
-              </article>
-
-              <article className="ed-kcard is-gold">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">先在云端打包好，再送服务器</h3>
-                  <span className="ed-pill is-gold">保护小服务器</span>
-                </div>
-                <ul className="ed-points">
-                  <li>编译打包网页最吃内存，全部交给 GitHub 云端机器做完。</li>
-                  <li><span className="hl-gold">不占 99 元云服务器性能</span>，入门级小主机也能长期稳定运行。</li>
-                </ul>
-              </article>
-            </div>
-            <ActionsPipelineDiagram />
-          </div>
-        </section>
-
-        {/* ==================== CHAPTER 07 ==================== */}
-        <section className="ed-chapter" id="ch-07">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">07</div>
-            <div>
-              <span className="ed-ch-kicker">LINK 02-B · 远程投递与安全</span>
-              <h2 className="ed-ch-title">第二段联动 ②：SSH 是什么？怎么安全进服务器？</h2>
-              <p className="ed-ch-summary">服务器装“公钥门锁”，GitHub 保险箱存“私钥钥匙”，代码零密码。</p>
-            </div>
-          </header>
-
-          <div className="ed-split">
-            <div className="ed-cards-stack">
-              <article className="ed-kcard">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">SSH = 加密远程遥控通道</h3>
-                  <span className="ed-pill">服务器门禁</span>
-                </div>
-                <ul className="ed-points">
-                  <li>GitHub 要把打包好的网页传进腾讯云并刷新服务，走的就是 <span className="hl">SSH</span>。</li>
-                  <li>采用配对的<strong>「公钥（门锁）+ 私钥（钥匙）」</strong>验证身份。</li>
-                </ul>
-              </article>
-
-              <article className="ed-kcard is-gold">
-                <div className="ed-kcard-top">
-                  <h3 className="ed-kcard-title">Secrets = GitHub 密码保险箱</h3>
-                  <span className="ed-pill is-gold">安全红线</span>
-                </div>
-                <ul className="ed-points">
-                  <li><strong>门锁（公钥）</strong>装在腾讯云上；<strong>钥匙（私钥）和 API Key</strong> 锁进 <span className="hl-gold">Secrets</span>。</li>
-                  <li><strong>代码文件里不写任何密码</strong>——即使仓库公开分享，别人也进不了服务器。</li>
-                </ul>
-              </article>
-            </div>
-            <SshSecurityDiagram />
-          </div>
-
-          <div className="ed-keyline is-gold">
-            <span className="ed-keyline-tag">安全底线</span>
-            <p>代码归代码，钥匙归 Secrets 保险箱；SSH 让 GitHub Actions 能自动且安全地更新你的云服务器。</p>
-          </div>
-        </section>
-
-        {/* ==================== CHAPTER 08 ==================== */}
-        <section className="ed-chapter" id="ch-08">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">08</div>
-            <div>
-              <span className="ed-ch-kicker">FULL PIPELINE · 全流程串讲</span>
-              <h2 className="ed-ch-title">串成一条线：本地改一句话，后台 2 分钟发生了什么？</h2>
-              <p className="ed-ch-summary">人只做第 1 步提需求，后面 4 步后台全自动接力跑完。</p>
-            </div>
-          </header>
-
-          <EndToEndPipelineDiagram />
-
-          <div className="ed-steps-row">
-            <article className="ed-step-card is-human">
-              <span className="ed-step-badge">STEP 01 · 人工指挥</span>
-              <h4>本地 Vibe Coding</h4>
-              <p>跟 AI 提修改需求，AI 改好本地代码并自检。</p>
-            </article>
-            <article className="ed-step-card">
-              <span className="ed-step-badge">STEP 02 · 自动推送</span>
-              <h4>推入 main 主分支</h4>
-              <p>凭本机授权通行证自动执行 <code>push</code>。</p>
-            </article>
-            <article className="ed-step-card">
-              <span className="ed-step-badge">STEP 03 · 云端打包</span>
-              <h4>触发 Actions</h4>
-              <p>GitHub 监测变更，拉起云端机器编译网页。</p>
-            </article>
-            <article className="ed-step-card">
-              <span className="ed-step-badge">STEP 04 · 远程投递</span>
-              <h4>SSH 加密同步</h4>
-              <p>从 Secrets 取私钥连上腾讯云增量传文件。</p>
-            </article>
-            <article className="ed-step-card">
-              <span className="ed-step-badge">STEP 05 · 自动验收</span>
-              <h4>上线 &amp; 健康检查</h4>
-              <p>服务刷新并自检通过，打开网址即最新版。</p>
-            </article>
-          </div>
-        </section>
-
-        {/* ==================== CHAPTER 09 ==================== */}
-        <section className="ed-chapter" id="ch-09">
-          <header className="ed-ch-header">
-            <div className="ed-ch-num">09</div>
-            <div>
-              <span className="ed-ch-kicker">CLOSING · 总结与预告</span>
-              <h2 className="ed-ch-title">AI 负责把代码写好，你负责把这套逻辑搭好</h2>
-              <p className="ed-ch-summary">搭通一次三端自动闭环，工具随便换、改完即上线。</p>
-            </div>
-          </header>
-
-          <div className="ed-cards-grid-3">
-            <article className="ed-kcard">
-              <div className="ed-kcard-top">
-                <h3 className="ed-kcard-title">独立阵地成本极低</h3>
-                <span className="ed-pill">四件套</span>
+                <p className="mag-item-desc">
+                  我之前用 <strong>Codex</strong> 多，现在用 <strong>Antigravity</strong> 多。因为不同 AI 打开的都是电脑里<span className="mag-hl">同一个本地项目目录</span>，且仓库里放了一份项目规则文件（写清规范和“改完自动上线”），任何新工具一接手就能直接干活。
+                </p>
               </div>
-              <ul className="ed-points">
-                <li>本地 AI + 免费 GitHub + <span className="hl-gold">99 元/年服务器</span> + 域名。</li>
-                <li>脱离平台云限制，拥有 24h 在线的独立产品。</li>
-              </ul>
-            </article>
 
-            <article className="ed-kcard">
-              <div className="ed-kcard-top">
-                <h3 className="ed-kcard-title">AI 工具随时可换</h3>
-                <span className="ed-pill">资产归自己</span>
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  多端同步修改
+                  <small>pull &amp; push</small>
+                </div>
+                <p className="mag-item-desc">
+                  源文件统一以 GitHub 为准。A 工具改完推（<code>push</code>）上去，换 B 工具或换台电脑拉取（<code>pull</code>）最新代码接着改，版本永远对齐，绝不被单一平台绑死。
+                </p>
               </div>
-              <ul className="ed-points">
-                <li>从 WorkBuddy、Codex 到 Antigravity 自由切换。</li>
-                <li>源文件与规则都在 GitHub，<span className="hl">新工具永远即拿即用</span>。</li>
-              </ul>
-            </article>
+            </div>
 
-            <article className="ed-kcard is-gold">
-              <div className="ed-kcard-top">
-                <h3 className="ed-kcard-title">下期分享预告</h3>
-                <span className="ed-pill is-gold">NEXT</span>
-              </div>
-              <ul className="ed-points">
-                <li><strong>域名解析实战</strong>：怎么把域名指向这台云服务器？</li>
-                <li><strong>子域名复用</strong>：1 个主域名拆出多个独立子域名。</li>
-              </ul>
-            </article>
+            <div className="mag-note">
+              <strong>接下来拆解核心技术原理</strong>
+              <p>要让整条链路全自动跑起来，只需要搞懂两段接力：第一段「本地怎么自动推上 GitHub」，第二段「GitHub 怎么自动部署到云服务器」。</p>
+            </div>
           </div>
+        </section>
 
-          <div className="ed-keyline is-gold">
-            <span className="ed-keyline-tag">收尾总结</span>
-            <p>写代码会越来越简单；懂「本机免密推送 + main + GitHub Actions + SSH」这套联动逻辑，才是一劳永逸的指挥力。</p>
+        {/* ==================== 03 第一段联动：本地到 GitHub ==================== */}
+        <section className="mag-chapter" id="sec-03">
+          <aside className="mag-rail">
+            <div className="mag-rail-inner">
+              <span className="mag-num">03</span>
+              <span className="mag-topic">第一段联动</span>
+              <span className="mag-subtopic">本地电脑 → GitHub 代码库</span>
+            </div>
+          </aside>
+
+          <div className="mag-body">
+            <h2 className="mag-h2">本地改完的代码，怎么能“自动推送”？main 又是什么？</h2>
+            <p className="mag-intro">
+              平时登录网站都要输密码，为什么我在本地跟 AI 说完修改需求，代码自己就传进我的 GitHub 并触发上线了？核心就靠下面两个机制：
+            </p>
+
+            <FigLocalToGithub />
+
+            <div className="mag-list">
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  本机免密通行证
+                  <small>本地授权凭证 / Token</small>
+                </div>
+                <p className="mag-item-desc">
+                  电脑提前做过一次 GitHub 登录授权，在本地存好了<span className="mag-hl">访问凭证（通行证）</span>。AI 并没有绕过权限，它只是替你在电脑后台敲了保存（<code>git commit</code>）和推送（<code>git push</code>）命令，电脑自动带上通行证完成上传。
+                </p>
+              </div>
+
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  main 主分支
+                  <small>正式上线的发令枪</small>
+                </div>
+                <p className="mag-item-desc">
+                  GitHub 代码库里可以开草稿分支做测试，不影响线上；而 <span className="mag-hl">main 就是最核心的“正式版主线”</span>。我们定好规则：<strong>只要有新代码被推进 <code>main</code>，就代表确认定稿，立刻打响下一棒自动部署的发令枪。</strong>
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ==================== 04 第二段联动：GitHub 到云服务器 ==================== */}
+        <section className="mag-chapter" id="sec-04">
+          <aside className="mag-rail">
+            <div className="mag-rail-inner">
+              <span className="mag-num">04</span>
+              <span className="mag-topic">第二段联动</span>
+              <span className="mag-subtopic">GitHub 代码库 → 云服务器</span>
+            </div>
+          </aside>
+
+          <div className="mag-body">
+            <h2 className="mag-h2">代码进了 GitHub 之后，怎么自动打包并安全发到腾讯云？</h2>
+            <p className="mag-intro">
+              代码推进 <code>main</code> 还只是存好了源文件。要让它自动变成云服务器上的最新网页，由 <strong>GitHub Actions</strong> 负责打包干活，由 <strong>SSH + Secrets</strong> 负责跨机器安全投递：
+            </p>
+
+            <FigGithubToServer />
+
+            <div className="mag-list">
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  GitHub Actions
+                  <small>24h 自动打包流水线</small>
+                </div>
+                <p className="mag-item-desc">
+                  在仓库里放好一份部署脚本（<code>workflow.yml</code>），Actions 会全天候盯着 <code>main</code>。一旦发现新代码，立刻<span className="mag-hl">免费拉起一台云端临时电脑把网页编译打包好</span>——编译最吃内存，放在 GitHub 云端做完，<strong>完全不消耗你那台 99 元小服务器的性能</strong>。
+                </p>
+              </div>
+
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  SSH 加密通道
+                  <small>公钥门锁 + 私钥钥匙</small>
+                </div>
+                <p className="mag-item-desc">
+                  GitHub 要远程登录你的腾讯云传文件、刷新服务，走的就是 <span className="mag-hl">SSH 加密遥控通道</span>。它采用配对的「锁和钥匙」：<strong>公钥（门锁）</strong>装在腾讯云服务器上，<strong>私钥（钥匙）</strong>由 GitHub 拿着去开门。
+                </p>
+              </div>
+
+              <div className="mag-item">
+                <div className="mag-item-term">
+                  GitHub Secrets
+                  <small>密码保险箱 · 安全红线</small>
+                </div>
+                <p className="mag-item-desc">
+                  SSH 私钥和项目用到的各类 API 密钥，全部锁在 GitHub 仓库后台的 <span className="mag-hl">Secrets 密码保险箱</span> 里，<strong>绝不写进代码文件</strong>。哪怕把代码库公开分享给别人学习，别人也拿不到钥匙、进不了你的服务器。
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ==================== 05 五步完整闭环 ==================== */}
+        <section className="mag-chapter" id="sec-05">
+          <aside className="mag-rail">
+            <div className="mag-rail-inner">
+              <span className="mag-num">05</span>
+              <span className="mag-topic">五步完整闭环</span>
+              <span className="mag-subtopic">日常改一个功能的后台全过程</span>
+            </div>
+          </aside>
+
+          <div className="mag-body">
+            <h2 className="mag-h2">把前面所有概念串成一条线：本地改一句话，后台发生了什么？</h2>
+            <p className="mag-intro">
+              当上面这套配置搭通一次之后，平时每一次修改功能，都会按下面这 5 步自动跑完：
+            </p>
+
+            <FigFiveStepTimeline />
+
+            <div className="mag-list">
+              <div className="mag-item">
+                <div className="mag-item-term">第 1 步 · 本地改码</div>
+                <p className="mag-item-desc">在 Antigravity（或 Codex）里用自然语言提修改需求，AI 修改本地源文件并完成自检。</p>
+              </div>
+              <div className="mag-item">
+                <div className="mag-item-term">第 2 步 · 自动推送</div>
+                <p className="mag-item-desc">AI 调用电脑本机授权好的通行证，自动执行 <code>git push</code> 把改动推入 GitHub 的 <code>main</code> 主分支。</p>
+              </div>
+              <div className="mag-item">
+                <div className="mag-item-term">第 3 步 · 云端打包</div>
+                <p className="mag-item-desc">GitHub 监测到 <code>main</code> 更新，自动触发 <code>GitHub Actions</code> 在云端把前端网页打包好。</p>
+              </div>
+              <div className="mag-item">
+                <div className="mag-item-term">第 4 步 · 加密传输</div>
+                <p className="mag-item-desc">Actions 从 <code>Secrets</code> 保险箱取出 <code>SSH</code> 私钥连上腾讯云，只把改动过的文件增量同步过去。</p>
+              </div>
+              <div className="mag-item">
+                <div className="mag-item-term">第 5 步 · 生效验收</div>
+                <p className="mag-item-desc">云服务器按需刷新服务并自动完成健康检查，外部打开网址看到的就是最新效果。</p>
+              </div>
+            </div>
+
+            <div className="mag-note">
+              <strong>体验上的质变</strong>
+              <p>全程只有第 1 步需要你开口指挥，第 2–5 步零手动传文件、零登录服务器敲命令。</p>
+            </div>
+          </div>
+        </section>
+
+        {/* ==================== 06 总结与预告 ==================== */}
+        <section className="mag-chapter" id="sec-06">
+          <aside className="mag-rail">
+            <div className="mag-rail-inner">
+              <span className="mag-num">06</span>
+              <span className="mag-topic">总结与下期预告</span>
+              <span className="mag-subtopic">工具一直变，底层逻辑一劳永逸</span>
+            </div>
+          </aside>
+
+          <div className="mag-body">
+            <h2 className="mag-h2">AI 负责把代码写好，你负责把这套运转逻辑搭好</h2>
+
+            <div className="mag-list">
+              <div className="mag-item">
+                <div className="mag-item-term">自己的独立阵地很轻</div>
+                <p className="mag-item-desc">
+                  本地 AI 工具 + 免费的 <span className="mag-hl">GitHub 代码库</span> + <span className="mag-hl">99 元/年云服务器</span> + 主域名，就能脱离平台云限制，跑起完全属于自己的 24 小时在线项目。
+                </p>
+              </div>
+
+              <div className="mag-item">
+                <div className="mag-item-term">工具可换，资产永留</div>
+                <p className="mag-item-desc">
+                  从 WorkBuddy、Codex 到 Antigravity，AI 工具每个月都在进化；只要源文件在 GitHub、规则写在仓库里，任何新工具拿来都能即拿即用。
+                </p>
+              </div>
+
+              <div className="mag-item">
+                <div className="mag-item-term">下次分享预告</div>
+                <p className="mag-item-desc">
+                  <strong>域名解析与子域名实战</strong>：怎么把买来的域名指向这台云服务器？以及怎么用一个主域名拆出多个独立使用的子域名？
+                </p>
+              </div>
+            </div>
           </div>
         </section>
       </main>
