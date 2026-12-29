@@ -519,11 +519,8 @@
   font-size: 38px;
   font-weight: 900;
   line-height: 1;
-  background: linear-gradient(180deg, #fff1c6 0%, #ecc06d 55%, #c98f36 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.4));
+  color: #f4cc80;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 }
 
 .pam-poster-section-head strong {
@@ -531,11 +528,8 @@
   font-size: 34px;
   font-weight: 900;
   line-height: 1;
-  background: linear-gradient(180deg, #fff1c6 0%, #ecc06d 55%, #c98f36 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.4));
+  color: #f4cc80;
+  text-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
 }
 
 .pam-poster-item {
@@ -572,10 +566,8 @@
   font-weight: 900;
   line-height: 1.15;
   transform: skewX(-6deg);
-  background: linear-gradient(180deg, #fff0c4 0%, #eac072 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #f6d591;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   white-space: nowrap;
 }
 

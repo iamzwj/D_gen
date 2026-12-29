@@ -34,9 +34,9 @@ export function buildMemoryHeaderPrompt(city = '武汉') {
   return [
     `Vertical-top panoramic annual recap poster hero header featuring ${cleanCity}, China.`,
     `Landmarks: ${landmarkHint}.`,
-    `Exact centered Chinese brush calligraphy title rendered in the upper 45% deep midnight-blue sky:`,
-    `Line 1: "${cleanCity}朴邻" in huge, bold, energetic tilted white Chinese brush calligraphy (毛笔行草/尚巍手书风格) with crisp brush texture and subtle dark shadow.`,
-    `Line 2: "2026年度记忆" where "2026" is bold metallic champagne-gold brush calligraphy (#fff0c2 to #c88d32) and "年度记忆" is bold white brush calligraphy, followed underneath by one sweeping tapered golden brushstroke swoosh.`,
+    `Exact centered Chinese brush calligraphy title rendered in the upper 42% deep midnight-blue sky, comfortably sized to occupy about 68% to 72% of the frame width with generous empty side margins (at least 14% padding on BOTH left and right edges, NEVER touching or clipping the frame borders):`,
+    `Line 1: "${cleanCity}朴邻" in bold, energetic tilted white Chinese brush calligraphy (毛笔行草/尚巍手书风格) with crisp brush texture and subtle dark shadow.`,
+    `Line 2: "2026年度记忆" (slightly smaller than Line 1 so it stays cleanly inside the margins) where "2026" is bold metallic champagne-gold brush calligraphy (#fff0c2 to #c88d32) and "年度记忆" is bold white brush calligraphy, followed underneath by one sweeping tapered golden brushstroke swoosh.`,
     `Middle: iconic skyline and bridge of ${cleanCity} backlit by a warm, uplifting golden sunrise glow.`,
     `Lower foreground: sweeping luminous golden light-trail river/highway curving from the horizon toward the bottom right over calm deep-blue water reflections.`,
     `Color palette: deep navy blue (#081832), slate indigo (#1a355c), and warm metallic champagne gold (#f0c97e, #d99d43).`,
