@@ -26,6 +26,7 @@ export function htmlPresentationPhase(messages, text, format, withSkill = false)
 const SPECIAL_STYLE_PATTERN = /(?:科技|赛博|极简|复古|商务|插画|手绘|暗黑|深色|夜景|国风|新中式|波普|孟菲斯|包豪斯|工业|像素|毛玻璃|拟物|扁平|学术|报纸|水墨|二次元|卡通|可爱|黑金|小红书|大字报|赛博朋克|奶油|法式|日系|北欧|美式|蒸汽波|霓虹)风|(?:用|按|改成|换成|采用|做成|使用|改为|调整为|换用).{0,6}(?:暗黑|深色|浅色|黑色|白色|灰色|红色|蓝色|绿色|橙色|紫色|粉色|黄色|金色|青色|棕色|深蓝|深绿|藏蓝|酒红|墨绿|米白|暖色|冷色|黑金|霓虹|渐变|复古|简约|科技|商务|赛博|可爱|手绘|报纸|学术|小红书|大字报|杂志以外)|(?:配色|主题色|主色|背景色|色调|色系).{0,8}(?:改|换|用|采用|做成|调整|偏|为|是)/i
 const REDESIGN_PATTERN = /重排|重新排版|改风格|换风格|换个风格|杂志风|重新设计|改版|美化|重新做/i
 const EDIT_ONLY_HTML_PATTERN = /(?:只|仅).{0,8}(?:改|修改|替换|更新|调整|删|加|修正|补)|(?:改动|替换|微调|修正).{0,12}(?:文字|文案|数字|数据|日期|标题|错别字|内容|某|这一|这段|这里|此处)/i
+const REFERENCE_HTML_PATTERN = /(?:参考|参照|仿照|模仿|沿用|延续|照着|按照|按|根据|复用|套用|保持).{0,12}(?:这个|这份|该|上传的?|附件(?:里|中)?的?|原有|原版|示例|模板)?\s*(?:html|网页|页面|模板|样式|风格|排版|设计|版式)/i
 
 export function shouldUseDefaultMagazineLayout(fullText = '', requestText = fullText) {
   const prompt = String(requestText || '').trim()
@@ -33,7 +34,9 @@ export function shouldUseDefaultMagazineLayout(fullText = '', requestText = full
   const hasHtmlAttachment = /---\s*文件：[^\n]*\.html?\s*---/i.test(full)
   const explicitMagazine = /杂志风/i.test(prompt)
   if (!explicitMagazine && SPECIAL_STYLE_PATTERN.test(prompt)) return false
-  if (hasHtmlAttachment && EDIT_ONLY_HTML_PATTERN.test(prompt) && !REDESIGN_PATTERN.test(prompt)) return false
+  if (hasHtmlAttachment && !explicitMagazine && !REDESIGN_PATTERN.test(prompt)) {
+    if (EDIT_ONLY_HTML_PATTERN.test(prompt) || REFERENCE_HTML_PATTERN.test(prompt)) return false
+  }
   return true
 }
 
