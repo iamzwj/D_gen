@@ -177,7 +177,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
     setExporting(true)
     try {
       await exportAnnualMemoryPng(data)
-      setStatus('高清年度记忆长图已导出（1080px 宽 PNG）。')
+      setStatus('高清年终回顾长图已导出（1080px 宽 PNG）。')
     } catch (err) {
       setError(userError(err.message) || '长图导出失败，请重试')
     } finally {
@@ -195,8 +195,8 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
     <section className="pam-workspace">
       <header className="pam-header">
         <div>
-          <div className="eyebrow">PULIN ANNUAL MEMORY</div>
-          <h1>朴邻年度记忆</h1>
+          <div className="eyebrow">PULIN YEAR-END REVIEW</div>
+          <h1>朴邻年终回顾</h1>
         </div>
         <div className="pam-header-actions">
           <button type="button" className="pam-btn-secondary" onClick={handleReset} disabled={generating || exporting}>
@@ -252,7 +252,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
                 <input
                   id="pam-subtitle"
                   value={data.subtitle}
-                  placeholder="年度记忆"
+                  placeholder="年终回顾"
                   onChange={(e) => updateField('subtitle', e.target.value)}
                 />
               </div>
@@ -399,7 +399,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
         {/* Right: Real-Time Stitched Long Poster Preview */}
         <div className="pam-preview-pane">
           <div className="pam-preview-hint">实时长图预览 · 左侧修改任意文字与数据即时同步 · 点击右上角导出高清 PNG</div>
-          <article className="pam-poster" aria-label="朴邻年度记忆长图实时预览">
+          <article className="pam-poster" aria-label="朴邻年终回顾长图实时预览">
             <header
               className="pam-poster-hero"
               style={data.headerUrl ? { backgroundImage: `url(${data.headerUrl})` } : undefined}
@@ -407,7 +407,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
               <div className="pam-poster-title">{data.city || '武汉'}{data.suffix || '朴邻'}</div>
               <div className="pam-poster-subtitle">
                 <span className="pam-poster-year">{data.year || '2026'}</span>
-                <span>{data.subtitle || '年度记忆'}</span>
+                <span>{data.subtitle || '年终回顾'}</span>
               </div>
               <div className="pam-poster-brush" aria-hidden="true" />
             </header>

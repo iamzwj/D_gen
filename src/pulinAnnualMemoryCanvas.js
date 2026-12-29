@@ -63,7 +63,7 @@ export const DEFAULT_MEMORY_DATA = {
   city: '武汉',
   year: '2026',
   suffix: '朴邻',
-  subtitle: '年度记忆',
+  subtitle: '年终回顾',
   tagline: '周期藏轮回，更迭见新生',
   footnote: '注：以上为示例数据，请在左侧编辑替换',
   headerUrl: '',
@@ -597,7 +597,7 @@ export async function exportAnnualMemoryPng(data) {
 
   // Title line 2: "{year}" in gold + "{subtitle}" in white
   const yearText = String(data.year || '2026')
-  const subText = String(data.subtitle || '年度记忆')
+  const subText = String(data.subtitle || '年终回顾')
   ctx.font = `900 84px ${SERIF_FONT}`
   const yearW = ctx.measureText(yearText).width
   const subW = ctx.measureText(subText).width
@@ -757,7 +757,7 @@ export async function exportAnnualMemoryPng(data) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `${data.city || '武汉'}${data.suffix || '朴邻'}_${data.year || '2026'}${data.subtitle || '年度记忆'}.png`
+  link.download = `${data.city || '武汉'}${data.suffix || '朴邻'}_${data.year || '2026'}${data.subtitle || '年终回顾'}.png`
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
