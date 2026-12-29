@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@500..700&family=Instrument+Sans:wght@400..700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap');
-
 @import '../designTokens.css';
 @import '../accentTheme.css';
 
@@ -17,9 +15,9 @@
   --ed-gold-bright: #ffd99e;
   --ed-surface: rgba(16, 18, 23, 0.64);
   --ed-surface-card: rgba(19, 21, 27, 0.52);
-  --ed-serif: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
-  --ed-sans: var(--dp-font-body);
-  --ed-display: var(--dp-font-heading);
+  --ed-serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', Georgia, serif;
+  --ed-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --ed-display: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'PingFang SC', system-ui, sans-serif;
   --ed-mono: 'JetBrains Mono', 'SFMono-Regular', ui-monospace, Menlo, monospace;
 }
 
