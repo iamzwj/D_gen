@@ -77,7 +77,12 @@ function compactAssistantHtmlContent(text, { isLatestAssistant, keepRawCode }) {
   if (typeof text !== 'string') return text
   let content = text.replace(/<!-- dgen-deck:[A-Za-z0-9+/=]+ -->\s*$/, '')
   if (!/```html|<!doctype\s+html|<html[\s>]/i.test(content)) return stripInlineDataUris(content)
-  if (isLatestAssistant && keepRawCode) return stripInlineDataUris(content)
+  // Always keep the latest assistant HTML (with inline base64 images stripped) so follow-up edits
+  // preserve the exact page structure and styles instead of rewriting from plain text.
+  if (isLatestAssistant || keepRawCode) {
+    const stripped = stripInlineDataUris(content)
+    if (stripped.length <= 60_000) return stripped
+  }
 
   content = content.replace(/```html\s*\n([\s\S]*?)```/gi, (full, html) => {
     const extracted = extractReadableHtmlText(html)
