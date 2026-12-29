@@ -573,6 +573,15 @@
   margin: 0 auto;
 }
 
+.pam-poster-icon-img {
+  display: block;
+  height: 28px;
+  width: auto;
+  max-width: 44px;
+  object-fit: contain;
+  margin: 0 auto;
+}
+
 .pam-poster-item {
   position: relative;
   display: grid;
