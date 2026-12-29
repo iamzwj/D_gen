@@ -192,17 +192,19 @@ body,
 
 .mag-h1-main {
   display: block;
-  font-size: clamp(1.9rem, 3vw, 2.65rem);
-  line-height: 1.22;
+  font-size: clamp(2.5rem, 4.3vw, 4.05rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
   color: #ffffff;
 }
 
 .mag-h1-sub {
   display: block;
-  margin-top: 12px;
-  font-size: clamp(1.25rem, 1.95vw, 1.72rem);
-  font-weight: 600;
-  line-height: 1.35;
+  margin-top: 14px;
+  font-size: clamp(1.6rem, 2.7vw, 2.5rem);
+  font-weight: 650;
+  line-height: 1.28;
+  letter-spacing: -0.018em;
   color: var(--ed-blue-soft);
 }
 

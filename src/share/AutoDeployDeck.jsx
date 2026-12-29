@@ -290,8 +290,8 @@ export default function AutoDeployDeck() {
               </span>
             </h1>
             <p className="mag-cover-lead">
-              大家现在都在用 AI 工具写代码，随着 AI 发展越来越快，写代码本身只会越来越容易。但{' '}
-              <strong>AI 再好用也只是工具，真正把东西跑通依然离不开人的指挥</strong>——你可以不懂怎么手敲代码，但一定要懂「本地写代码 → 代码库 → 云服务器」是怎么自动联动运转的。
+              大家现在都在用 AI 工具写代码，随着 AI 越发成熟，写代码本身会越来越容易。但{' '}
+              <strong>AI 再好用也只是工具，真正把产品跑通依然离不开人的指挥</strong>——你可以不懂怎么手敲代码，但一定要懂「本地写代码 → 代码库 → 云服务器」是如何自动联动运转的。
             </p>
 
             <div className="mag-cover-toc">
