@@ -494,6 +494,7 @@ export async function exportAnnualMemoryPng(data) {
   const HEADER_H = 720
   const DIVIDER_H = 200
   const FOOTER_H = 262
+  const FOOTER_GAP = 16
   const CARD_X = 56
   const CARD_W = W - CARD_X * 2
   const LEFT_COL_W = 248
@@ -529,18 +530,18 @@ export async function exportAnnualMemoryPng(data) {
 
   const totalBodyH = measuredSections.reduce((sum, s) => sum + s.cardH, 0)
     + Math.max(0, measuredSections.length - 1) * DIVIDER_H
-  const H = HEADER_H - 72 + totalBodyH + FOOTER_H
+  const H = HEADER_H - 72 + totalBodyH + FOOTER_GAP + FOOTER_H
 
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')
 
-  // Full navy canvas background
+  // Deeper navy canvas background matching reference
   const baseGrad = ctx.createLinearGradient(0, 0, 0, H)
-  baseGrad.addColorStop(0, '#071326')
-  baseGrad.addColorStop(0.5, '#0b1a34')
-  baseGrad.addColorStop(1, '#071326')
+  baseGrad.addColorStop(0, '#050e1f')
+  baseGrad.addColorStop(0.5, '#07152b')
+  baseGrad.addColorStop(1, '#040c1a')
   ctx.fillStyle = baseGrad
   ctx.fillRect(0, 0, W, H)
 
@@ -578,13 +579,13 @@ export async function exportAnnualMemoryPng(data) {
   ctx.fillStyle = topFade
   ctx.fillRect(0, 0, W, 320)
 
-  // Seamless bottom fade so the hero river blends smoothly into the navy canvas with zero hard edge
-  const bottomFadeH = 220
+  // Seamless bottom fade so the hero river blends smoothly into the deep navy canvas with zero hard edge
+  const bottomFadeH = 240
   const bottomFade = ctx.createLinearGradient(0, HEADER_H - bottomFadeH, 0, HEADER_H)
-  bottomFade.addColorStop(0, 'rgba(9, 21, 41, 0)')
-  bottomFade.addColorStop(0.55, 'rgba(9, 21, 41, 0.55)')
-  bottomFade.addColorStop(0.88, 'rgba(9, 21, 41, 0.96)')
-  bottomFade.addColorStop(1, '#08152b')
+  bottomFade.addColorStop(0, 'rgba(5, 14, 31, 0)')
+  bottomFade.addColorStop(0.55, 'rgba(5, 14, 31, 0.58)')
+  bottomFade.addColorStop(0.88, 'rgba(5, 14, 31, 0.96)')
+  bottomFade.addColorStop(1, '#050e1f')
   ctx.fillStyle = bottomFade
   ctx.fillRect(0, HEADER_H - bottomFadeH, W, bottomFadeH)
 
@@ -596,9 +597,10 @@ export async function exportAnnualMemoryPng(data) {
     ctx.transform(1, -0.02, -0.12, 1, 0, 0)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.52)'
-    ctx.shadowBlur = 24
-    ctx.shadowOffsetY = 8
+    ctx.shadowColor = 'rgba(2, 8, 22, 0.78)'
+    ctx.shadowBlur = 30
+    ctx.shadowOffsetX = 0
+    ctx.shadowOffsetY = 10
 
     ctx.font = `900 162px ${SERIF_FONT}`
     ctx.lineWidth = 4
@@ -696,21 +698,34 @@ export async function exportAnnualMemoryPng(data) {
   let cursorY = HEADER_H - 72
   measuredSections.forEach(({ section, measuredItems, cardH }, sIdx) => {
     if (sIdx > 0) {
+      const divY = cursorY - DIVIDER_H
       const divImg = sIdx === 2 ? dividerWaveImg : dividerRunnerImg
       if (divImg) {
-        ctx.drawImage(divImg, 0, cursorY - DIVIDER_H, W, DIVIDER_H)
+        ctx.drawImage(divImg, 0, divY, W, DIVIDER_H)
+        // Feather top and bottom edges so exported PNG matches preview with zero hard seam
+        const topMask = ctx.createLinearGradient(0, divY, 0, divY + 56)
+        topMask.addColorStop(0, '#061126')
+        topMask.addColorStop(1, 'rgba(6, 17, 38, 0)')
+        ctx.fillStyle = topMask
+        ctx.fillRect(0, divY, W, 56)
+        const botMask = ctx.createLinearGradient(0, divY + DIVIDER_H - 56, 0, divY + DIVIDER_H)
+        botMask.addColorStop(0, 'rgba(6, 17, 38, 0)')
+        botMask.addColorStop(1, '#061126')
+        ctx.fillStyle = botMask
+        ctx.fillRect(0, divY + DIVIDER_H - 56, W, 56)
       } else {
-        drawDividerWave(ctx, cursorY - DIVIDER_H, W, DIVIDER_H, sIdx === 1 || sIdx === 3)
+        drawDividerWave(ctx, divY, W, DIVIDER_H, sIdx === 1 || sIdx === 3)
       }
     }
 
     drawRoundedRect(ctx, CARD_X, cursorY, CARD_W, cardH, 24)
-    const cardGrad = ctx.createLinearGradient(0, cursorY, 0, cursorY + cardH)
-    cardGrad.addColorStop(0, 'rgba(30, 50, 82, 0.92)')
-    cardGrad.addColorStop(1, 'rgba(18, 34, 59, 0.94)')
+    const cardGrad = ctx.createLinearGradient(CARD_X, cursorY, CARD_X + CARD_W * 0.25, cursorY + cardH)
+    cardGrad.addColorStop(0, 'rgba(24, 46, 80, 0.94)')
+    cardGrad.addColorStop(0.5, 'rgba(13, 28, 54, 0.96)')
+    cardGrad.addColorStop(1, 'rgba(8, 18, 37, 0.98)')
     ctx.fillStyle = cardGrad
     ctx.fill()
-    ctx.strokeStyle = 'rgba(242, 204, 133, 0.34)'
+    ctx.strokeStyle = 'rgba(242, 204, 133, 0.30)'
     ctx.lineWidth = 1.5
     ctx.stroke()
 
@@ -793,15 +808,20 @@ export async function exportAnnualMemoryPng(data) {
       ctx.textBaseline = 'top'
       let textY = rowY + 26
       if (headlineLines.length) {
+        ctx.save()
         ctx.fillStyle = '#ffffff'
+        ctx.shadowColor = 'rgba(2, 8, 22, 0.55)'
+        ctx.shadowBlur = 10
+        ctx.shadowOffsetY = 2
         ctx.font = `700 28px ${BODY_FONT}`
         headlineLines.forEach((line) => {
           ctx.fillText(line, RIGHT_COL_X, textY)
           textY += 40
         })
+        ctx.restore()
         textY += 8
       }
-      ctx.fillStyle = '#d7e0ee'
+      ctx.fillStyle = '#edf2f9'
       ctx.font = `400 23px ${BODY_FONT}`
       detailLines.forEach((line) => {
         ctx.fillText(line, RIGHT_COL_X, textY)
@@ -823,10 +843,15 @@ export async function exportAnnualMemoryPng(data) {
     cursorY += cardH + DIVIDER_H
   })
 
-  // 3. Original golden road footer banner
+  // 3. Original golden road footer banner with seamless top feather
   const footY = H - FOOTER_H
   if (footerRoadImg) {
     ctx.drawImage(footerRoadImg, 0, footY, W, FOOTER_H)
+    const footFade = ctx.createLinearGradient(0, footY, 0, footY + 46)
+    footFade.addColorStop(0, '#040c1a')
+    footFade.addColorStop(1, 'rgba(4, 12, 26, 0)')
+    ctx.fillStyle = footFade
+    ctx.fillRect(0, footY, W, 46)
   } else {
     const footGrad = ctx.createLinearGradient(0, footY, 0, H)
     footGrad.addColorStop(0, '#09172e')
