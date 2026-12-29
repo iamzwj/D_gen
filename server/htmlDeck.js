@@ -35,7 +35,9 @@ export function shouldUseDefaultMagazineLayout(fullText = '', requestText = full
   const explicitMagazine = /杂志风/i.test(prompt)
   if (!explicitMagazine && SPECIAL_STYLE_PATTERN.test(prompt)) return false
   if (hasHtmlAttachment && !explicitMagazine && !REDESIGN_PATTERN.test(prompt)) {
-    if (EDIT_ONLY_HTML_PATTERN.test(prompt) || REFERENCE_HTML_PATTERN.test(prompt)) return false
+    if (EDIT_ONLY_HTML_PATTERN.test(prompt) || REFERENCE_HTML_PATTERN.test(prompt) || REFERENCE_HTML_PATTERN.test(full)) {
+      return false
+    }
   }
   return true
 }
