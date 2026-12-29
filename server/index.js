@@ -2579,6 +2579,11 @@ if (fs.existsSync(distDir)) {
   })
   app.use('/material-library', (_req, res) => res.sendStatus(404))
   app.use('/assets', express.static(path.join(distDir, 'assets'), { maxAge: '1y', immutable: true, fallthrough: false }))
+  app.get(['/auto-deploy', '/auto-deploy.html', '/share/auto-deploy', '/share/auto-deploy/'], (_req, res) => {
+    const deckFile = path.join(distDir, 'share', 'auto-deploy', 'index.html')
+    if (!fs.existsSync(deckFile)) return res.sendStatus(404)
+    return res.sendFile(deckFile)
+  })
   app.use(express.static(distDir))
   app.use((_req, res) => res.sendFile(path.join(distDir, 'index.html')))
 }
