@@ -1564,7 +1564,17 @@ async function handleTextCompletion(req, res, next) {
     const format = req.body.activityContext?.format
     let phase = htmlPresentationPhase(safeMessages, lastUserText, format, Boolean(selectedSkill))
     const requestText = lastUserText.split('\n\n--- 文件：', 1)[0]
-    const useDefaultMagazine = shouldUseDefaultMagazineLayout(lastUserText, requestText)
+    const allUserText = safeMessages
+      .filter((message) => message.role === 'user')
+      .map((message) => typeof message.content === 'string'
+        ? message.content
+        : Array.isArray(message.content)
+          ? message.content.map((part) => (part?.type === 'text' ? part.text : '')).join('\n')
+          : '')
+      .join('\n')
+    const hasImageAttachment = safeMessages.some((message) =>
+      message.role === 'user' && Array.isArray(message.content) && message.content.some((part) => part?.type === 'image_url'))
+    const useDefaultMagazine = shouldUseDefaultMagazineLayout(allUserText, requestText, { hasImageAttachment })
     let defaultSkill
     const activityPlanning = Boolean(req.body.activityContext)
     if (!selectedSkill && useDefaultMagazine && (req.body.imageAnalysisMode === 'general' || activityPlanning)) {

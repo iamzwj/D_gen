@@ -28,17 +28,13 @@ const REDESIGN_PATTERN = /重排|重新排版|改风格|换风格|换个风格|�
 const EDIT_ONLY_HTML_PATTERN = /(?:只|仅).{0,8}(?:改|修改|替换|更新|调整|删|加|修正|补)|(?:改动|替换|微调|修正).{0,12}(?:文字|文案|数字|数据|日期|标题|错别字|内容|某|这一|这段|这里|此处)/i
 const REFERENCE_HTML_PATTERN = /(?:参考|参照|仿照|模仿|沿用|延续|照着|按照|按|根据|复用|套用|保持).{0,12}(?:这个|这份|该|上传的?|附件(?:里|中)?的?|原有|原版|示例|模板)?\s*(?:html|网页|页面|模板|样式|风格|排版|设计|版式)/i
 
-export function shouldUseDefaultMagazineLayout(fullText = '', requestText = fullText) {
+export function shouldUseDefaultMagazineLayout(fullText = '', requestText = fullText, { hasImageAttachment = false } = {}) {
   const prompt = String(requestText || '').trim()
   const full = String(fullText || '')
   const hasHtmlAttachment = /---\s*文件：[^\n]*\.html?\s*---/i.test(full)
   const explicitMagazine = /杂志风/i.test(prompt)
   if (!explicitMagazine && SPECIAL_STYLE_PATTERN.test(prompt)) return false
-  if (hasHtmlAttachment && !explicitMagazine && !REDESIGN_PATTERN.test(prompt)) {
-    if (EDIT_ONLY_HTML_PATTERN.test(prompt) || REFERENCE_HTML_PATTERN.test(prompt) || REFERENCE_HTML_PATTERN.test(full)) {
-      return false
-    }
-  }
+  if ((hasHtmlAttachment || hasImageAttachment) && !explicitMagazine && !REDESIGN_PATTERN.test(prompt)) return false
   return true
 }
 
