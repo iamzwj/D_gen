@@ -1,11 +1,4 @@
-import { readFileSync } from 'node:fs'
-
-const communityProposalMarkdown = ['SKILL.md', 'references/proposal-workflow.md', 'references/brand-theme-matching.md',
-  'references/4a-review-checklist.md', 'references/industry-scenario-library.md',
-  'references/quality-checklist.md', 'references/stage-structures.md', 'references/strategy-layer-template.md',
-]
-  .map(file => readFileSync(new URL('./builtin-skills/community-proposal/' + file, import.meta.url), 'utf8').trim())
-  .join('\n\n---\n\n')
+import { communityProposalMarkdown } from './communityProposalSkill.js'
 
 // Keep the original title tool's visual rules and public reference as one built-in skill.
 export const PULIN_TITLE_RULES = '已提供朴里节标题的标准参考图，参考图是唯一权威的视觉、材质与排版来源。请从用户描述中准确识别主标题、副标题和标题行数；主标题与副标题必须逐字正确、完整清晰地呈现。严格沿用参考图的圆润厚实中文字体、象牙白与明黄分字配色、深钴蓝多层立体描边、不规则深蓝底座、金色丝带、黄色星星和蓝色几何碎片。用户未提供副标题时，不得自行添加副标题或额外文字。不要生成场景、人物、Logo、水印、英文、乱码或说明文字；只生成完整的朴里节风格标题视觉，边缘不得裁切。'
@@ -25,10 +18,10 @@ export const BUILTIN_SKILLS = [{
   updatedAt: '2026-11-24T00:00:00.000Z', publishedAt: '2026-11-24T00:00:00.000Z',
   markdown: `---\nname: magazine-editorial-layout\ndescription: 将用户内容设计成杂志风 HTML 报告与演示稿。\n---\n\n# 杂志风排版\n\n依据用户需求组织真实内容，不编造数据、来源或案例；缺失信息标为待补。以编辑式层级、开放式网格、留白、细分隔线和清晰的标题建立秩序，不使用卡片堆砌、阴影或表情符号。默认冷灰纸面 #F2F5F8、深墨色 #0F172A、钴蓝 #155EEF，辅助翠绿 #008B74；用户给出品牌规范时优先遵循。使用系统字体栈，无外部依赖。图表优先用内联 SVG，标明单位与来源。\n\n## HTML 演示稿\n用户要求演示稿时，先规划逐页内容并等待确认；按内容分成 16:9 页面，每页突出一个结论，适配不同屏幕，提供页码、前后翻页及方向键。仅使用内联 CSS 和必要的内联 JavaScript，不引用外部字体、图片、脚本或网络；不声称已生成 PPTX。保留用户提供的名称、事实和数值。默认输出一份纵向连续滚动的静态 HTML 长页，完整展示所有章节和表格。只有明确要求演示稿、幻灯片或翻页时才采用分页。\n`,
 }, {
-  id: 'community-proposal-generator', title: '社区营销方案',
-  summary: '按品牌、渠道、周期和产品线制定社区营销方案，梳理执行日历、报价和数据口径。',
+  id: 'community-proposal-generator', title: '招商方案',
+  summary: '生成社区招商通案与行业定制提案，支持评审、融合和修正已有方案。',
   category: '营销策划', author: 'D-Gen 内置', builtIn: true, canEdit: false, targets: ['chat'], referenceCount: 0,
-  updatedAt: '2026-12-10T00:00:00.000Z', publishedAt: '2026-12-04T00:00:00.000Z',
+  updatedAt: '2026-12-29T00:00:00.000Z', publishedAt: '2026-12-04T00:00:00.000Z',
   markdown: communityProposalMarkdown,
 }]
 export const skillTargets = (skill) => Array.isArray(skill.targets) ? skill.targets : ['image', 'video']

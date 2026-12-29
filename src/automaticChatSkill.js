@@ -2,7 +2,7 @@ const normalize = (value) => String(value || '').normalize('NFKC').toLowerCase()
 
 export function automaticChatSkill(skills, request, target = 'chat') {
   const text = normalize(request)
-  if (target === 'chat' && /便民服务日|银龄(?:服务|健康)日/u.test(text) && /方案|策划|执行案/u.test(text)) {
+  if (target === 'chat' && /招商(?:方案|通案|提案)|社区营销方案|社区渠道招商/u.test(text)) {
     const proposal = skills.find(skill => skill.id === 'community-proposal-generator' && skill.targets?.includes('chat'))
     if (proposal) return proposal
   }
