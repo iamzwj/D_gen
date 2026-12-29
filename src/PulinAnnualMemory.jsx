@@ -19,6 +19,8 @@ const LEGACY_STORAGE_KEYS = ['dgen-pulin-annual-memory-v2', 'dgen-pulin-annual-m
 const SECTION_HEADER_IMAGES = {
   glory: '/pulin/memory-head-01.png',
   talent: '/pulin/memory-head-02.png',
+  efficiency: '/pulin/memory-head-03.png',
+  operation: '/pulin/memory-head-04.png',
 }
 
 const ITEM_BADGE_IMAGES = {
@@ -26,6 +28,19 @@ const ITEM_BADGE_IMAGES = {
   'glory-2': '/pulin/memory-badge-glory-2.png',
   'glory-3': '/pulin/memory-badge-glory-3.png',
   'glory-4': '/pulin/memory-badge-glory-4.png',
+  'glory-5': '/pulin/memory-badge-glory-5.png',
+  'talent-1': '/pulin/memory-badge-talent-1.png',
+  'talent-2': '/pulin/memory-badge-talent-2.png',
+  'talent-3': '/pulin/memory-badge-talent-3.png',
+  'talent-4': '/pulin/memory-badge-talent-4.png',
+  'eff-1': '/pulin/memory-badge-eff-1.png',
+  'eff-2': '/pulin/memory-badge-eff-2.png',
+  'eff-3': '/pulin/memory-badge-eff-3.png',
+  'eff-4': '/pulin/memory-badge-eff-4.png',
+  'eff-5': '/pulin/memory-badge-eff-5.png',
+  'op-1': '/pulin/memory-badge-op-1.png',
+  'op-2': '/pulin/memory-badge-op-2.png',
+  'op-3': '/pulin/memory-badge-op-3.png',
 }
 
 function GoldIcon({ name }) {
@@ -87,10 +102,11 @@ function GoldIcon({ name }) {
   )
 }
 
-function WaveDivider() {
+function WaveDivider({ variant = 'runner' }) {
+  const src = variant === 'wave' ? '/pulin/memory-divider-wave.png' : '/pulin/memory-divider-runner.png'
   return (
     <div className="pam-poster-divider" aria-hidden="true">
-      <img src="/pulin/memory-divider-runner.png" alt="" draggable="false" />
+      <img src={src} alt="" draggable="false" />
     </div>
   )
 }
@@ -419,7 +435,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
             <div className="pam-poster-body">
               {data.sections.map((section, idx) => (
                 <div key={section.id}>
-                  {idx > 0 && <WaveDivider />}
+                  {idx > 0 && <WaveDivider variant={idx === 2 ? 'wave' : 'runner'} />}
                   <section className="pam-poster-section">
                     <div className="pam-poster-section-head">
                       {SECTION_HEADER_IMAGES[section.id] ? (
@@ -468,7 +484,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
             </div>
 
             <footer className="pam-poster-footer">
-              <p>{data.tagline || '周期藏轮回，更迭见新生'}</p>
+              <img src="/pulin/memory-footer-road.jpg" alt={data.tagline || '周期藏轮回，更迭见新生'} draggable="false" />
             </footer>
           </article>
         </div>

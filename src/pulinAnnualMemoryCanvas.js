@@ -105,7 +105,7 @@ export const DEFAULT_MEMORY_DATA = {
         {
           id: 'glory-5',
           icon: 'trend',
-          name: '创历史新高',
+          name: '创势新高',
           headline: '一路向前，处处都在突破',
           detail: '• 单月综合业绩创区域历史新高\n• 全年租售联动单量同比增长显著\n• 新签代理房源数量再攀高峰\n• 老客户转介绍占比稳步提升',
         },
@@ -492,8 +492,8 @@ function loadImage(src) {
 export async function exportAnnualMemoryPng(data) {
   const W = 1080
   const HEADER_H = 720
-  const DIVIDER_H = 207
-  const FOOTER_H = 220
+  const DIVIDER_H = 200
+  const FOOTER_H = 262
   const CARD_X = 56
   const CARD_W = W - CARD_X * 2
   const LEFT_COL_W = 248
@@ -643,15 +643,33 @@ export async function exportAnnualMemoryPng(data) {
   const SECTION_HEADER_IMAGES = {
     glory: '/pulin/memory-head-01.png',
     talent: '/pulin/memory-head-02.png',
+    efficiency: '/pulin/memory-head-03.png',
+    operation: '/pulin/memory-head-04.png',
   }
   const ITEM_BADGE_IMAGES = {
     'glory-1': '/pulin/memory-badge-glory-1.png',
     'glory-2': '/pulin/memory-badge-glory-2.png',
     'glory-3': '/pulin/memory-badge-glory-3.png',
     'glory-4': '/pulin/memory-badge-glory-4.png',
+    'glory-5': '/pulin/memory-badge-glory-5.png',
+    'talent-1': '/pulin/memory-badge-talent-1.png',
+    'talent-2': '/pulin/memory-badge-talent-2.png',
+    'talent-3': '/pulin/memory-badge-talent-3.png',
+    'talent-4': '/pulin/memory-badge-talent-4.png',
+    'eff-1': '/pulin/memory-badge-eff-1.png',
+    'eff-2': '/pulin/memory-badge-eff-2.png',
+    'eff-3': '/pulin/memory-badge-eff-3.png',
+    'eff-4': '/pulin/memory-badge-eff-4.png',
+    'eff-5': '/pulin/memory-badge-eff-5.png',
+    'op-1': '/pulin/memory-badge-op-1.png',
+    'op-2': '/pulin/memory-badge-op-2.png',
+    'op-3': '/pulin/memory-badge-op-3.png',
   }
   const headImgs = {}
   const badgeImgs = {}
+  let dividerRunnerImg = null
+  let dividerWaveImg = null
+  let footerRoadImg = null
   await Promise.all([
     ...Object.entries(SECTION_HEADER_IMAGES).map(async ([k, src]) => {
       try { headImgs[k] = await loadImage(src) } catch { /* fallback to canvas text */ }
@@ -659,22 +677,18 @@ export async function exportAnnualMemoryPng(data) {
     ...Object.entries(ITEM_BADGE_IMAGES).map(async ([k, src]) => {
       try { badgeImgs[k] = await loadImage(src) } catch { /* fallback to canvas icon */ }
     }),
+    loadImage('/pulin/memory-divider-runner.png').then((img) => { dividerRunnerImg = img }).catch(() => {}),
+    loadImage('/pulin/memory-divider-wave.png').then((img) => { dividerWaveImg = img }).catch(() => {}),
+    loadImage('/pulin/memory-footer-road.jpg').then((img) => { footerRoadImg = img }).catch(() => {}),
   ])
-
-  // Load the real fixed divider artwork once
-  let dividerImg = null
-  try {
-    dividerImg = await loadImage('/pulin/memory-divider-runner.png')
-  } catch {
-    dividerImg = null
-  }
 
   // 2. Render each section card overlapping UP onto the hero image
   let cursorY = HEADER_H - 72
   measuredSections.forEach(({ section, measuredItems, cardH }, sIdx) => {
     if (sIdx > 0) {
-      if (dividerImg) {
-        ctx.drawImage(dividerImg, 0, cursorY - DIVIDER_H, W, DIVIDER_H)
+      const divImg = sIdx === 2 ? dividerWaveImg : dividerRunnerImg
+      if (divImg) {
+        ctx.drawImage(divImg, 0, cursorY - DIVIDER_H, W, DIVIDER_H)
       } else {
         drawDividerWave(ctx, cursorY - DIVIDER_H, W, DIVIDER_H, sIdx === 1 || sIdx === 3)
       }
@@ -799,26 +813,22 @@ export async function exportAnnualMemoryPng(data) {
     cursorY += cardH + DIVIDER_H
   })
 
-  // 3. Clean deep-navy footer with warm gold hairline and centered tagline
+  // 3. Original golden road footer banner
   const footY = H - FOOTER_H
-  const footGrad = ctx.createLinearGradient(0, footY, 0, H)
-  footGrad.addColorStop(0, '#09172e')
-  footGrad.addColorStop(1, '#071326')
-  ctx.fillStyle = footGrad
-  ctx.fillRect(0, footY, W, FOOTER_H)
-
-  ctx.strokeStyle = 'rgba(242, 204, 133, 0.35)'
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(CARD_X, footY + 12)
-  ctx.lineTo(W - CARD_X, footY + 12)
-  ctx.stroke()
-
-  ctx.fillStyle = '#f4d28b'
-  ctx.font = `800 50px ${SERIF_FONT}`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(data.tagline || '周期藏轮回，更迭见新生', W / 2, footY + FOOTER_H * 0.56)
+  if (footerRoadImg) {
+    ctx.drawImage(footerRoadImg, 0, footY, W, FOOTER_H)
+  } else {
+    const footGrad = ctx.createLinearGradient(0, footY, 0, H)
+    footGrad.addColorStop(0, '#09172e')
+    footGrad.addColorStop(1, '#071326')
+    ctx.fillStyle = footGrad
+    ctx.fillRect(0, footY, W, FOOTER_H)
+    ctx.fillStyle = '#f4d28b'
+    ctx.font = `800 50px ${SERIF_FONT}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(data.tagline || '周期藏轮回，更迭见新生', W / 2, footY + FOOTER_H * 0.56)
+  }
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('长图导出失败，请重试')
