@@ -96,14 +96,14 @@ const WORKSPACE_TITLES = {
   archive: ['ARCHIVE', '已归档对话'],
 }
 const MORE_WORKSPACE_TITLES = {
-  'please-day': ['AVATAR FRAME', '头像框制作'],
-  qr: ['BATCH COMPOSER', '二维码批量制作'],
-  'pulin-report': ['PULIN REPORT', '朴邻战报制作'],
-  'uniform-photo': ['UNIFORM PHOTO', '商务/工装照制作'],
-  'pulin-recruit': ['PULIN RECRUIT', '朴邻招聘海报'],
-  'yanxuan-xhs': ['YANXUAN XHS', '研选小红书图文'],
-  'pulin-annual-memory': ['PULIN REVIEW', '朴邻年终回顾'],
-  'wechat-hongbao': ['WECHAT HONGBAO', '微信异形红包'],
+  'please-day': ['AVATAR FRAME', '头像框制作', '选择模板或上传透明 PNG 头像框，调整头像后一键下载。'],
+  qr: ['BATCH COMPOSER', '二维码批量制作', '上传底图与 Excel 表格，框选替换位置后批量导出全部成品。'],
+  'pulin-report': ['PULIN REPORT', '朴邻战报制作', '选择战报模板并上传人物照片，快速生成个人或团队业绩战报。'],
+  'uniform-photo': ['UNIFORM PHOTO', '商务/工装照制作', '上传正面形象照，选择业务与款式一键生成标准工装或商务照。'],
+  'pulin-recruit': ['PULIN RECRUIT', '朴邻招聘海报', '填写城市、岗位与亮点信息，一键生成多套风格招聘海报。'],
+  'yanxuan-xhs': ['YANXUAN XHS', '研选小红书图文', '输入房源或专题卖点，批量生成小红书配图与配套文案。'],
+  'pulin-annual-memory': ['PULIN REVIEW', '朴邻年终回顾', '导入年度数据或编辑文案，实时预览并导出朴邻年终长图。'],
+  'wechat-hongbao': ['WECHAT HONGBAO', '微信异形红包', '上传主体图或输入创意，快速生成符合微信规范的异形红包封面。'],
 }
 
 const RATIO_OPTIONS = [
@@ -2842,5 +2842,5 @@ export default function App() {
   if (localBatchPreview) return <div className="app-shell batch-preview-shell"><div className="atmosphere"/><main className="main"><Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}><QrBatchStudio/></Suspense></main></div>
   if (localAvatarPreview) return <div className="app-shell batch-preview-shell"><div className="atmosphere"/><main className="main"><PleaseDayAvatarStudio/></main></div>
   if (authState === 'checking' && !user) return <div className="auth-loading"><span className="brand-avatar"><BrandIcon alt="D-Gen"/></span><i/></div>
-  return <div className="app-shell"><div className="atmosphere"/><Sidebar active={active} onChange={changeModule} imageMode={imageMode} onSelectImageMode={selectImageMode} moreTool={moreTool} onSelectMoreTool={selectMoreTool} onNew={() => user || active === 'compliance' || active === 'more' ? startNew(active, { createHistory: true }) : openLogin(active)} conversations={activeConversations} activeConversationId={activeConversationId} onSelectConversation={selectConversation} onPinConversation={togglePinConversation} onArchiveConversation={archiveConversation} onRenameConversation={renameConversation} onOpenArchive={openArchiveView} onOpenAdmin={openAdmin} onOpenWeeklyReports={() => openAdmin('weekly-reports')} open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onUserUpdate={setUser} onLogout={logout} onLogin={() => openLogin('general')}/><main className={`main${pageTitle ? " has-workspace-title" : ""}`}><Topbar onMenu={() => setSidebarOpen(true)}/>{storageWarning && <p role="alert" style={{padding: "10px 18px", margin: 0}}>浏览器本地空间已满，未提交的草稿在刷新或关闭后可能丢失，请及时保存。</p>}{pageTitle && <div className="workspace-title-slot"><ToolPageHeader eyebrow={pageTitle[0]} title={pageTitle[1]}/></div>}<Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}>{content}</Suspense></main>{loginPromptModule && <AuthScreen expired={loginPromptModule === 'expired'} onClose={() => { setLoginPromptModule(null); setPendingImageMode(null) }} onAuthenticated={completeLogin}/>}</div>
+  return <div className="app-shell"><div className="atmosphere"/><Sidebar active={active} onChange={changeModule} imageMode={imageMode} onSelectImageMode={selectImageMode} moreTool={moreTool} onSelectMoreTool={selectMoreTool} onNew={() => user || active === 'compliance' || active === 'more' ? startNew(active, { createHistory: true }) : openLogin(active)} conversations={activeConversations} activeConversationId={activeConversationId} onSelectConversation={selectConversation} onPinConversation={togglePinConversation} onArchiveConversation={archiveConversation} onRenameConversation={renameConversation} onOpenArchive={openArchiveView} onOpenAdmin={openAdmin} onOpenWeeklyReports={() => openAdmin('weekly-reports')} open={sidebarOpen} onClose={() => setSidebarOpen(false)} user={user} onUserUpdate={setUser} onLogout={logout} onLogin={() => openLogin('general')}/><main className={`main${pageTitle ? " has-workspace-title" : ""}`}><Topbar onMenu={() => setSidebarOpen(true)}/>{storageWarning && <p role="alert" style={{padding: "10px 18px", margin: 0}}>浏览器本地空间已满，未提交的草稿在刷新或关闭后可能丢失，请及时保存。</p>}{pageTitle && <div className="workspace-title-slot"><ToolPageHeader eyebrow={pageTitle[0]} title={pageTitle[1]} description={pageTitle[2] || ''}/></div>}<Suspense fallback={<WorkspaceLoading fluid={active === 'film'}>正在加载工具…</WorkspaceLoading>}>{content}</Suspense></main>{loginPromptModule && <AuthScreen expired={loginPromptModule === 'expired'} onClose={() => { setLoginPromptModule(null); setPendingImageMode(null) }} onAuthenticated={completeLogin}/>}</div>
 }

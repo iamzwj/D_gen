@@ -1,4 +1,4 @@
-.batch-workspace { overflow: auto; padding: 20px 28px 48px; }
+.batch-workspace { overflow: auto; padding: 0 28px 48px; }
 .batch-preview-shell .main { width: 100%; margin-left: 0; }
 .batch-layout { display: grid; grid-template-columns: 330px minmax(0,1fr); gap: 20px; align-items: stretch; }
 .batch-controls,.batch-canvas-panel,.batch-results { border-radius: 22px; }

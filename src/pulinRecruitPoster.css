@@ -1,6 +1,6 @@
 :root .main.has-workspace-title:has(> .recruit-workspace) > .workspace-title-slot {
   width: min(1220px, calc(100% - 56px));
-  margin: 18px auto 8px;
+  margin: 18px auto 16px;
 }
 
 .recruit-workspace {
@@ -9,7 +9,7 @@
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 28px 80px;
+  padding: 0 28px 80px;
   color: var(--dp-ink);
 }
 

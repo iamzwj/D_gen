@@ -422,8 +422,9 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
     <section className="pam-workspace">
       <header className="pam-header">
         <div>
-          <div className="eyebrow">PULIN YEAR-END REVIEW</div>
+          <div className="eyebrow">PULIN REVIEW</div>
           <h1>朴邻年终回顾</h1>
+          <p className="pam-subtitle">导入年度数据或编辑文案，实时预览并导出朴邻年终长图。</p>
         </div>
         <div className="pam-header-actions">
           <button type="button" className="pam-btn-secondary" onClick={handleReset} disabled={generating || exporting}>

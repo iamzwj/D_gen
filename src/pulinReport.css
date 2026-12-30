@@ -168,7 +168,7 @@
 .pulin-report .pr-report-form .pr-team-metrics{gap:10px 12px}
 .pulin-report .pr-report-form .pr-report-submit{margin-top:14px}
 .pulin-report .pr-report-form .pr-report-submit button{padding:8px 16px;font-size:14px}
-.pulin-report>.pr-intro{padding-bottom:14px}
+.pulin-report>.pr-intro{padding-bottom:10px}
 .pulin-report .pr-intro>p{font-size:13px}
 .pulin-report .pr-tabs{margin-top:12px}
 .pulin-report .pr-tabs button{padding:8px 18px}
@@ -261,7 +261,7 @@
 .pr-uniform-workspace > .pr-intro {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
 }
 .pr-uniform-workspace > .pr-intro > p { margin: 0 }

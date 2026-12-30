@@ -521,16 +521,25 @@ img.image-unavailable, img:not([src]), img[src=""] { visibility: hidden; }
 /* The shell owns the page title. Tool-local headings remain for standalone previews. */
 .workspace-title-slot {
   flex: 0 0 auto;
-  margin: 18px var(--workspace-title-inset, 32px) 14px;
+  margin: 18px var(--workspace-title-inset, 32px) 16px;
 }
 .workspace-title-slot > .tool-page-header {
   height: auto;
   margin: 0;
   padding: 0;
   grid-template-rows: 16px auto;
-  row-gap: 7px;
+  row-gap: 6px;
 }
-.workspace-title-slot .tool-page-header > p { display: none; }
+.workspace-title-slot > .tool-page-header:has(> p:not(.is-placeholder)) {
+  grid-template-rows: 16px auto auto;
+}
+.workspace-title-slot .tool-page-header > p {
+  margin: 0;
+  color: var(--dp-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.workspace-title-slot .tool-page-header > p.is-placeholder { display: none; }
 .has-workspace-title :is(
   .welcome > .eyebrow, .welcome > h1,
   .kb-heading h1, .kb-empty > h1,
@@ -543,12 +552,6 @@ img.image-unavailable, img:not([src]), img[src=""] { visibility: hidden; }
   display: none;
 }
 .has-workspace-title > :not(.workspace-title-slot) .tool-page-header {
-  display: block;
-  height: auto;
-  padding-top: 0;
-  margin-bottom: 12px;
-}
-.has-workspace-title > :not(.workspace-title-slot) .tool-page-header:has(.is-placeholder) {
   display: none;
 }
 .has-workspace-title .film-studio { min-height: 0; flex: 1; height: auto; padding-top: 0; }
