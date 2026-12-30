@@ -4,13 +4,14 @@ import { randomUUID } from 'node:crypto'
 import express from 'express'
 import sharp from 'sharp'
 import { fileURLToPath } from 'node:url'
-import { UNIFORM_IMAGE_MODEL, imageCreditCost } from '../shared/modelCredits.js'
+import { imageCreditCost } from '../shared/modelCredits.js'
+import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const MATERIAL_DIR = path.join(__dirname, 'material-library')
 const RECRUIT_LONG_DIR = path.join(MATERIAL_DIR, 'pulin-recruit')
 
-export const PULIN_RECRUIT_MODEL = UNIFORM_IMAGE_MODEL
+export const PULIN_RECRUIT_MODEL = NANO_BANANA_3_MODEL
 export const PULIN_RECRUIT_POSTER_COUNT = 3
 export const PULIN_RECRUIT_RATIO = '1:1'
 export const PULIN_RECRUIT_SIZE = '1024x1024'
