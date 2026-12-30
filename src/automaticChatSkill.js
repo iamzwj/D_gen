@@ -6,6 +6,10 @@ export function automaticChatSkill(skills, request, target = 'chat') {
     const proposal = skills.find(skill => skill.id === 'community-proposal-generator' && skill.targets?.includes('chat'))
     if (proposal) return proposal
   }
+  if ((target === 'chat' || target === 'image') && /微信(?:异形)?红包|异形红包|红包封面|红包挂件|气泡挂件/u.test(text)) {
+    const hongbao = skills.find(skill => skill.id === 'wechat-hongbao' && skill.targets?.includes(target))
+    if (hongbao) return hongbao
+  }
   const matches = skills.filter(skill => {
     if (!skill.targets?.includes(target) || skill.builtIn) return false
     const name = normalize(skill.title)

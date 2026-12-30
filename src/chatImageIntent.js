@@ -1,4 +1,4 @@
-const visualAsset = /(?:海报|图片|图像|插画|配图|照片|头像|壁纸|效果图|视觉图|宣传图|封面|产品图|主图|表情包|banner|illustration|poster|image|photo)/iu
+const visualAsset = /(?:海报|图片|图像|插画|配图|照片|头像|壁纸|效果图|视觉图|宣传图|封面|红包封面|异形红包|产品图|主图|表情包|banner|illustration|poster|image|photo)/iu
 const deliverableRequest = /^(?:请\s*|麻烦\s*|帮我\s*|给我\s*|为我\s*|能(?:不能|否)\s*|可以\s*|我(?:想要|需要|要)\s*)*(?:直接\s*)?(?:设计|做|制作|生成|画|绘制|出|来|给|发|渲染|改成|做成|转成|转为|create|generate|make|draw|design|render)\s*/iu
 const imageEdit = /^(?:请\s*|帮我\s*|把(?:这|那|上面|刚才)(?:一)?张(?:图|照片|图片)\s*)*(?:换|改|调|去掉|去除|移除|擦掉|替换|裁剪|扩图|抠图|修复|锐化|上色|美化|换背景|再来一张|重画|重新生成)/u
 
