@@ -915,7 +915,7 @@ function ImageStudio({ conversation, onSave, imageMode, waterfallStorageKey, onU
           if (result.user) onUserUpdate(result.user)
           const urls = result.urls || []
           const nextEditImage = urls[0] || conversation.editImage || null
-          const completedMessages = [...(conversation.messages || []), { role: 'assistant', urls, brandWarning: result.task?.slots?.find((s) => s.brandWarning)?.brandWarning, elapsedMs: Date.now() - new Date(conversation.runningStartedAt || Date.now()).getTime(), prompt: conversation.messages?.at(-1)?.content || '' }]
+          const completedMessages = [...(conversation.messages || []), { role: 'assistant', urls, skillSnapshot: result.task?.skillSnapshot, brandWarning: result.task?.slots?.find((s) => s.brandWarning)?.brandWarning, elapsedMs: Date.now() - new Date(conversation.runningStartedAt || Date.now()).getTime(), prompt: conversation.messages?.at(-1)?.content || '' }]
           setMessages(completedMessages)
           setEditImage(nextEditImage)
           onSave({ id: conversationId.current, type: 'image', messages: completedMessages, ratio: conversation.ratio || DEFAULT_IMAGE_ASPECT_RATIO, imageModel: conversation.imageModel || DEFAULT_IMAGE_MODEL, imageResolution: conversation.imageResolution || DEFAULT_IMAGE_RESOLUTION, imageQuality: imageQualityForModel(conversation.imageModel || DEFAULT_IMAGE_MODEL, conversation.imageQuality || DEFAULT_IMAGE_QUALITY), editImage: nextEditImage, status: 'idle', imageTaskId: null, runningStartedAt: null, unreadComplete: true })
@@ -1022,8 +1022,9 @@ function ImageStudio({ conversation, onSave, imageMode, waterfallStorageKey, onU
       const requestPrompt = editSnapshot
         ? `请基于提供的第一张图片继续编辑。保持用户没有要求改变的主体、构图、风格、光影与细节，只执行这项修改：${text}`
         : text
+      const effectiveSkillId = skillState.id || automaticChatSkill(skillState.skills, text, 'image')?.id || ''
       const created = await createConversationImageTask({
-        prompt: requestPrompt, skillId: skillState.id,
+        prompt: requestPrompt, skillId: effectiveSkillId,
         images: [...new Set([editSnapshot, ...referenceSnapshot.map((item) => item.src)].filter(Boolean))],
         aspectRatio: selectedRatio,
         model,
@@ -1039,7 +1040,7 @@ function ImageStudio({ conversation, onSave, imageMode, waterfallStorageKey, onU
       if (result.user) onUserUpdate(result.user)
       const nextEditImage = result.urls[0] || null
       const elapsedMs = Date.now() - new Date(startedAt).getTime()
-      const completedMessages = [...userMessages, { role: 'assistant', urls: result.urls, brandWarning: result.task?.slots?.find((s) => s.brandWarning)?.brandWarning, elapsedMs, prompt: text }]
+      const completedMessages = [...userMessages, { role: 'assistant', urls: result.urls, skillSnapshot: result.task?.skillSnapshot, brandWarning: result.task?.slots?.find((s) => s.brandWarning)?.brandWarning, elapsedMs, prompt: text }]
       setMessages(completedMessages)
       scrollToLatestResult()
       setEditImage(nextEditImage)
@@ -1467,7 +1468,7 @@ function UserMessage({ content, images = [], files = [], messageRef, onPreview, 
 function ImageMessage({ message, focusRef, onPreview }) {
   if (message.role === 'user') return <UserMessage messageRef={focusRef} content={message.content} images={(message.references || []).filter(item => item.src)} onPreview={onPreview}/>
   if (message.role === 'error') return <div ref={focusRef} className="error-message"><span><b>生成失败{message.elapsedMs != null ? ` · 耗时 ${formatElapsed(message.elapsedMs)}` : ''}</b>{message.content}</span></div>
-  return <div ref={focusRef} className="assistant-turn">{message.elapsedMs != null && <div className="task-elapsed">耗时 {formatElapsed(message.elapsedMs)}</div>}
+  return <div ref={focusRef} className="assistant-turn">{message.skillSnapshot?.title && <div className="task-elapsed">使用 Skill · {skillDisplayName(message.skillSnapshot.title)}</div>}{message.elapsedMs != null && <div className="task-elapsed">耗时 {formatElapsed(message.elapsedMs)}</div>}
     <div className={`generated-grid ${message.urls.length === 1 ? 'single' : ''}`}>{message.urls.map((url, index) => <figure key={url}><button className="image-preview-trigger" onClick={() => onPreview({ url, urls: message.urls, prompt: message.prompt })} aria-label={`预览生成图片 ${index + 1}`}><img src={url} alt={`AI 生成结果 ${index + 1}`} loading="lazy" decoding="async" draggable onDragStart={(event) => { event.dataTransfer.effectAllowed = 'copy'; event.dataTransfer.setData(GENERATED_IMAGE_DRAG_TYPE, url); event.dataTransfer.setData('text/uri-list', url) }}/></button></figure>)}</div>
     {message.brandWarning && <div className="image-brand-warning" role="status">{message.brandWarning}</div>}
   </div>
