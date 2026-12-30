@@ -370,7 +370,7 @@ export function installAuth(app, { dataDir }) {
     save()
     return { token, expiresAt, user: publicUser(user) }
   }
-  async function sendCode(email, code) {
+  async function sendEmail({ to, subject: rawSubject, html }) {
     const host = process.env.SMTP_HOST
     const username = process.env.SMTP_USERNAME
     const password = process.env.SMTP_PASSWORD
@@ -411,10 +411,10 @@ export function installAuth(app, { dataDir }) {
       if (value) socket.write(`${value}\r\n`)
       const response = await read()
       if (!expected.some((code) => response.startsWith(String(code)))) {
-        console.error('login-smtp-rejected', { stage, code: response.slice(0, 3) })
+        console.error('smtp-rejected', { stage, code: response.slice(0, 3) })
         const error = new Error(stage === '账号验证'
-          ? '验证码邮件服务暂不可用，请联系管理员zhangwj159检查发信账号的 SMTP 授权'
-          : '验证码邮件发送失败，请联系管理员zhangwj159处理')
+          ? '邮件服务暂不可用，请联系管理员zhangwj159检查发信账号的 SMTP 授权'
+          : '邮件发送失败，请联系管理员zhangwj159处理')
         error.status = 503
         throw error
       }
@@ -426,17 +426,20 @@ export function installAuth(app, { dataDir }) {
       await command(Buffer.from(username).toString('base64'), [334], '账号验证')
       await command(Buffer.from(password).toString('base64'), [235], '账号验证')
       await command(`MAIL FROM:<${username}>`, [250])
-      await command(`RCPT TO:<${email}>`, [250, 251])
+      await command(`RCPT TO:<${to}>`, [250, 251])
       await command('DATA', [354])
-      const subject = `=?UTF-8?B?${Buffer.from('D-Gen 登录验证码').toString('base64')}?=`
+      const subject = `=?UTF-8?B?${Buffer.from(String(rawSubject || '')).toString('base64')}?=`
       const senderName = `=?UTF-8?B?${Buffer.from('D-Gen 蝶发AI工作台').toString('base64')}?=`
-      const html = `<div style="font-family:sans-serif;color:#1a2e1f"><h2>欢迎使用D-Gen 蝶发AI工作台</h2><p>你的登录验证码是：</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>验证码 10 分钟内有效。如非本人操作，请忽略此邮件。</p></div>`
-      socket.write(`From: ${senderName} <${username}>\r\nTo: <${email}>\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${html.replace(/\r?\n\./g, '\r\n..')}\r\n.\r\n`)
+      socket.write(`From: ${senderName} <${username}>\r\nTo: <${to}>\r\nSubject: ${subject}\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n${String(html || '').replace(/\r?\n\./g, '\r\n..')}\r\n.\r\n`)
       const delivered = await read()
-      if (!delivered.startsWith('250')) throw new Error('邮件服务器未接受验证码邮件')
+      if (!delivered.startsWith('250')) throw new Error('邮件服务器未接受邮件')
       await command('QUIT', [221]).catch(() => {})
       return true
     } finally { socket.end() }
+  }
+  async function sendCode(email, code) {
+    const html = `<div style="font-family:sans-serif;color:#1a2e1f"><h2>欢迎使用D-Gen 蝶发AI工作台</h2><p>你的登录验证码是：</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>验证码 10 分钟内有效。如非本人操作，请忽略此邮件。</p></div>`
+    return sendEmail({ to: email, subject: 'D-Gen 登录验证码', html })
   }
 
   const ipBuckets = new Map()
@@ -620,5 +623,5 @@ export function installAuth(app, { dataDir }) {
     res.json({ count: added.length, replaced: replace })
   })
 
-  return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary }
+  return { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary, sendEmail }
 }

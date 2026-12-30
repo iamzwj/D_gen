@@ -516,7 +516,7 @@ app.use('/api/yanxuan-xhs', express.json({ limit: '2mb' }))
 app.use('/api/wechat-hongbao', express.json({ limit: '16mb' }))
 app.use('/api/skills', express.json({ limit: '1mb' }))
 app.use(express.json({ limit: '2mb' }))
-const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary } = installAuth(app, { dataDir: waterfallDataDir })
+const { requireAuth, requireAdmin, listUsers, listAccountIdentities, spendCredits, refundCredits, chargeAvailableCredits, getUserCredits, seedTotalSpentCredits, getCreditSummary, sendEmail } = installAuth(app, { dataDir: waterfallDataDir })
 const featureClicksDb = installFeatureClicks(app, {dataDir: waterfallDataDir, requireAuth, requireAdmin})
 const knowledge = installKnowledge(app, { dataDir: waterfallDataDir, requireAuth, requireAdmin, listUsers })
 const skillLibrary = installSkills(app, { dataDir: waterfallDataDir, requireAuth, complete: createSkillCompletion({ request: requestUpstream, text: completionText }) })
@@ -2439,7 +2439,7 @@ const textModelHealth = readTextModelHealth({ dataDir: waterfallDataDir, readMar
 app.get('/api/admin/model-market', requireAdmin, (_req, res) => {
   res.set('Cache-Control', 'no-store').json(modelMarket.read())
 })
-installServerStatus(app, { dataDir: waterfallDataDir, requireAdmin })
+installServerStatus(app, { dataDir: waterfallDataDir, requireAdmin, sendEmail })
 if (process.env.MODEL_MARKET_ENABLED === '1') {
   const checkModelMarket = () => modelMarket.check().catch((error) => console.error('模型巡检失败', error.message))
   setImmediate(checkModelMarket).unref()
