@@ -2553,6 +2553,18 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
   const nonMarketingCostYuan = Number((nonMarketingSpentCredits * 0.03).toFixed(2))
   const clickStats = featureClicksDb.readFeatureTotals()
   const realVideoCount = videoTasks.size + digitalHumanTaskCount
+  let realHongbaoCount = 0
+  try {
+    const hbPath = path.join(waterfallDataDir, 'wechat-hongbao-tasks.json')
+    if (fs.existsSync(hbPath)) {
+      const parsed = JSON.parse(fs.readFileSync(hbPath, 'utf8'))
+      if (Array.isArray(parsed)) realHongbaoCount = parsed.length
+      else if (Array.isArray(parsed?.tasks)) realHongbaoCount = parsed.tasks.length
+    }
+  } catch { /* ignore */ }
+  const realAnnualMemoryCount = waterfallTasks.filter((task) => (
+    /annual recap poster hero header|2026年度记忆/.test(String(task?.prompt || ''))
+  )).length
   const featureStats = {
     since: clickStats.since,
     chat: Math.max(historyUsage.chat, clickStats.chat),
@@ -2562,6 +2574,8 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     tools: clickStats.tools.map((tool) => {
       if (tool.key === 'uniform') return { ...tool, count: Math.max(historyUsage.uniform, tool.count) }
       if (tool.key === 'pulinReport') return { ...tool, count: Math.max(historyUsage.pulinReport, tool.count) }
+      if (tool.key === 'annualMemory') return { ...tool, count: Math.max(realAnnualMemoryCount, tool.count) }
+      if (tool.key === 'wechatHongbao') return { ...tool, count: Math.max(realHongbaoCount, tool.count) }
       return tool
     }),
   }
