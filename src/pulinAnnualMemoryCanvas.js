@@ -851,7 +851,7 @@ export async function exportAnnualMemoryPng(data) {
       let textY = rowY + 26
       if (headlineLines.length) {
         ctx.save()
-        ctx.fillStyle = '#ffffff'
+        ctx.fillStyle = '#ede1b7'
         ctx.shadowColor = 'rgba(2, 8, 22, 0.55)'
         ctx.shadowBlur = 10
         ctx.shadowOffsetY = 2
