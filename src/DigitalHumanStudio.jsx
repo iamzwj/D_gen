@@ -224,7 +224,7 @@ function useAudioRecorder({ onRecorded, onError }) {
 }
 
 export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
-  const canUsePropertyBeta = isSuperAdmin(user?.email)
+  const canUsePropertyBeta = true
   const [view, setView] = useState('library') // 'library' | 'studio' | 'property'
   const [libraryScope, setLibraryScope] = useState('all') // 'all' | 'mine' | 'team'
   const [searchQuery, setSearchQuery] = useState('')

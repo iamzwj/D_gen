@@ -864,14 +864,9 @@ async function generateRecruitPosterBuffer(config) {
   return config.roomReadRetry ? readRoomResult(download) : download()
 }
 
-const requireSuperAdminRecruit = (req, res, next) => requireAuth(req, res, () => {
-  if (!isSuperAdmin(req.user)) return res.status(403).json({ error: '朴邻招聘海报暂仅对超级管理员开放' })
-  return next()
-})
-
 installPulinRecruit(app, {
   dataDir: waterfallDataDir,
-  requireAuth: requireSuperAdminRecruit,
+  requireAuth,
   spendCredits,
   refundCredits,
   complete: async (messages) => {
@@ -1943,7 +1938,6 @@ app.post('/api/video/tasks', requireAuth, async (req, res, next) => {
     prepareGenerationSkill(req, 'video')
     const { model, prompt: originalVideoPrompt, durationSeconds, resolution, aspectRatio, referenceMode: rawReferenceMode = 'text', imageUrl, firstFrameImageUrl, lastFrameImageUrl, referenceImageUrls = [], referenceVideoUrls = [], omniReferenceTaskType } = req.body || {}
     const isMontageRequest = rawReferenceMode === 'montage' || model === 'image-montage'
-    if (isMontageRequest && !isSuperAdmin(req.user)) return res.status(403).json({ error: '图片混剪暂仅对超级管理员开放' })
     let prompt = req.localSkillRules ? skillLibrary.prompt(req.localSkillRules, originalVideoPrompt, 'video') : originalVideoPrompt
     let referenceMode = rawReferenceMode
     if (model === 'image-montage') {

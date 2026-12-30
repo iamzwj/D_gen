@@ -81,7 +81,7 @@ function VideoSelect({ value, options, onChange, label }) {
 }
 
 export default function VideoStudio({ user, onUserUpdate }) {
-  const canUseMontage = isSuperAdmin(user)
+  const canUseMontage = true
   const skillState = useGenerationSkill('video')
   const [tasks, setTasks] = useState([])
   const [loadingTasks, setLoadingTasks] = useState(true)

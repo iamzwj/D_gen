@@ -706,7 +706,7 @@ function Sidebar({ active, onChange, imageMode, onSelectImageMode, moreTool, onS
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'uniform-photo' ? 'true' : undefined} className={active === 'more' && moreTool === 'uniform-photo' ? 'active' : ''} onClick={() => { onSelectMoreTool('uniform-photo'); onClose() }}>商务/工装照制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-report' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-report' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-report'); onClose() }}>朴邻战报制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-annual-memory' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-annual-memory' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-annual-memory'); onClose() }}>朴邻年终回顾</button>
-            {isSuperAdmin(user) && <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-recruit' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-recruit' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-recruit'); onClose() }}>朴邻招聘海报</button>}
+            <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'pulin-recruit' ? 'true' : undefined} className={active === 'more' && moreTool === 'pulin-recruit' ? 'active' : ''} onClick={() => { onSelectMoreTool('pulin-recruit'); onClose() }}>朴邻招聘海报</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'yanxuan-xhs' ? 'true' : undefined} className={active === 'more' && moreTool === 'yanxuan-xhs' ? 'active' : ''} onClick={() => { onSelectMoreTool('yanxuan-xhs'); onClose() }}>研选小红书图文</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'please-day' ? 'true' : undefined} className={active === 'more' && moreTool === 'please-day' ? 'active' : ''} onClick={() => { onSelectMoreTool('please-day'); onClose() }}>头像框制作</button>
             <button type="button" role="menuitem" aria-current={active === 'more' && moreTool === 'wechat-hongbao' ? 'true' : undefined} className={active === 'more' && moreTool === 'wechat-hongbao' ? 'active' : ''} onClick={() => { onSelectMoreTool('wechat-hongbao'); onClose() }}>微信异形红包</button>
@@ -2325,16 +2325,6 @@ export default function App() {
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
   }, [active])
   const [moreTool, setMoreTool] = useState(() => directPulinReport ? localPreviewParams.get('module') : directAvatarTool ? 'please-day' : 'uniform-photo')
-  useEffect(() => {
-    if (active === 'more' && moreTool === 'pulin-recruit' && authState !== 'checking' && !isSuperAdmin(user)) {
-      const url = new URL(window.location.href)
-      if (url.searchParams.get('module') === 'pulin-recruit') {
-        url.searchParams.delete('module')
-        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-      }
-      setMoreTool('pulin-report')
-    }
-  }, [active, moreTool, authState, user])
   const [imageMode, setImageMode] = useState(() => readWorkspaceStorage(IMAGE_MODE_KEY) === 'dialogue' ? 'dialogue' : 'waterfall')
   const [pendingImageMode, setPendingImageMode] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -2636,8 +2626,7 @@ export default function App() {
   }
 
   function selectMoreTool(tool) {
-    if (tool === 'pulin-recruit' && !isSuperAdmin(user)) return
-    if (!user && !['please-day', 'qr', 'uniform-photo', 'pulin-report', 'yanxuan-xhs', 'pulin-annual-memory', 'wechat-hongbao'].includes(tool)) { setLoginPromptModule('more-qr'); return }
+    if (!user && !['please-day', 'qr', 'uniform-photo', 'pulin-report', 'pulin-recruit', 'yanxuan-xhs', 'pulin-annual-memory', 'wechat-hongbao'].includes(tool)) { setLoginPromptModule('more-qr'); return }
     const url = new URL(window.location.href)
     if (tool === 'please-day') url.searchParams.set('tool', 'avatar')
     else url.searchParams.delete('tool')
