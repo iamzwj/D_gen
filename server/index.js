@@ -2544,8 +2544,11 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
       chatCount: (Number(chatStats.chat) || 0) + (Number(chatStats.compliance) || 0),
     }
   })
-  seedTotalSpentCredits(historicalSpentCredits)
+  const reconciledTotalSpent = Math.max(historicalSpentCredits, marketingSpentCredits + nonMarketingSpentCredits)
+  seedTotalSpentCredits(reconciledTotalSpent)
   const creditSummary = getCreditSummary()
+  const totalSpentCredits = Math.max(creditSummary.totalSpentCredits, marketingSpentCredits + nonMarketingSpentCredits)
+  const estimatedCostYuan = Number((totalSpentCredits * 0.03).toFixed(2))
   const marketingCostYuan = Number((marketingSpentCredits * 0.03).toFixed(2))
   const nonMarketingCostYuan = Number((nonMarketingSpentCredits * 0.03).toFixed(2))
   const clickStats = featureClicksDb.readFeatureTotals()
@@ -2562,7 +2565,7 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
       return tool
     }),
   }
-  res.json({ users: usersWithSpend, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits: creditSummary.totalSpentCredits, estimatedCostYuan: creditSummary.estimatedCostYuan, marketingSpentCredits, marketingCostYuan, nonMarketingSpentCredits, nonMarketingCostYuan, featureStats } })
+  res.json({ users: usersWithSpend, images, accountIdentities: listAccountIdentities(), metrics: { dailyActive, monthlyActive, totalActive, weeklyAverage, registeredUsers: users.length, totalImages: images.length, whitelistCount: REGISTRATION_WHITELIST.size, registrationRate: REGISTRATION_WHITELIST.size ? users.filter((user) => REGISTRATION_WHITELIST.has(user.email)).length / REGISTRATION_WHITELIST.size * 100 : null, usageRate: users.length ? totalActive / users.length * 100 : null, totalSpentCredits, estimatedCostYuan, marketingSpentCredits, marketingCostYuan, nonMarketingSpentCredits, nonMarketingCostYuan, featureStats } })
 })
 
 conversationHistoryDb = installConversationHistory(app, { dataDir: waterfallDataDir, requireAuth })
