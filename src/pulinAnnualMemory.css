@@ -27,10 +27,19 @@
   flex: 0 0 auto;
 }
 
+.pam-header .eyebrow {
+  margin: 0 0 2px;
+  color: var(--accent);
+  font-size: var(--dp-typography-metadata);
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
 .pam-header h1 {
-  margin: 2px 0 0;
-  font-size: clamp(20px, 2.2vw, 26px);
-  line-height: 1.25;
+  margin: 0;
+  font: 650 clamp(30px, 3vw, 38px)/1.12 var(--dp-font-heading);
+  letter-spacing: -.03em;
   color: var(--dp-ink);
 }
 
