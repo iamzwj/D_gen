@@ -231,36 +231,30 @@ export async function composePulinRecruitPoster({
     .toBuffer()
 
   // Calculate seamless vertical layout coordinates (tight, punchy rhythm matching reference).
-  const heroFadeHeight = 160
-  const titleTop = heroHeight - 108
-  const jobsTop = titleTop + titleHeight - 28
+  const heroFadeHeight = 260
+  const titleTop = heroHeight - 135
+  const jobsTop = titleTop + titleHeight - 88
   const footerTop = jobsTop + jobsHeight + 24
   const totalHeight = footerTop + footerHeight
 
-  // Vibrant seamless Pulin orange background (#F9781C) connecting straight into footer.jpg.
+  // Seamless solid Pulin orange background (#F9781C) so the hero fade matches exactly with zero horizontal seam.
   const bgSvg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${totalHeight}">
-      <defs>
-        <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#FA842B"/>
-          <stop offset="30%" stop-color="#F9781C"/>
-          <stop offset="100%" stop-color="#F9781C"/>
-        </linearGradient>
-      </defs>
-      <rect x="0" y="0" width="${width}" height="${totalHeight}" fill="url(#bodyGrad)"/>
+      <rect x="0" y="0" width="${width}" height="${totalHeight}" fill="#F9781C"/>
     </svg>
   `)
 
-  // Smooth eased fade on the bottom edge of the hero into vibrant Pulin orange (#FA842B).
+  // Smooth eased fade on the bottom edge of the hero directly into #F9781C.
   const heroFadeSvg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heroFadeHeight}">
       <defs>
         <linearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#FA842B" stop-opacity="0"/>
-          <stop offset="35%" stop-color="#FA842B" stop-opacity="0.14"/>
-          <stop offset="62%" stop-color="#FA842B" stop-opacity="0.45"/>
-          <stop offset="84%" stop-color="#FA842B" stop-opacity="0.82"/>
-          <stop offset="100%" stop-color="#FA842B" stop-opacity="1"/>
+          <stop offset="0%" stop-color="#F9781C" stop-opacity="0"/>
+          <stop offset="22%" stop-color="#F9781C" stop-opacity="0.06"/>
+          <stop offset="45%" stop-color="#F9781C" stop-opacity="0.22"/>
+          <stop offset="68%" stop-color="#F9781C" stop-opacity="0.52"/>
+          <stop offset="86%" stop-color="#F9781C" stop-opacity="0.84"/>
+          <stop offset="100%" stop-color="#F9781C" stop-opacity="1"/>
         </linearGradient>
       </defs>
       <rect x="0" y="0" width="${width}" height="${heroFadeHeight}" fill="url(#heroFade)"/>
