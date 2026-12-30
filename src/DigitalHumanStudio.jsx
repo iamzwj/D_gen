@@ -397,29 +397,26 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     return () => window.clearInterval(clock)
   }, [runningTaskIds.length])
 
+  const runningTaskIdsKey = runningTaskIds.join(',')
   useEffect(() => {
-    if (!runningTaskIds.length) return undefined
+    if (!runningTaskIdsKey) return undefined
+    const ids = runningTaskIdsKey.split(',')
     let cancelled = false
     const timer = window.setTimeout(async () => {
-      for (const id of runningTaskIds) {
+      await Promise.allSettled(ids.map(async (id) => {
+        const result = await getDigitalHumanTask(id)
         if (cancelled) return
-        try {
-          const result = await getDigitalHumanTask(id)
-          if (cancelled) return
-          if (result.user && onUserUpdate) onUserUpdate(result.user)
-          if (result.task) {
-            setTasks((current) => current.map((item) => item.id === id ? result.task : item))
-          }
-        } catch {
-          // Transient polling error; retry on next tick.
+        if (result.user && onUserUpdate) onUserUpdate(result.user)
+        if (result.task) {
+          setTasks((current) => current.map((item) => item.id === id ? result.task : item))
         }
-      }
+      }))
     }, 5000)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [runningTaskIds, tasks, onUserUpdate])
+  }, [runningTaskIdsKey, onUserUpdate])
 
   const currentSpeechSignature = useMemo(() => JSON.stringify({
     avatarId: selectedAvatar?.id || '',
@@ -653,11 +650,14 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
         setCloneError(`当前音频约 ${Math.floor(cloneAudio.duration)} 秒，音色克隆至少需要 10 秒清晰人声`)
         return
       }
+      if (cloneAudio.duration && cloneAudio.duration > 300) {
+        setCloneError(`当前音频约 ${Math.floor(cloneAudio.duration)} 秒，音色克隆最长支持 5 分钟（300 秒）`)
+        return
+      }
     }
     setCloning(true)
     setCloneError('')
     try {
-      countGeneration('digital-human-clone')
       const result = await createDigitalHumanAvatar({
         name,
         visibility: cloneVisibility,
@@ -668,6 +668,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
           ? { sampleAudio: cloneAudio.dataUrl }
           : { presetVoiceId: clonePresetVoiceId }),
       })
+      countGeneration('digital-human-clone')
       if (result.user && onUserUpdate) onUserUpdate(result.user)
       if (result.avatar) {
         setAvatars((current) => [result.avatar, ...current])
@@ -806,7 +807,6 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     setStudioError('')
     setStudioNotice('')
     try {
-      countGeneration('digital-human-video')
       const result = await createDigitalHumanTask({
         avatarId: selectedAvatar.id,
         audioSource,
@@ -820,6 +820,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
           : { directAudio: directAudio.dataUrl }),
         motionPrompt: motionPrompt.trim(),
       })
+      countGeneration('digital-human-video')
       if (result.user && onUserUpdate) onUserUpdate(result.user)
       if (result.task) {
         setTasks((current) => [result.task, ...current])

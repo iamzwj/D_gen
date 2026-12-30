@@ -1126,10 +1126,12 @@ async function recoverDetached(p) {
       const bytes = Buffer.from(await r.arrayBuffer());
       const file=t.fileBase.replace(/\.(png|mp4)$/,`-archived-${String(t.providerId).replace(/[^a-zA-Z0-9_-]/g,'')}.$1`);
       const outPath = path.join(root, p.id, file);
+      let actualVideoSeconds = Math.max(1, Math.round(Number(t.requestBody?.duration) || 1));
       if (t.kind === 'video') {
         fs.writeFileSync(outPath, bytes);
         const meta = await probe(outPath);
         if (!meta.streams?.some((s) => s.codec_type === 'video')) throw Error('恢复的视频无法解码');
+        actualVideoSeconds = Math.max(1, Math.round(Number(meta.format?.duration) || Number(t.requestBody?.duration) || 1));
       } else {
         const image = sharp(bytes, { limitInputPixels: 50000000 });
         const meta = await image.metadata();
@@ -1138,7 +1140,7 @@ async function recoverDetached(p) {
       }
       if (p.userId && current.revision === t.version && !current.billed?.[t.kind]) {
         const amount = t.kind === 'video'
-          ? videoCreditCost(t.requestBody?.model, t.requestBody?.resolution, Math.max(1, Math.round(Number(t.requestBody?.duration) || 1)))
+          ? videoCreditCost(t.requestBody?.model, t.requestBody?.resolution, actualVideoSeconds)
           : imageCreditCost(t.requestBody?.model, 1);
         if (amount > 0) {
           const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
@@ -1209,8 +1211,8 @@ const stage =
         p.status = "running";
         p.activeJobs = [];
         for (const task of p.tasks || []) {
-          if (task.status === "running" && task.kind !== "edit") {
-            task.status = task.providerId ? "queued" : "failed";
+          if (task.status === "running" && task.kind !== "edit" && !task.providerId) {
+            task.status = "failed";
           }
         }
         p.error = null;

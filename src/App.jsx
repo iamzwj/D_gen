@@ -917,7 +917,7 @@ function ImageStudio({ conversation, onSave, imageMode, waterfallStorageKey, onU
           setEditImage(nextEditImage)
           onSave({ id: conversationId.current, type: 'image', messages: completedMessages, ratio: conversation.ratio || DEFAULT_IMAGE_ASPECT_RATIO, imageModel: conversation.imageModel || DEFAULT_IMAGE_MODEL, imageResolution: conversation.imageResolution || DEFAULT_IMAGE_RESOLUTION, imageQuality: imageQualityForModel(conversation.imageModel || DEFAULT_IMAGE_MODEL, conversation.imageQuality || DEFAULT_IMAGE_QUALITY), editImage: nextEditImage, status: 'idle', imageTaskId: null, runningStartedAt: null, unreadComplete: true })
         }).catch((err) => {
-          if (user && getAuthToken()) {
+          if (getAuthToken()) {
             getCurrentAccount().then((account) => { if (account?.user) onUserUpdate(account.user) }).catch(() => {})
           }
           if (!isCurrent()) return

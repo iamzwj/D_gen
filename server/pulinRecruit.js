@@ -326,7 +326,7 @@ export function installPulinRecruit(app, {
               ...task,
               status: succeededCount > 0 ? 'completed' : 'failed',
               statusMessage: succeededCount > 0 ? `服务重启前已完成 ${succeededCount} 张海报` : '',
-              error: succeededCount > 0 ? null : '服务重启导致生成中断，积分已退回，请重新生成',
+              error: succeededCount > 0 ? null : `服务重启导致生成中断，${refundedDelta > 0 ? '积分已退回，' : ''}请重新生成`,
               refundedCount: (task.refundedCount || 0) + refundedDelta,
               updatedAt: Date.now(),
             }

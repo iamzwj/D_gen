@@ -288,9 +288,14 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
       const thumbName = `${baseName}.thumb.webp`
       const thumbPath = path.join(materialThumbs, thumbName)
       try { await fs.promises.access(thumbPath) } catch {
-        const tmpThumb = `${thumbPath}.${process.pid}.${Date.now()}.tmp`
-        await sharp(sourceFile, { failOn: 'none' }).resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(tmpThumb)
-        await fs.promises.rename(tmpThumb, thumbPath)
+        const tmpThumb = `${thumbPath}.${randomUUID()}.tmp`
+        try {
+          await sharp(sourceFile, { failOn: 'none' }).resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(tmpThumb)
+          await fs.promises.rename(tmpThumb, thumbPath)
+        } catch (err) {
+          await fs.promises.rm(tmpThumb, { force: true }).catch(() => {})
+          throw err
+        }
       }
       await new Promise((resolve, reject) => {
         res.type('image/webp').sendFile(thumbName, { root: materialThumbs, cacheControl: false, headers: { 'Cache-Control': 'private, max-age=86400' } }, error => error ? reject(error) : resolve())

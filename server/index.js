@@ -300,7 +300,8 @@ async function readTencentSmartSheet(value) {
   const source = publicTencentSmartSheetUrl(value)
   const documentResponse = await fetch(source, { signal: AbortSignal.timeout(25_000), headers: { 'user-agent': TENCENT_DOCS_USER_AGENT, accept: 'text/html,application/xhtml+xml' } })
   if (!documentResponse.ok) throw Object.assign(new Error(`在线表格打开失败（HTTP ${documentResponse.status}）`), { status: 502 })
-  const html = await documentResponse.text()
+  const htmlBuffer = await readBoundedBuffer(documentResponse, MAX_ONLINE_SHEET_BYTES, '在线表格页面过大，请拆分后再导入')
+  const html = htmlBuffer.toString('utf8')
   const documentId = source.pathname.split('/').filter(Boolean).pop()
   const tab = source.searchParams.get('tab') || html.match(/\/dop-api\/opendoc\?tab=([^&"']+)/)?.[1] || ''
   if (!documentId || !tab) throw Object.assign(new Error('未识别到腾讯智能表格，请检查链接是否完整'), { status: 422 })
@@ -308,10 +309,8 @@ async function readTencentSmartSheet(value) {
   endpoint.search = new URLSearchParams({ tab, u: '', noEscape: '1', enableSmartsheetSplit: '1', supportOptimizedVer: '4', chunkCellSize: '15000', enableChunkRank: '1', startrow: '0', endrow: String(MAX_ONLINE_SHEET_ROWS), id: documentId, normal: '1', outformat: '1', wb: '1', nowb: '0', callback: 'clientVarsCallback', xsrf: '' }).toString()
   const dataResponse = await fetch(endpoint, { signal: AbortSignal.timeout(35_000), headers: { 'user-agent': TENCENT_DOCS_USER_AGENT, referer: source.toString(), cookie: responseCookies(documentResponse), accept: '*/*' } })
   if (!dataResponse.ok) throw Object.assign(new Error(dataResponse.status === 401 ? '腾讯文档拒绝读取，请将链接设为“获得链接的人可查看”后重试' : `在线表格读取失败（HTTP ${dataResponse.status}）`), { status: 502 })
-  const size = Number(dataResponse.headers.get('content-length'))
-  if (size > MAX_ONLINE_SHEET_BYTES) throw Object.assign(new Error('在线表格数据过大，请拆分后再导入'), { status: 413 })
-  const script = await dataResponse.text()
-  if (script.length > MAX_ONLINE_SHEET_BYTES) throw Object.assign(new Error('在线表格数据过大，请拆分后再导入'), { status: 413 })
+  const scriptBuffer = await readBoundedBuffer(dataResponse, MAX_ONLINE_SHEET_BYTES, '在线表格数据过大，请拆分后再导入')
+  const script = scriptBuffer.toString('utf8')
   const callbackMatch = script.match(/^\s*clientVarsCallback\(([\s\S]+)\)\s*;?\s*$/)
   if (!callbackMatch) throw Object.assign(new Error('腾讯文档未返回可读取的数据，请确认链接公开且没有访问限制'), { status: 422 })
   let documentData

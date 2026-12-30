@@ -77,8 +77,9 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
   const write = (p) => {
     fs.mkdirSync(path.join(root, p.id), { recursive: true });
     const f = path.join(root, p.id, "project.json");
-    fs.writeFileSync(f + ".next", JSON.stringify(p));
-    fs.renameSync(f + ".next", f);
+    const tmp = `${f}.${randomUUID()}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(p));
+    fs.renameSync(tmp, f);
   };
   const owned = (req, res) => {
     const p = read(req.params.id);
@@ -152,6 +153,8 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
     const context=await prepareContext(req.user,b);
     const existing = read(requestId);
     if (existing) return existing.userId === req.user.id ? res.json({ project: existing }) : res.sendStatus(409);
+    const activeCountAfter = fs.readdirSync(root).map(read).filter((x) => x?.userId === req.user.id && ["queued", "running"].includes(x.status)).length;
+    if (activeCountAfter >= 2) return res.status(409).json({ error: "已有两个项目在制作，请稍后再创建" });
     const p = {
       maxDuration: 60,
       context: narrative ? { ...context, narrative } : context,

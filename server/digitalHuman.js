@@ -771,13 +771,16 @@ export function installDigitalHuman(app, {
       const task = await client.pollTask(avatar.cloneTaskId)
       if (task.status === 'failed' || task.status === 'violation') {
         avatar.status = 'failed'
-        avatar.error = task.error || '音色克隆失败，积分已退回'
+        avatar.error = task.error || '音色克隆失败'
         avatar.updatedAt = Date.now()
         let updatedUser = null
         if (avatar.chargedCredits && !avatar.refunded) {
           try {
             updatedUser = refundCredits(avatar.userId, avatar.chargedCredits, avatar.creditReceipt)
-            if (updatedUser) avatar.refunded = true
+            if (updatedUser) {
+              avatar.refunded = true
+              if (!task.error) avatar.error = '音色克隆失败，积分已退回'
+            }
           } catch { /* retry next poll */ }
         }
         saveAvatars()
@@ -1373,9 +1376,10 @@ export function installDigitalHuman(app, {
       return res.status(taskStatus === 'COMPLETED' ? 200 : 202).json({ task: serializeTask(task), user: latestUser })
     } catch (error) {
       if (chargedCredits) refundCredits(req.user.id, chargedCredits, creditReceipt)
+      next(error)
+    } finally {
       if (ephemeralPortraitFile) removeAssetIfUnused(ephemeralPortraitFile)
       if (ephemeralAudioFile) removeAssetIfUnused(ephemeralAudioFile)
-      next(error)
     }
   })
 
@@ -1406,11 +1410,14 @@ export function installDigitalHuman(app, {
           }
         }
         if (mapped === 'FAILED') {
-          task.error = polled.error || '数字人视频生成失败，积分已自动退回'
+          task.error = polled.error || '数字人视频生成失败'
           if (task.chargedCredits && !task.refunded) {
             try {
               latestUser = refundCredits(req.user.id, task.chargedCredits, task.creditReceipt)
-              if (latestUser) task.refunded = true
+              if (latestUser) {
+                task.refunded = true
+                if (!polled.error) task.error = '数字人视频生成失败，积分已自动退回'
+              }
             } catch { /* retry next poll */ }
           }
         }
