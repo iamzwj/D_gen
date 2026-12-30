@@ -37,7 +37,7 @@ export const PRESET_DIGITAL_HUMAN_VOICES = [
 ]
 
 const PRESET_VOICE_IDS = new Set(PRESET_DIGITAL_HUMAN_VOICES.map((voice) => voice.id))
-const ASSET_FILENAME_RE = /^[a-f0-9-]{36}\.(?:jpg|jpeg|png|webp|mp3|wav|mp4)$/i
+const ASSET_FILENAME_RE = /^(?:prop-(?:src|aud|out)-)?[a-f0-9-]{36}\.(?:jpg|jpeg|png|webp|mp3|wav|mp4)$/i
 const DEFAULT_MOTION_PROMPT = '人物自然面对镜头清晰口播说话，表情自然亲切，头部与肩部有轻微自然动作，不要夸张手势，画面保持稳定。'
 
 function sanitizeErrorText(text, apiKey) {
@@ -775,8 +775,10 @@ export function installDigitalHuman(app, {
         avatar.updatedAt = Date.now()
         let updatedUser = null
         if (avatar.chargedCredits && !avatar.refunded) {
-          avatar.refunded = true
-          updatedUser = refundCredits(avatar.userId, avatar.chargedCredits, avatar.creditReceipt)
+          try {
+            updatedUser = refundCredits(avatar.userId, avatar.chargedCredits, avatar.creditReceipt)
+            if (updatedUser) avatar.refunded = true
+          } catch { /* retry next poll */ }
         }
         saveAvatars()
         return updatedUser
@@ -978,7 +980,7 @@ export function installDigitalHuman(app, {
       let cloned
       let voiceProvider = 'maizi'
       if (useDashScope) {
-        const publicBase = String(process.env.PUBLIC_BASE_URL || 'https://17design.fun').replace(/\/+$/, '')
+        const publicBase = String(process.env.VIBBIT_PUBLIC_BASE_URL || process.env.PUBLIC_BASE_URL || 'https://17design.fun').replace(/\/+$/, '')
         const publicAudioUrl = `${publicBase}/api/digital-human/assets/${savedAudioFile}`
         voiceProvider = 'dashscope'
         try {
@@ -1357,8 +1359,10 @@ export function installDigitalHuman(app, {
         updatedAt: now,
       }
       if (taskStatus === 'FAILED') {
-        task.refunded = true
-        refundCredits(req.user.id, chargedCredits, creditReceipt)
+        try {
+          const refundedUser = refundCredits(req.user.id, chargedCredits, creditReceipt)
+          if (refundedUser) task.refunded = true
+        } catch { /* keep refunded=false */ }
       }
       tasks.push(task)
       saveTasks()
@@ -1384,6 +1388,7 @@ export function installDigitalHuman(app, {
       }
       const client = createClient()
       const polled = await client.pollTask(task.maiziTaskId)
+      if (!tasks.includes(task)) return res.status(404).json({ error: '数字人任务不存在' })
       const mapped = mapMaiziTaskStatus(polled.status)
       let latestUser = null
       if (mapped !== task.status || polled.resultUrls?.length || polled.error) {
@@ -1393,7 +1398,9 @@ export function installDigitalHuman(app, {
           task.remoteVideoUrl = polled.resultUrls[0]
           try {
             const videoBuffer = await client.downloadBuffer(task.remoteVideoUrl, 180_000)
-            task.videoFile = await saveAssetBuffer(videoBuffer, 'mp4')
+            if (tasks.includes(task)) {
+              task.videoFile = await saveAssetBuffer(videoBuffer, 'mp4')
+            }
           } catch {
             // Keep remoteVideoUrl playable even if local cache download fails.
           }
@@ -1401,11 +1408,13 @@ export function installDigitalHuman(app, {
         if (mapped === 'FAILED') {
           task.error = polled.error || '数字人视频生成失败，积分已自动退回'
           if (task.chargedCredits && !task.refunded) {
-            task.refunded = true
-            latestUser = refundCredits(req.user.id, task.chargedCredits, task.creditReceipt)
+            try {
+              latestUser = refundCredits(req.user.id, task.chargedCredits, task.creditReceipt)
+              if (latestUser) task.refunded = true
+            } catch { /* retry next poll */ }
           }
         }
-        saveTasks()
+        if (tasks.includes(task)) saveTasks()
       }
       return res.json({ task: serializeTask(task), ...(latestUser ? { user: latestUser } : {}) })
     } catch (error) {
@@ -1416,16 +1425,15 @@ export function installDigitalHuman(app, {
   app.delete('/api/digital-human/tasks/:id', requireAuth, (req, res) => {
     const index = tasks.findIndex((item) => item.id === req.params.id && item.userId === req.user.id)
     if (index === -1) return res.status(404).json({ error: '数字人任务不存在' })
-    const [removed] = tasks.splice(index, 1)
-    let latestUser = null
-    if (['PENDING', 'RUNNING'].includes(removed.status) && removed.chargedCredits && !removed.refunded) {
-      removed.refunded = true
-      latestUser = refundCredits(req.user.id, removed.chargedCredits, removed.creditReceipt)
+    const target = tasks[index]
+    if (['PENDING', 'RUNNING'].includes(target.status)) {
+      return res.status(409).json({ error: '任务仍在生成中，请等待完成或失败后再删除' })
     }
+    const [removed] = tasks.splice(index, 1)
     saveTasks()
     removeAssetIfUnused(removed.portraitFile)
     removeAssetIfUnused(removed.audioFile)
     removeAssetIfUnused(removed.videoFile)
-    return res.json({ deleted: true, ...(latestUser ? { user: latestUser } : {}) })
+    return res.json({ deleted: true })
   })
 }

@@ -112,7 +112,7 @@ export function installExternalSkills(app, { dataDir, requireAuth, fetchImpl = f
   async function inspectSkill(source, name, pinnedCommit) {
     const { commit, tree } = await sourceTree(source, pinnedCommit)
     const entries = (tree.tree || []).filter((e) => e.type === 'blob' && e.mode !== '120000' && safePath(e.path))
-    const candidates = entries.filter((e) => e.path === 'SKILL.md' || e.path.endsWith(`/${name}/SKILL.md`)).sort((a, b) => a.path.length - b.path.length)
+    const candidates = entries.filter((e) => e.path === 'SKILL.md' || e.path === `${name}/SKILL.md` || e.path.endsWith(`/${name}/SKILL.md`)).sort((a, b) => a.path.length - b.path.length)
     const match = candidates.find((e) => e.path !== 'SKILL.md') || candidates[0]
     if (!match) throw fail('在来源仓库中未找到对应的 SKILL.md，请尝试其他 Skill', 404)
     const folder = match.path.includes('/') ? match.path.slice(0, match.path.lastIndexOf('/') + 1) : ''

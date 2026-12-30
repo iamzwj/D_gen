@@ -62,8 +62,9 @@ export default function ZhuguangCardStudio({ user, onLogin, onUserUpdate }) {
   const [preview, setPreview] = useState(null)
   const fileInputRef = useRef(null)
 
+  const userId = user?.id
   const loadTasks = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setTasks([])
       setLoadingList(false)
       return
@@ -77,7 +78,7 @@ export default function ZhuguangCardStudio({ user, onLogin, onUserUpdate }) {
     } finally {
       setLoadingList(false)
     }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
     setLoadingList(true)
@@ -163,6 +164,7 @@ export default function ZhuguangCardStudio({ user, onLogin, onUserUpdate }) {
   async function handleDownload(url, cardName) {
     try {
       const res = await fetch(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const blob = await res.blob()
       const objectUrl = URL.createObjectURL(blob)
       const link = document.createElement('a')

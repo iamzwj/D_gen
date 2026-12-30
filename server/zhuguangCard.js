@@ -326,15 +326,19 @@ export function installZhuguangCard(app, {
         error: null,
       }))
     } catch (error) {
+      let refundedOk = false
       if (task.chargedCredits > 0) {
-        try { refundCredits(task.userId, task.chargedCredits, task.creditReceipt) } catch { /* best-effort */ }
+        try {
+          const refundedUser = refundCredits(task.userId, task.chargedCredits, task.creditReceipt)
+          refundedOk = Boolean(refundedUser)
+        } catch { /* best-effort */ }
       }
       patchTask(task.id, (current) => ({
         ...current,
         status: 'failed',
         statusMessage: '',
-        refunded: true,
-        error: `${error?.message || '生成失败，请稍后重试'}${task.chargedCredits > 0 ? '（积分已退回）' : ''}`,
+        refunded: refundedOk,
+        error: `${error?.message || '生成失败，请稍后重试'}${refundedOk ? '（积分已退回）' : ''}`,
       }))
     }
   }

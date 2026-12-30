@@ -137,12 +137,19 @@ export default function DigitalHumanProperty({ avatars, selectedAvatarId, onSele
   async function handleDelete(id) {
     if (!window.confirm('确定删除这条合成记录吗？')) return
     try {
-      await fetch(apiUrl(`/api/digital-human/property/tasks/${encodeURIComponent(id)}`), {
+      const res = await fetch(apiUrl(`/api/digital-human/property/tasks/${encodeURIComponent(id)}`), {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${getAuthToken()}` },
       })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        setError(data?.error || '删除失败，请稍后重试')
+        return
+      }
       setTasks((cur) => cur.filter((t) => t.id !== id))
-    } catch { /* ignore */ }
+    } catch (err) {
+      setError(userError(err.message) || '删除失败，请稍后重试')
+    }
   }
 
   return (

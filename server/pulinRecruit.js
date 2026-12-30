@@ -149,14 +149,14 @@ export async function composePulinRecruitPoster({
 }) {
   const width = 1024
   const heroMaxHeight = 960
-  const baseSharp = sharp(posterBuffer, { failOn: 'none' }).rotate()
-  const baseMeta = await baseSharp.metadata()
+  const rotatedBuf = await sharp(posterBuffer, { failOn: 'none' }).rotate().toBuffer()
+  const baseMeta = await sharp(rotatedBuf, { failOn: 'none' }).metadata()
   const srcW = baseMeta.width || width
   const srcH = baseMeta.height || 1024
   const scaledHeroH = Math.round((srcH * width) / srcW)
   const heroHeight = Math.min(heroMaxHeight, scaledHeroH)
   const cropTop = Math.round((scaledHeroH - heroHeight) * 0.2)
-  const heroBuf = await baseSharp
+  const heroBuf = await sharp(rotatedBuf, { failOn: 'none' })
     .resize(width, scaledHeroH, { fit: 'cover' })
     .extract({ left: 0, top: cropTop, width, height: heroHeight })
     .png()
@@ -315,15 +315,19 @@ export function installPulinRecruit(app, {
             mutated = true
             const succeededCount = (task.posters || []).filter((p) => p.status === 'succeeded').length
             const unrefundedCount = Math.max(0, (task.posterCount || PULIN_RECRUIT_POSTER_COUNT) - succeededCount - (task.refundedCount || 0))
+            let refundedDelta = 0
             if (unrefundedCount > 0 && task.creditCostPerPoster > 0 && task.userId) {
-              try { refundCredits(task.userId, unrefundedCount * task.creditCostPerPoster, task.creditReceipt, (task.refundedCount || 0) * task.creditCostPerPoster) } catch { /* best-effort */ }
+              try {
+                const refundedUser = refundCredits(task.userId, unrefundedCount * task.creditCostPerPoster, task.creditReceipt, (task.refundedCount || 0) * task.creditCostPerPoster)
+                if (refundedUser) refundedDelta = unrefundedCount
+              } catch { /* best-effort */ }
             }
             return {
               ...task,
               status: succeededCount > 0 ? 'completed' : 'failed',
               statusMessage: succeededCount > 0 ? `服务重启前已完成 ${succeededCount} 张海报` : '',
               error: succeededCount > 0 ? null : '服务重启导致生成中断，积分已退回，请重新生成',
-              refundedCount: (task.refundedCount || 0) + unrefundedCount,
+              refundedCount: (task.refundedCount || 0) + refundedDelta,
               updatedAt: Date.now(),
             }
           }

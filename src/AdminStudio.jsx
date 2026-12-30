@@ -95,11 +95,12 @@ function ModelMarket() {
     return () => { controller.abort(); clearTimeout(timer) }
   }, [])
 
-  const report = data?.reports[previous ? 1 : 0]
+  const showPrevious = previous && data?.reports.length > 1
+  const report = data?.reports[showPrevious ? 1 : 0]
   return <section className="model-market" aria-labelledby="model-market-title">
     <header>
       <div><h2 id="model-market-title">模型广场</h2><p>每天 {data?.schedule.join('、') || '09:00、13:30'}（北京时间）巡检并发布结果</p></div>
-      {data?.reports.length > 1 && <button type="button" onClick={() => setPrevious(!previous)}>{previous ? '查看最新结果' : '查看上次结果'}</button>}
+      {data?.reports.length > 1 && <button type="button" onClick={() => setPrevious(!previous)}>{showPrevious ? '查看最新结果' : '查看上次结果'}</button>}
     </header>
     {error && <p className="admin-error" role="alert">{error}</p>}
     <p role="status">{[data?.running ? '本轮巡检中' : data?.interrupted ? '最近一轮巡检中断' : '', report ? `${report.slot} 批次 · ${displayTime(report.checkedAt)} 发布` : data ? '等待首轮巡检结果' : '加载巡检记录…'].filter(Boolean).join(' · ')}</p>

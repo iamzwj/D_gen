@@ -133,7 +133,7 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
           version.status = 'processing'; versionPut(version)
           const parts = version.editedChunks || await parseDocument(version, originals)
           job.stage = '本地模型向量化'; job.total = parts.length; job.completed = 0; jobPut(job)
-          if (db.prepare('SELECT COUNT(*) AS n FROM chunks').get().n + parts.length > 10000) throw new Error('首版最多 10000 个历史分段，请联系管理员扩容')
+          if (db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE version_id!=?').get(version.id).n + parts.length > 10000) throw new Error('首版最多 10000 个历史分段，请联系管理员扩容')
           const cached = new Map(db.prepare('SELECT c.json FROM chunks c JOIN versions v ON c.version_id=v.id WHERE v.document_id=?').all(version.documentId).map(parse).map((c) => [c.text, c.vector]))
           const chunks = []
           for (let offset = 0; offset < parts.length; offset += 8) {
@@ -288,7 +288,9 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
       const thumbName = `${baseName}.thumb.webp`
       const thumbPath = path.join(materialThumbs, thumbName)
       try { await fs.promises.access(thumbPath) } catch {
-        await sharp(sourceFile, { failOn: 'none' }).resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(thumbPath)
+        const tmpThumb = `${thumbPath}.${process.pid}.${Date.now()}.tmp`
+        await sharp(sourceFile, { failOn: 'none' }).resize({ width: 640, height: 640, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toFile(tmpThumb)
+        await fs.promises.rename(tmpThumb, thumbPath)
       }
       await new Promise((resolve, reject) => {
         res.type('image/webp').sendFile(thumbName, { root: materialThumbs, cacheControl: false, headers: { 'Cache-Control': 'private, max-age=86400' } }, error => error ? reject(error) : resolve())
@@ -646,8 +648,10 @@ export function installKnowledge(app, { dataDir, requireAuth, requireAdmin, list
     const qterms = terms(query)
     const [queryVector] = mode === 'keyword' ? [[]] : await embed([query])
     const scored = candidates.map((c) => {
-      const body = `${c.title} ${c.keywords} ${c.text}`.toLowerCase()
-      const keyword = qterms.reduce((sum, t) => sum + (body.includes(t) ? (c.title.includes(t) || c.keywords.includes(t) ? 2 : 1) : 0), 0)
+      const titleLower = String(c.title || '').toLowerCase()
+      const keywordsLower = String(c.keywords || '').toLowerCase()
+      const body = `${titleLower} ${keywordsLower} ${String(c.text || '').toLowerCase()}`
+      const keyword = qterms.reduce((sum, t) => sum + (body.includes(t) ? (titleLower.includes(t) || keywordsLower.includes(t) ? 2 : 1) : 0), 0)
       return { ...c, keyword, semantic: mode === 'keyword' ? 0 : similarity(c.vector, queryVector) }
     })
     const keywordRanks = new Map([...scored].filter((c) => c.keyword > 0).sort((a, b) => b.keyword - a.keyword).map((c, i) => [c.id, 1 / (60 + i + 1)]))

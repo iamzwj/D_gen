@@ -410,10 +410,18 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
             ...p.shots[i],
             revision:(p.shots[i].revision||1)+1,
             prompt: s.prompt,
+            firstFramePrompt: null,
             frame: null,
+            tail: null,
             video: null,
+            audio: null,
+            review: null,
             frameTask: null,
+            tailTask: null,
             videoTask: null,
+            frameError: null,
+            tailError: null,
+            videoError: null,
             frameAttempts: 0,
             videoAttempts: 0,
             frameSubmitting: false,
@@ -477,7 +485,7 @@ export function installFilms(app, { dataDir, requireAuth, worker = true, prepare
       imageAttempts: 0,
       imageSubmitting: false,
     });
-    for (const shot of p.shots.filter((s) => s.assetIds.includes(asset.id)))
+    for (const shot of p.shots.filter((s) => Array.isArray(s.assetIds) && s.assetIds.includes(asset.id)))
       Object.assign(shot, {
         frame: null,
         video: null,

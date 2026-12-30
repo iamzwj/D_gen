@@ -53,8 +53,10 @@ export function installConversationHistory(app, { dataDir, requireAuth }) {
   })
   app.delete(`${route}/:id`, requireAuth, (req, res) => {
     if (!req.params.id || req.params.id.length > 200) return res.status(400).json({ error: '对话编号无效' })
-    remove.run(req.user.id, req.params.id, Date.now())
-    res.json({ ok: true })
+    const prior = read.get(req.user.id, req.params.id)
+    const revision = Math.max(Date.now(), (prior?.revision || 0) + 1)
+    remove.run(req.user.id, req.params.id, revision)
+    res.json({ ok: true, cloudRevision: revision })
   })
   const readAllRecords = db.prepare('SELECT owner, summary, record FROM conversation_history WHERE record IS NOT NULL')
   const htmlRe = /<!doctype\s+html|<html[\s>]/i

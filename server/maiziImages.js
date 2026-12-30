@@ -8,7 +8,7 @@ export function normalizeMaiziImageResult(value) {
   const entries = Array.isArray(value?.data) ? value.data : []
   const data = entries.find((item) => item?.task_id || (item?.id && item?.status)) || (value?.data && !Array.isArray(value.data) ? value.data : value)
   const results = [...(data?.result_urls || []), ...entries].map((item) => typeof item === 'string' ? item : item?.url || (item?.b64_json ? `data:image/png;base64,${item.b64_json}` : null)).filter(Boolean)
-  return { id: data?.task_id || data?.id || value?.task_id || value?.id, status: data?.status || (results.length ? 'completed' : 'pending'), results: results.map((url) => ({ url })), error: data?.error_msg || data?.error || null, batch_status: data?.batch_status, requested_count: data?.requested_count, succeeded_count: data?.succeeded_count, failed_count: data?.failed_count, pending_count: data?.pending_count, usage: value?.usage || data?.usage }
+  return { id: data?.task_id || data?.id || value?.task_id || value?.id, status: String(data?.status || (results.length ? 'completed' : 'pending')).trim().toLowerCase(), results: results.map((url) => ({ url })), error: data?.error_msg || data?.error || null, batch_status: data?.batch_status, requested_count: data?.requested_count, succeeded_count: data?.succeeded_count, failed_count: data?.failed_count, pending_count: data?.pending_count, usage: value?.usage || data?.usage }
 }
 
 export function createMaiziImageClient({ baseUrl = 'https://api.maizitech.ai', apiKey, fetchImpl = fetch } = {}) {

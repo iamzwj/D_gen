@@ -8,6 +8,7 @@ import { userError } from './userErrors.js'
 import './pulinRecruitPoster.css'
 
 const API_BASE = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
+const posterAssetUrl = (url) => (!url || /^https?:\/\//i.test(url) || url.startsWith('data:') ? url : `${API_BASE}${url.startsWith('/') ? '' : '/'}${url}`)
 const WORKFLOW_STEPS = ['解析城市与岗位信息', '策划 3 套城市特色主视觉', '生成海报主画面', '拼接招聘长图（Logo/标题/岗位/二维码）']
 
 async function recruitRequest(pathname, options = {}) {
@@ -46,8 +47,9 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
   const [preview, setPreview] = useState(null)
   const fileInputRef = useRef(null)
 
+  const userId = user?.id
   const loadTasks = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setTasks([])
       setLoadingList(false)
       return
@@ -61,7 +63,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
     } finally {
       setLoadingList(false)
     }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
     setLoadingList(true)
@@ -96,7 +98,6 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
   }
 
   async function submitTask(payload) {
-    countGeneration('recruit')
     if (!user) {
       onLogin?.()
       return
@@ -108,6 +109,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
         method: 'POST',
         body: JSON.stringify(payload),
       })
+      countGeneration('recruit')
       if (result.user) onUserUpdate?.(result.user)
       if (result.task) {
         setTasks((current) => [result.task, ...current.filter((item) => item.id !== result.task.id)])
@@ -355,12 +357,12 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
                             type="button"
                             className="recruit-poster-frame"
                             onClick={() => setPreview({
-                              url: poster.url,
-                              urls: task.posters.filter((p) => p.url).map((p) => p.url),
+                              url: posterAssetUrl(poster.url),
+                              urls: task.posters.filter((p) => p.url).map((p) => posterAssetUrl(p.url)),
                               prompt: `${task.city} 朴邻招聘海报 · ${poster.title}`,
                             })}
                           >
-                            <img src={poster.thumbnailUrl || poster.url} alt={`${task.city} 招聘海报 ${poster.index + 1}`}/>
+                            <img src={posterAssetUrl(poster.thumbnailUrl || poster.url)} alt={`${task.city} 招聘海报 ${poster.index + 1}`}/>
                           </button>
                         ) : (
                           <div className="recruit-poster-skeleton">
@@ -376,7 +378,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
 
               {completedTasks.map((task) => {
                 const readyPosters = (task.posters || []).filter((p) => p.url)
-                const readyUrls = readyPosters.map((p) => p.url)
+                const readyUrls = readyPosters.map((p) => posterAssetUrl(p.url))
                 return (
                   <article className="recruit-task-card" key={task.id}>
                     <header className="recruit-task-head">
@@ -403,12 +405,12 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
                                 type="button"
                                 className="recruit-poster-frame"
                                 onClick={() => setPreview({
-                                  url: poster.url,
+                                  url: posterAssetUrl(poster.url),
                                   urls: readyUrls,
                                   prompt: `${task.city} 朴邻招聘海报 · ${poster.title}`,
                                 })}
                               >
-                                <img src={poster.thumbnailUrl || poster.url} alt={`${task.city} 朴邻招聘海报 ${poster.index + 1}`} loading="lazy"/>
+                                <img src={posterAssetUrl(poster.thumbnailUrl || poster.url)} alt={`${task.city} 朴邻招聘海报 ${poster.index + 1}`} loading="lazy"/>
                                 <span className="recruit-poster-zoom">查看大图</span>
                               </button>
                               <div className="recruit-poster-caption">
@@ -416,7 +418,7 @@ export default function PulinRecruitPoster({ user, onLogin, onUserUpdate }) {
                                 <button
                                   type="button"
                                   className="recruit-download-btn"
-                                  onClick={() => void downloadPoster(poster.url, `朴邻招聘海报-${task.city}-${poster.index + 1}.png`)}
+                                  onClick={() => void downloadPoster(posterAssetUrl(poster.url), `朴邻招聘海报-${task.city}-${poster.index + 1}.png`)}
                                 >
                                   <Icon name="download" size={13}/>
                                   <span>下载海报 {poster.index + 1}</span>

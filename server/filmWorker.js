@@ -135,8 +135,9 @@ async function generate(p,slot,key,body,file) {
   t.providerId ||= slot[key+'Task'];t.submitting ||= slot[key+'Submitting'];
   const job={id,stage:jobStage,message:`正在制作${slot.name||('镜头 '+slot.id)}${key==='video'?'视频':key==='frame'?'首帧':''}`,startedAt:t.startedAt||Date.now(),resourceId:slot.id,version};
   p.activeJobs ||= [];p.activeJobs.push(job);slot[key+'Error']=null;save(p);
-  const isRegeneratedImage = key !== 'video' && (Boolean(slot.billed?.[key]) || (slot.revision || 1) > 1 || Boolean(p.replacement && ['image', 'frame', 'tail'].includes(p.replacement.kind)));
+  const isRegeneratedImage = key !== 'video' && (Boolean(slot.billed?.[key]) || Boolean(p.replacement && ['image', 'frame', 'tail'].includes(p.replacement.kind)));
   const isAutoRepairFreeVideo = key === 'video' && Boolean(slot.autoRepairVideoNoExtraCharge && slot.billed?.video);
+  const needsCreditCheck = (key === 'video' && !isAutoRepairFreeVideo) || (key !== 'video' && !isRegeneratedImage);
   let reservedAmount = 0;
   try {
     if (t.providerId && t.resubmitStaleProvider) {
@@ -164,17 +165,24 @@ async function generate(p,slot,key,body,file) {
     }
     if(!t.providerId) {
       if(t.submitting)throw Object.assign(Error('生成提交结果未知，已停止重复提交，请核对供应商任务'),{code:'INPUT'});
-      if (((key === 'video' && !isAutoRepairFreeVideo) || !isRegeneratedImage) && p.userId) {
+      if (needsCreditCheck && p.userId) {
         const needed = key === 'video'
           ? videoCreditCost(body.model, body.resolution, Math.max(1, Math.round(Number(body.duration) || 1)))
           : imageCreditCost(body.model, 1);
-        const { remaining } = await requestParentCredits('check-credits', { userId: p.userId });
-        const inFlight = reservedCreditsByUser.get(p.userId) || 0;
-        if (remaining - inFlight < needed) {
-          throw Object.assign(Error(`积分不足（当前剩余 ${remaining} 分，本步骤约需 ${needed} 分），已暂停制作，充值积分后可继续`), { code: 'INPUT' });
-        }
+        const prevReservation = reservedCreditsByUser.get(p.userId) || 0;
+        reservedCreditsByUser.set(p.userId, prevReservation + needed);
         reservedAmount = needed;
-        reservedCreditsByUser.set(p.userId, inFlight + needed);
+        try {
+          const { remaining } = await requestParentCredits('check-credits', { userId: p.userId });
+          const otherInFlight = Math.max(0, (reservedCreditsByUser.get(p.userId) || 0) - reservedAmount);
+          if (remaining - otherInFlight < needed) {
+            throw Object.assign(Error(`积分不足（当前剩余 ${remaining} 分，本步骤约需 ${needed} 分），已暂停制作，充值积分后可继续`), { code: 'INPUT' });
+          }
+        } catch (err) {
+          reservedCreditsByUser.set(p.userId, Math.max(0, (reservedCreditsByUser.get(p.userId) || 0) - reservedAmount));
+          reservedAmount = 0;
+          throw err;
+        }
       }
       const style = p.settings?.style?.trim() || '';
       t.requestBody = {
@@ -272,22 +280,22 @@ async function generate(p,slot,key,body,file) {
             if (isAutoRepairFreeVideo) {
               slot.autoRepairVideoNoExtraCharge = false;
             } else {
-              slot.billed ||= {};
-              slot.billed.video = true;
               const amount = videoCreditCost(body.model, body.resolution, actualVideoSeconds);
               if (amount > 0) {
                 const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
                 p.creditsUsed = (p.creditsUsed || 0) + (billing.charged || 0);
               }
+              slot.billed ||= {};
+              slot.billed.video = true;
             }
           } else if (!isRegeneratedImage) {
-            slot.billed ||= {};
-            slot.billed[key] = true;
             const amount = imageCreditCost(body.model, 1);
             if (amount > 0) {
               const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
               p.creditsUsed = (p.creditsUsed || 0) + (billing.charged || 0);
             }
+            slot.billed ||= {};
+            slot.billed[key] = true;
           }
         }
         save(p);
@@ -1008,8 +1016,9 @@ async function generateShot(p, shot, kind, body, file) {
       if ((shot.revision || 1) !== version || error.code === 'INPUT' || error.code === 'PAUSED') throw error;
       const task = p.tasks.find(t => t.id === taskId(shot.id, kind, version));
       if (!task) throw error;
-      if (task.providerId && (error.code === 'PROVIDER_PENDING' || (task.automaticRetries || 0) < 2)) {
-        if (error.code !== 'PROVIDER_PENDING') task.automaticRetries = (task.automaticRetries || 0) + 1;
+      if (task.providerId && ((error.code === 'PROVIDER_PENDING' && (task.pendingRetries || 0) < 60) || (error.code !== 'PROVIDER_PENDING' && (task.automaticRetries || 0) < 2))) {
+        if (error.code === 'PROVIDER_PENDING') task.pendingRetries = (task.pendingRetries || 0) + 1;
+        else task.automaticRetries = (task.automaticRetries || 0) + 1;
         event(p, 'director', task.id, '上游仍在处理，保留原任务编号继续查询', {type:'recovery'});
       } else if (error.code === 'RATE_LIMIT' && (task.rateLimitRetries || 0) < 5) {
         task.rateLimitRetries = (task.rateLimitRetries || 0) + 1;
@@ -1111,7 +1120,34 @@ async function recoverDetached(p) {
     const current=[...(p.schemaVersion===2?p.resources:p.assets),...p.shots].find(r=>r.id===t.resourceId);
     if(!current || (current.revision===t.version && !p.schedulingPaused))continue;
     try{const d=await pollFilmGeneration(t);if(d.status==='failed'){t.status='failed';t.providerId=null;save(p);}else if(d.status==='succeeded'){
-      const r=await fetch(d.results[0].url,{signal:AbortSignal.timeout(120000)});if(!r.ok)throw Error('旧版本结果下载失败');const file=t.fileBase.replace(/\.(png|mp4)$/,`-archived-${String(t.providerId).replace(/[^a-zA-Z0-9_-]/g,'')}.$1`);fs.writeFileSync(path.join(root,p.id,file),Buffer.from(await r.arrayBuffer()));t.output={file};t.status=current.revision===t.version?'succeeded':'superseded';if(current.revision===t.version){current[t.kind]={file};if(t.kind==='image')current.output={file};p.activeJobs=(p.activeJobs||[]).filter(j=>j.id!==t.id);}current.history ||= [];current.history.push({version:t.version,at:Date.now(),value:{...t.resourceSnapshot,[t.kind]:{file},...(t.kind==='image'?{output:{file}}:{})}});save(p);
+      const resultUrl = d.results?.[0]?.url;
+      if (!resultUrl) { t.recoveryError = '上游未返回结果地址'; save(p); continue; }
+      const r=await fetch(resultUrl,{signal:AbortSignal.timeout(120000)});if(!r.ok)throw Error('旧版本结果下载失败');
+      const bytes = Buffer.from(await r.arrayBuffer());
+      const file=t.fileBase.replace(/\.(png|mp4)$/,`-archived-${String(t.providerId).replace(/[^a-zA-Z0-9_-]/g,'')}.$1`);
+      const outPath = path.join(root, p.id, file);
+      if (t.kind === 'video') {
+        fs.writeFileSync(outPath, bytes);
+        const meta = await probe(outPath);
+        if (!meta.streams?.some((s) => s.codec_type === 'video')) throw Error('恢复的视频无法解码');
+      } else {
+        const image = sharp(bytes, { limitInputPixels: 50000000 });
+        const meta = await image.metadata();
+        if (!meta.width || !meta.height) throw Error('恢复的图片无法解码');
+        await image.rotate().png().toFile(outPath);
+      }
+      if (p.userId && current.revision === t.version && !current.billed?.[t.kind]) {
+        const amount = t.kind === 'video'
+          ? videoCreditCost(t.requestBody?.model, t.requestBody?.resolution, Math.max(1, Math.round(Number(t.requestBody?.duration) || 1)))
+          : imageCreditCost(t.requestBody?.model, 1);
+        if (amount > 0) {
+          const billing = await requestParentCredits('charge-credits', { userId: p.userId, amount });
+          p.creditsUsed = (p.creditsUsed || 0) + (billing.charged || 0);
+          current.billed ||= {};
+          current.billed[t.kind] = true;
+        }
+      }
+      t.output={file};t.status=current.revision===t.version?'succeeded':'superseded';if(current.revision===t.version){current[t.kind]={file};if(t.kind==='image')current.output={file};p.activeJobs=(p.activeJobs||[]).filter(j=>j.id!==t.id);}current.history ||= [];current.history.push({version:t.version,at:Date.now(),value:{...t.resourceSnapshot,[t.kind]:{file},...(t.kind==='image'?{output:{file}}:{})}});save(p);
     }}catch(e){t.recoveryError=e.message;save(p);}
   }
 }
@@ -1172,6 +1208,11 @@ const stage =
       if (first) {
         p.status = "running";
         p.activeJobs = [];
+        for (const task of p.tasks || []) {
+          if (task.status === "running" && task.kind !== "edit") {
+            task.status = task.providerId ? "queued" : "failed";
+          }
+        }
         p.error = null;
         save(p);
       }

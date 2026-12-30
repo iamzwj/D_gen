@@ -161,6 +161,7 @@ function useAudioRecorder({ onRecorded, onError }) {
   const streamRef = useRef(null)
   const chunksRef = useRef([])
   const timerRef = useRef(null)
+  const secondsRef = useRef(0)
 
   useEffect(() => () => {
     window.clearInterval(timerRef.current)
@@ -201,15 +202,19 @@ function useAudioRecorder({ onRecorded, onError }) {
           if (!blob.size) return
           const dataUrl = await fileToDataUrl(blob)
           const duration = await readAudioDuration(dataUrl)
-          onRecorded({ name: `现场录音_${formatClock(duration || seconds)}.webm`, dataUrl, duration })
+          onRecorded({ name: `现场录音_${formatClock(duration || secondsRef.current)}.webm`, dataUrl, duration })
         } catch (err) {
           onError(userError(err.message) || '录音读取失败，请重试')
         }
       }
       recorder.start()
+      secondsRef.current = 0
       setSeconds(0)
       setRecording(true)
-      timerRef.current = window.setInterval(() => setSeconds((v) => v + 1), 1000)
+      timerRef.current = window.setInterval(() => {
+        secondsRef.current += 1
+        setSeconds(secondsRef.current)
+      }, 1000)
     } catch {
       onError('无法访问麦克风，请允许浏览器麦克风权限或直接上传音频文件')
     }
@@ -299,8 +304,9 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
     onError: setStudioError,
   })
 
+  const userId = user?.id
   useEffect(() => {
-    if (!user) {
+    if (!userId) {
       setLoading(false)
       return undefined
     }
@@ -328,7 +334,7 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [user, onUserUpdate])
+  }, [userId, onUserUpdate])
 
   useEffect(() => {
     const onKeyDown = (event) => {

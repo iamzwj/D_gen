@@ -379,9 +379,15 @@ const videoCreditDay = (time) => new Intl.DateTimeFormat('en-CA', { timeZone: 'A
 function refundFailedVideo(task) {
   const current = videoTasks.get(task.id)
   if (!current?.chargedCredits || current.refunded) return Boolean(current?.refunded)
-  current.refunded = true
-  if (current.creditReceipt || videoCreditDay(current.createdAt) === videoCreditDay(Date.now())) refundCredits(current.userId, current.chargedCredits, current.creditReceipt)
-  return true
+  if (current.creditReceipt || videoCreditDay(current.createdAt) === videoCreditDay(Date.now())) {
+    const refundedUser = refundCredits(current.userId, current.chargedCredits, current.creditReceipt)
+    if (refundedUser) {
+      current.refunded = true
+      return true
+    }
+    return false
+  }
+  return false
 }
 
 function saveVideoTasks() {
@@ -586,7 +592,8 @@ function waterfallCreditCostPerImage(task) {
 }
 
 for (const task of waterfallTasks.filter((item) => item.recoveryRefundCount)) {
-  void refundWaterfallCredits(task.id, task.recoveryRefundCount).finally(() => {
+  const refundAmount = Math.round(task.recoveryRefundCount * waterfallCreditCostPerImage(task))
+  void refundWaterfallCredits(task.id, refundAmount).finally(() => {
     updateWaterfallTask(task.id, (current) => ({ ...current, recoveryRefundCount: 0 }))
   })
 }
@@ -1562,8 +1569,8 @@ async function handleTextCompletion(req, res, next) {
     const lastUser = [...safeMessages].reverse().find(message => message.role === 'user')
     const lastUserText = typeof lastUser?.content === 'string' ? lastUser.content : (lastUser?.content || []).filter(part => part.type === 'text').map(part => part.text).join(' ')
     const format = req.body.activityContext?.format
-    let phase = htmlPresentationPhase(safeMessages, lastUserText, format, Boolean(selectedSkill))
     const requestText = lastUserText.split('\n\n--- 文件：', 1)[0]
+    let phase = htmlPresentationPhase(safeMessages, requestText, format, Boolean(selectedSkill))
     const allUserText = safeMessages
       .filter((message) => message.role === 'user')
       .map((message) => typeof message.content === 'string'
@@ -2162,6 +2169,12 @@ app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
     if (localTask.provider === 'montage' || localTask.provider === 'browser-montage') {
       return res.json({ ...localTask, taskId: localTask.id, ...(localTask.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
     }
+    if (['PENDING', 'RUNNING'].includes(localTask.status) && Date.now() - localTask.createdAt > 20 * 60 * 1000) {
+      const failed = { ...localTask, status: 'FAILED', error: '视频生成超时，请重新生成' }
+      failed.refunded = refundFailedVideo(localTask)
+      videoTasks.set(req.params.id, failed); saveVideoTasks()
+      return res.json({ ...failed, taskId: req.params.id, videoUrl: '', ...(failed.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
+    }
     if (localTask.provider === 'minimax' || localTask.provider === 'grsai') {
       if (['PENDING', 'RUNNING'].includes(localTask.status)) {
         // Query the saved provider ID; never resubmit a generation on refresh.
@@ -2174,11 +2187,8 @@ app.get('/api/video/tasks/:id', requireAuth, async (req, res, next) => {
       }
       return res.json({ ...localTask, taskId: localTask.id })
     }
-    if (Date.now() - localTask.createdAt > 20 * 60 * 1000 && ['PENDING', 'RUNNING'].includes(localTask.status)) {
-      const failed = { ...localTask, status: 'FAILED', error: '视频生成超时，请重新生成' }
-      failed.refunded = refundFailedVideo(localTask)
-      videoTasks.set(req.params.id, failed); saveVideoTasks()
-      return res.json({ ...failed, taskId: req.params.id, videoUrl: '', ...(failed.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
+    if (!['PENDING', 'RUNNING'].includes(localTask.status)) {
+      return res.json({ ...localTask, taskId: localTask.id, ...(localTask.refunded ? { user: refundCredits(localTask.userId, 0) } : {}) })
     }
     const task = await vibbitApi(`/tasks/${encodeURIComponent(req.params.id)}`)
     let result = {}
@@ -2259,12 +2269,13 @@ app.post('/api/waterfall/tasks', requireAuth, async (req, res, next) => {
     const { prompt, images = [], aspectRatio = DEFAULT_IMAGE_ASPECT_RATIO, count = 2, model, resolution, quality = DEFAULT_IMAGE_QUALITY, clientRequestId, surface, removeBackground = false, backgroundColor = '#ff00ff' } = req.body
     const requestedCount = Number(count)
     if (!prompt || typeof prompt !== 'string') return res.status(400).json({ error: '提示词不能为空' })
-    if (model === MAIZI_GROK_MODEL && (images.length || req.body.knowledge?.assetIds?.length)) return res.status(400).json({ error: 'Grok Imagine 2.0 T 仅支持文生图' })
-    const referenceLimit = maiziSunburstModels.has(model) && surface !== 'conversation' ? 16 : 9
-    if (!Array.isArray(images) || images.length + (Array.isArray(req.body.knowledge?.assetIds) ? req.body.knowledge.assetIds.length : 0) > referenceLimit) return res.status(400).json({ error: `品牌素材和上传参考图合计最多 ${referenceLimit} 张` })
+    if (!Array.isArray(images)) return res.status(400).json({ error: '参考图参数无效' })
+    const settings = imageModelSettings(model, resolution, quality)
+    if (settings.model === MAIZI_GROK_MODEL && (images.length || req.body.knowledge?.assetIds?.length)) return res.status(400).json({ error: 'Grok Imagine 2.0 T 仅支持文生图' })
+    const referenceLimit = maiziSunburstModels.has(settings.model) && surface !== 'conversation' ? 16 : 9
+    if (images.length + (Array.isArray(req.body.knowledge?.assetIds) ? req.body.knowledge.assetIds.length : 0) > referenceLimit) return res.status(400).json({ error: `品牌素材和上传参考图合计最多 ${referenceLimit} 张` })
     if (!Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 4) return res.status(400).json({ error: '生成数量必须为 1 至 4 张' })
     if (removeBackground) chromaKeyRgb(backgroundColor)
-    const settings = imageModelSettings(model, resolution, quality)
     if (String(aspectRatio).includes('x')) {
       const error = validateCustomImageSize(settings.model, aspectRatio)
       if (error) return res.status(400).json({ error })

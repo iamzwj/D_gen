@@ -150,7 +150,7 @@ export default function FilmStudio({ user, onLogin, projectId, onCreated, onNew 
       controller.abort();
       clearInterval(timer);
     };
-  }, [user, id, projectTerminal]);
+  }, [user?.id, id, projectTerminal]);
   useEffect(() => {
     writeWorkspaceStorage(
       "dgen-film-draft-" + getAuthToken().slice(-12),

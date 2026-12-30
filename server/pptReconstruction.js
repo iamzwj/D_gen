@@ -4,7 +4,7 @@ const fail = (message) => { throw new Error(message) }
 function box(value, width, height) {
   if (!Array.isArray(value) || value.length !== 4 || value.some((n) => !Number.isFinite(n))) fail('图片元素位置无效')
   const [x, y, w, h] = value
-  if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > width + 1 || y + h > height + 1) fail('图片元素超出画布')
+  if (x < 0 || y < 0 || w <= 0 || h <= 0 || x >= width || y >= height || x + w > width + 1 || y + h > height + 1) fail('图片元素超出画布')
   return [x, y, w, h]
 }
 export function validatePptReconstruction(input, width, height) {

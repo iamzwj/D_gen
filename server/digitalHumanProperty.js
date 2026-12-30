@@ -203,6 +203,29 @@ export function installDigitalHumanProperty(app, {
     tasks = []
   }
 
+  let recoveredAny = false
+  for (const task of tasks) {
+    if (['PENDING', 'RUNNING'].includes(task.status)) {
+      task.status = 'FAILED'
+      task.statusMessage = '服务重启中断'
+      task.error = '服务重启导致任务中断，请重新生成'
+      if (task.chargedCredits > 0 && !task.refunded && task.creditReceipt) {
+        try {
+          const refundedUser = refundCredits(task.userId, task.chargedCredits, task.creditReceipt)
+          if (refundedUser) {
+            task.refunded = true
+            task.error = '服务重启导致任务中断，积分已自动退回'
+          }
+        } catch { /* retry next restart if needed */ }
+      }
+      task.updatedAt = Date.now()
+      recoveredAny = true
+    }
+  }
+  if (recoveredAny) {
+    try { saveTasks() } catch { /* ignore */ }
+  }
+
   function saveTasks() {
     const tmp = `${tasksPath}.next`
     fs.writeFileSync(tmp, JSON.stringify(tasks), { mode: 0o600 })
@@ -243,6 +266,7 @@ export function installDigitalHumanProperty(app, {
       })
       if (res.buffer) return res.buffer
       const dl = await fetch(res.audioUrl, { signal: AbortSignal.timeout(60_000) })
+      if (!dl.ok) throw new Error(`下载合成语音失败（HTTP ${dl.status}）`)
       return Buffer.from(await dl.arrayBuffer())
     }
     const maizi = createMaiziDigitalHumanClient()
@@ -275,7 +299,7 @@ export function installDigitalHumanProperty(app, {
     const workDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'dgen-prop-render-'))
     const tempFiles = []
     try {
-      const publicBase = String(process.env.PUBLIC_BASE_URL || 'https://17design.fun').replace(/\/+$/, '')
+      const publicBase = String(process.env.VIBBIT_PUBLIC_BASE_URL || process.env.PUBLIC_BASE_URL || 'https://17design.fun').replace(/\/+$/, '')
       const model = avatar.voiceModel || DIGITAL_HUMAN_DEFAULT_VOICE_MODEL
       const targetW = aspect === '9:16' ? 720 : 1280
       const targetH = aspect === '9:16' ? 1280 : 720
@@ -367,15 +391,19 @@ export function installDigitalHumanProperty(app, {
         error: null,
       }))
     } catch (error) {
+      let refundedOk = false
       if (chargedCredits > 0) {
-        try { refundCredits(userId, chargedCredits, creditReceipt) } catch { /* ignore */ }
+        try {
+          const refundedUser = refundCredits(userId, chargedCredits, creditReceipt)
+          refundedOk = Boolean(refundedUser)
+        } catch { /* ignore */ }
       }
       patchTask(taskId, (t) => ({
         ...t,
         status: 'FAILED',
         statusMessage: '合成失败',
         error: error?.message || '房源口播成片合成失败',
-        refunded: chargedCredits > 0,
+        refunded: refundedOk,
       }))
     } finally {
       await fs.promises.rm(workDir, { recursive: true, force: true }).catch(() => {})
@@ -431,6 +459,8 @@ export function installDigitalHumanProperty(app, {
   })
 
   app.post('/api/digital-human/property/render', requireAuth, requireSuperAdmin, express.json(), async (req, res, next) => {
+    let chargedCredits = 0
+    let creditReceipt = null
     try {
       const {
         avatarId,
@@ -465,8 +495,9 @@ export function installDigitalHumanProperty(app, {
       const introSec = estimatePropertySeconds(cleanIntro, safeSpeed)
       const outroSec = estimatePropertySeconds(cleanOutro, safeSpeed)
       const totalCost = digitalHumanVideoCreditCost(introSec) + digitalHumanVideoCreditCost(outroSec) + DIGITAL_HUMAN_SPEECH_CREDITS * 3
-      const creditReceipt = {}
+      creditReceipt = {}
       const chargedUser = spendCredits(req.user.id, totalCost, creditReceipt)
+      chargedCredits = totalCost
 
       const now = Date.now()
       const task = {
@@ -484,6 +515,7 @@ export function installDigitalHumanProperty(app, {
         videoUrl: '',
         durationSeconds: 0,
         chargedCredits: totalCost,
+        creditReceipt,
         refunded: false,
         error: null,
         createdAt: now,
@@ -491,6 +523,7 @@ export function installDigitalHumanProperty(app, {
       }
       tasks.push(task)
       saveTasks()
+      chargedCredits = 0
 
       void runPropertyPipeline(task.id, {
         avatar,
@@ -508,6 +541,9 @@ export function installDigitalHumanProperty(app, {
 
       return res.status(202).json({ task, user: chargedUser })
     } catch (error) {
+      if (chargedCredits > 0 && creditReceipt) {
+        try { refundCredits(req.user.id, chargedCredits, creditReceipt) } catch { /* ignore */ }
+      }
       next(error)
     }
   })
@@ -515,6 +551,10 @@ export function installDigitalHumanProperty(app, {
   app.delete('/api/digital-human/property/tasks/:id', requireAuth, requireSuperAdmin, (req, res) => {
     const idx = tasks.findIndex((t) => t.id === req.params.id && t.userId === req.user.id)
     if (idx === -1) return res.status(404).json({ error: '任务不存在' })
+    const target = tasks[idx]
+    if (['PENDING', 'RUNNING'].includes(target.status)) {
+      return res.status(409).json({ error: '任务仍在合成中，请等待完成后再删除' })
+    }
     const [removed] = tasks.splice(idx, 1)
     saveTasks()
     if (removed.videoUrl) {

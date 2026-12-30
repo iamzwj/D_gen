@@ -84,8 +84,9 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
   const [copiedKey, setCopiedKey] = useState('')
   const [preview, setPreview] = useState(null)
 
+  const userId = user?.id
   const loadTasks = useCallback(async () => {
-    if (!user) {
+    if (!userId) {
       setTasks([])
       setActiveTaskId(null)
       setLoadingList(false)
@@ -105,7 +106,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
     } finally {
       setLoadingList(false)
     }
-  }, [user])
+  }, [userId])
 
   useEffect(() => {
     setLoadingList(true)
@@ -140,6 +141,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
         body: JSON.stringify({ style: cleanStyle }),
       })
       if (result.user) onUserUpdate?.(result.user)
+      countGeneration('xhs')
       if (result.task) {
         setTasks((current) => [result.task, ...current.filter((item) => item.id !== result.task.id)])
         setActiveTaskId(result.task.id)
@@ -169,6 +171,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
   async function handleDownloadImage(url, filename) {
     try {
       const res = await fetch(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const blob = await res.blob()
       const objectUrl = URL.createObjectURL(blob)
       const link = document.createElement('a')
@@ -245,7 +248,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                 disabled={submitting}
               />
               <button
-                onClickCapture={() => countGeneration('xhs')} type="submit"
+                type="submit"
                 className="yx-submit-btn"
                 disabled={submitting || !styleInput.trim()}
               >
@@ -332,7 +335,7 @@ export default function YanxuanXhsStudio({ user, onLogin, onUserUpdate }) {
                         type="button"
                         className="yx-ghost-btn"
                         disabled={submitting}
-                        onClickCapture={() => countGeneration('xhs')} onClick={() => { setStyleInput(activeTask.style); void submitStyle(activeTask.style) }}
+                        onClick={() => { setStyleInput(activeTask.style); void submitStyle(activeTask.style) }}
                       >
                         <Icon name="spark" size={14}/>
                         <span>再来一组</span>

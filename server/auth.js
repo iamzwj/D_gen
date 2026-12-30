@@ -359,7 +359,8 @@ export function installAuth(app, { dataDir }) {
       save()
     }
     const remaining = user.credits + (user.permanentCredits || 0)
-    return { user: publicUser(user), charged: charge, remaining, exhausted: charge < amount || remaining <= 0 }
+    const roundedAmount = Math.max(0, Math.round(amount))
+    return { user: publicUser(user), charged: charge, remaining, exhausted: charge < roundedAmount || remaining <= 0 }
   }
   function issueSession(user, remember) {
     refreshDailyCredits(user)
@@ -453,7 +454,7 @@ export function installAuth(app, { dataDir }) {
     }
     return false
   }
-  const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || 'unknown').split(',')[0].trim()
+  const clientIp = (req) => String(req.ip || req.socket?.remoteAddress || 'unknown').trim()
 
   const pendingCodeEmails = new Set()
   app.post('/api/auth/login/code', async (req, res, next) => {

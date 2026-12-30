@@ -188,7 +188,7 @@ function slideContent(slide, selectionFrame) {
 
 export function renderHtmlDeck(deck, brand = null) {
   const design = { ...(deck.design ?? palettes[deck.theme]) }
-  if (brand?.accent) design.accent = brand.accent
+  if (typeof brand?.accent === 'string' && /^#[0-9a-f]{6}$/i.test(brand.accent)) design.accent = brand.accent
   const ink = readableColor(design.ink, design.paper, luminance(design.paper) > .179 ? '#000000' : '#FFFFFF')
   const accent = readableColor(design.accent, design.paper, ink)
   const secondary = readableColor(design.secondary, design.paper, ink)

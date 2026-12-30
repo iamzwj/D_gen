@@ -207,14 +207,16 @@ export function installYanxuanXhs(app, {
             const succeededCount = (task.rooms || []).filter((r) => r.status === 'succeeded').length
             const totalSlots = task.roomCount || YANXUAN_XHS_SPACES.length
             const unrefundedCount = Math.max(0, totalSlots - succeededCount - (task.refundedCount || 0))
+            let refundedDelta = 0
             if (unrefundedCount > 0 && task.creditCostPerImage > 0 && task.userId) {
               try {
-                refundCredits(
+                const refundedUser = refundCredits(
                   task.userId,
                   unrefundedCount * task.creditCostPerImage,
                   task.creditReceipt,
                   (task.refundedCount || 0) * task.creditCostPerImage,
                 )
+                if (refundedUser) refundedDelta = unrefundedCount
               } catch { /* best-effort */ }
             }
             return {
@@ -222,7 +224,7 @@ export function installYanxuanXhs(app, {
               status: succeededCount === totalSlots ? 'completed' : succeededCount ? 'partial' : 'failed',
               statusMessage: succeededCount > 0 ? `服务重启前已完成 ${succeededCount} 张效果图` : '',
               error: succeededCount > 0 ? null : '服务重启导致生成中断，积分已退回，请重新生成',
-              refundedCount: (task.refundedCount || 0) + unrefundedCount,
+              refundedCount: (task.refundedCount || 0) + refundedDelta,
               updatedAt: Date.now(),
             }
           }

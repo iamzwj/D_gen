@@ -193,7 +193,11 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
   const folder = path.join(dataDir, 'weekly-reports')
   const read = async id => {
     try { return reviseDecember25(reviseDecember18(correctWeeklyReportNames(JSON.parse(await fs.readFile(path.join(folder, id + '.json'), 'utf8'))))) }
-    catch (error) { if (error.code !== 'ENOENT') throw error; return null }
+    catch (error) {
+      if (error.code === 'ENOENT') return null
+      console.error('weekly-report-read-failed', { id, error: error.message })
+      return null
+    }
   }
   const save = async report => {
     const file = path.join(folder, report.id + '.json')
