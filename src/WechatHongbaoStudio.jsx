@@ -240,10 +240,6 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
                       <img src={assetUrl(task.pendantUrl)} alt="封面挂件" />
                       <span>封面挂件.png (1053×1746)</span>
                     </a>
-                    <a className="hb-layer" href={assetUrl(task.bubbleUrl)} download={`气泡挂件-${task.id.slice(0, 6)}.png`}>
-                      <img src={assetUrl(task.bubbleUrl)} alt="气泡挂件" />
-                      <span>气泡挂件.png (480×384)</span>
-                    </a>
                     <a className="hb-layer" href={assetUrl(task.masterUrl)} download={`透明母图-${task.id.slice(0, 6)}.png`}>
                       <img src={assetUrl(task.masterUrl)} alt="透明母图" />
                       <span>透明母图.png</span>

@@ -225,29 +225,26 @@ export async function packageWechatHongbao(masterRawBuffer, { matteColor } = {})
     LAYER_LIMIT,
   )
 
-  const bubbleBuf = await buildBubbleStripFromMaster(masterPng)
-  const previewHtml = renderHongbaoPreview({ cover: coverBuf, pendant: pendantBuf, bubble: bubbleBuf }, 55)
-  const studioPreviewHtml = renderStudioPreviewHtml({ cover: coverBuf, pendant: pendantBuf, bubble: bubbleBuf }, 55)
+  const previewHtml = renderHongbaoPreview({ cover: coverBuf, pendant: pendantBuf }, 42)
+  const studioPreviewHtml = renderStudioPreviewHtml({ cover: coverBuf, pendant: pendantBuf }, 42)
   const report = {
     template: '2026-11-30',
     matte,
     files: {
       '封面图.jpg': { width: 957, height: 1278, bytes: coverBuf.length },
       '封面挂件.png': { width: 1053, height: 1746, bytes: pendantBuf.length },
-      '气泡挂件.png': { width: 480, height: 384, bytes: bubbleBuf.length },
     },
   }
 
   const zip = new JSZip()
   zip.file('upload/封面图.jpg', coverBuf)
   zip.file('upload/封面挂件.png', pendantBuf)
-  zip.file('upload/气泡挂件.png', bubbleBuf)
   zip.file('preview.html', previewHtml)
   zip.file('report.json', JSON.stringify(report, null, 2))
-  zip.file('说明.txt', '打开 upload 文件夹，把 封面图.jpg、封面挂件.png、气泡挂件.png 分别上传到微信红包封面后台同名栏位。preview.html 仅供本地预览，请用手机端复核遮挡并确认素材授权。')
+  zip.file('说明.txt', '打开 upload 文件夹，把 封面图.jpg、封面挂件.png 分别上传到微信红包封面后台同名栏位；气泡挂件栏位留空，直接拖动背景取景即可。')
   const zipBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } })
 
-  return { masterPng, coverBuf, pendantBuf, bubbleBuf, previewHtml, studioPreviewHtml, report, zipBuf }
+  return { masterPng, coverBuf, pendantBuf, previewHtml, studioPreviewHtml, report, zipBuf }
 }
 
 export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredits, refundCredits, generateImage }) {
@@ -324,7 +321,6 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
       const masterName = `${prefix}-master.png`
       const coverName = `${prefix}-cover.jpg`
       const pendantName = `${prefix}-pendant.png`
-      const bubbleName = `${prefix}-bubble.png`
       const previewName = `${prefix}-preview.html`
       const studioPreviewName = `${prefix}-studio.html`
       const zipName = `${prefix}.zip`
@@ -333,7 +329,6 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
         fs.promises.writeFile(path.join(assetsDir, masterName), packaged.masterPng),
         fs.promises.writeFile(path.join(assetsDir, coverName), packaged.coverBuf),
         fs.promises.writeFile(path.join(assetsDir, pendantName), packaged.pendantBuf),
-        fs.promises.writeFile(path.join(assetsDir, bubbleName), packaged.bubbleBuf),
         fs.promises.writeFile(path.join(assetsDir, previewName), packaged.previewHtml, 'utf8'),
         fs.promises.writeFile(path.join(assetsDir, studioPreviewName), packaged.studioPreviewHtml, 'utf8'),
         fs.promises.writeFile(path.join(assetsDir, zipName), packaged.zipBuf),
@@ -346,7 +341,7 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
         masterUrl: `/api/wechat-hongbao/assets/${masterName}`,
         coverUrl: `/api/wechat-hongbao/assets/${coverName}`,
         pendantUrl: `/api/wechat-hongbao/assets/${pendantName}`,
-        bubbleUrl: `/api/wechat-hongbao/assets/${bubbleName}`,
+        bubbleUrl: '',
         previewUrl: `/api/wechat-hongbao/assets/${studioPreviewName}`,
         standalonePreviewUrl: `/api/wechat-hongbao/assets/${previewName}`,
         zipUrl: `/api/wechat-hongbao/tasks/${task.id}/download`,
