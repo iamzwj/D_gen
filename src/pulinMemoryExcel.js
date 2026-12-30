@@ -157,7 +157,7 @@ export async function generateMemoryTemplateXlsxBuffer(defaultData, JSZip) {
   const sheetRows = []
   // Header row (locked)
   sheetRows.push(
-    `<row r="1" ht="32" customHeight="1">${inlineCell('A1', 1, '板块（已锁定）')}${inlineCell('B1', 1, '指标（已锁定）')}${inlineCell('C1', 2, '请填写内容（仅此列可编辑）')}${inlineCell('D1', 1, '填写参考（已锁定）')}</row>`,
+    `<row r="1" ht="32" customHeight="1">${inlineCell('A1', 1, '板块')}${inlineCell('B1', 1, '指标')}${inlineCell('C1', 2, '请填写内容')}${inlineCell('D1', 1, '填写参考')}</row>`,
   )
 
   rows.forEach((row, idx) => {
@@ -187,7 +187,7 @@ export async function generateMemoryTemplateXlsxBuffer(defaultData, JSZip) {
     <col min="4" max="4" width="56" customWidth="1"/>
   </cols>
   <sheetData>${sheetRows.join('')}</sheetData>
-  <sheetProtection sheet="1" objects="1" scenarios="1" selectLockedCells="1" selectUnlockedCells="1"/>
+  <sheetProtection sheet="1" objects="1" scenarios="1" selectLockedCells="0" selectUnlockedCells="0"/>
   ${mergeXml}
   <dimension ref="A1:D${lastRow}"/>
 </worksheet>`
