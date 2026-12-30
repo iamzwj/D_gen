@@ -63,12 +63,11 @@ export function installSkills(app, { dataDir, requireAuth, complete }) {
   if (fs.existsSync(file)) {
     try { const parsed = JSON.parse(fs.readFileSync(file, 'utf8')); if (parsed && typeof parsed === 'object') store = { skills: Array.isArray(parsed.skills) ? parsed.skills : [], tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [] } } catch { /* recover empty store */ }
   }
-  const blueLayout = store.skills.find((skill) => skill.published?.title === '极简蓝色风格')
-  if (blueLayout) {
-    blueLayout.published.title = '极简蓝风格排版'
-    if (blueLayout.title === '极简蓝色风格') blueLayout.title = blueLayout.published.title
-  }
   const save = () => { fs.writeFileSync(`${file}.next`, JSON.stringify(store), { mode: 0o600 }); fs.renameSync(`${file}.next`, file) }
+  const isRemovedBlueLayout = (skill) => ['极简蓝风格排版', '极简蓝色风格'].includes(skill?.published?.title) || ['极简蓝风格排版', '极简蓝色风格'].includes(skill?.title)
+  const beforeSkillCount = store.skills.length
+  store.skills = store.skills.filter((skill) => !isRemovedBlueLayout(skill))
+  if (store.skills.length !== beforeSkillCount) save()
   const owned = (req) => {
     const skill = store.skills.find((s) => s.id === req.params.id && s.ownerId === req.user.id)
     if (!skill) throw fail('Skill 不存在或无权修改', 404)
