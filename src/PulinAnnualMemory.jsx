@@ -458,33 +458,6 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
               <Icon name="spark" size={16} />
               {generating ? `正在生成「${data.city || '城市'}」地标头图…` : `生成「${data.city || '城市'}」地标头图`}
             </button>
-            <div
-              className={`pam-upload-zone ${dragging ? 'is-dragging' : ''}`}
-              role="button"
-              tabIndex={0}
-              onClick={() => fileRef.current?.click()}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileRef.current?.click() }}
-              onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault()
-                setDragging(false)
-                void handleUploadHeaderFile(e.dataTransfer?.files?.[0])
-              }}
-            >
-              <span>也可点击或拖入自定义头图背景</span>
-              <Icon name="upload" size={15} />
-              <input
-                ref={fileRef}
-                type="file"
-                hidden
-                accept="image/png,image/jpeg,image/webp"
-                onChange={(e) => {
-                  void handleUploadHeaderFile(e.target.files?.[0])
-                  e.target.value = ''
-                }}
-              />
-            </div>
             {error && <div className="pam-status-error">{error}</div>}
             {status && !error && <div className="pam-status-info">{status}</div>}
           </div>
