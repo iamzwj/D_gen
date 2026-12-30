@@ -259,7 +259,21 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
               {task.status === 'completed' && (
                 <>
                   <div className="hb-iframe-wrap">
-                    <iframe className="hb-iframe" title={`微信异形红包预览-${task.id}`} src={assetUrl(task.previewUrl)} />
+                    <iframe
+                      className="hb-iframe"
+                      scrolling="no"
+                      title={`微信异形红包预览-${task.id}`}
+                      src={assetUrl(task.previewUrl)}
+                      onLoad={(event) => {
+                        const frame = event.currentTarget
+                        try {
+                          const doc = frame.contentDocument
+                          if (doc?.documentElement) {
+                            frame.style.height = `${Math.max(480, doc.documentElement.scrollHeight)}px`
+                          }
+                        } catch { /* keep CSS fallback height */ }
+                      }}
+                    />
                   </div>
                   <div className="hb-layers">
                     <a className="hb-layer" href={assetUrl(task.coverUrl)} download={`封面图-${task.id.slice(0, 6)}.jpg`}>
