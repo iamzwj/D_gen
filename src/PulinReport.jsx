@@ -16,8 +16,16 @@ import {
   uniformPoseDirection,
   uniformPoseLabel,
 } from './pulinUniformRules.js';
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+
+function useTitleActionsTarget() {
+  const [target, setTarget] = useState(null)
+  useLayoutEffect(() => {
+    setTarget(document.getElementById('workspace-title-actions'))
+  }, [])
+  return target
+}
 import { getReportCandidates, createConversationImageTask, downloadGeneratedImage, fileToDataUrl, waitForConversationImageTask } from './api.js'
 import { imageDropProps } from './imageDropUpload.js'
 import ImagePreview from './ImagePreview.jsx'
@@ -1117,6 +1125,7 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
   const [historyFilter, setHistoryFilter] = useState('all')
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
+  const titleActionsTarget = useTitleActionsTarget()
 
   useEffect(() => {
     uniformListeners.add(setView)
@@ -1214,11 +1223,15 @@ function UniformWaterfallWorkspace({ user, onLogin }) {
   )
   const history = allPhotos.filter(photo => historyFilter === 'all' || (photo.seasonId?.endsWith('-half') ? 'half' : 'full') === historyFilter || (historyFilter === 'half' && photo.seasonId && !photo.seasonId.endsWith('-half')))
 
+  const historyButton = <button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button>
+
   return <section className="pulin-report pr-uniform-workspace">
-    <header className="pr-intro">
-      <h1>商务/工装照制作</h1>
-      <button type="button" className="pr-history-trigger" onClick={() => setHistoryOpen(true)}>历史记录</button>
-    </header>
+    {titleActionsTarget
+      ? createPortal(historyButton, titleActionsTarget)
+      : <header className="pr-intro">
+        <h1>商务/工装照制作</h1>
+        {historyButton}
+      </header>}
     <div className="pr-scroll-content">
       {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
       <div className="pr-section">
@@ -1474,6 +1487,7 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
   const account = String(user?.id || user?.email || '')
   const [history,setHistory] = useState(null)
   const reportFileRef = useRef(null)
+  const titleActionsTarget = useTitleActionsTarget()
   async function openHistory() {
     setHistory({loading:true})
     try {
@@ -1578,10 +1592,13 @@ function PulinReportWorkspace({ reportThreads = [], user, onLogin, taskId, onSav
     update({ template:next, mode:next === 'single' ? 'single':'multiple',
       ...(next === 'single' ? { selectedWardrobe:(view.selectedWardrobe || []).slice(0,1), people:selectedPhotos.length ? [] : view.people.slice(0,1) } : {}) })
   }
+  const historyButton = <button className="pr-history-trigger" type="button" onClick={openHistory}>历史记录</button>
   return <section className="pulin-report pl-workspace">
-    <header className="pr-intro pl-top"><h1>{title}</h1>
-      <button className="pr-history-trigger" type="button" onClick={openHistory}>历史记录</button>
-    </header>
+    {titleActionsTarget
+      ? createPortal(historyButton, titleActionsTarget)
+      : <header className="pr-intro pl-top"><h1>{title}</h1>
+        {historyButton}
+      </header>}
     <div className="pr-scroll-content">
     {(error || view.storageError) && <p role="alert" className="pr-error">{error || view.storageError}</p>}
     <div className="pr-section pr-report-section"><div className="pr-report-layout"><div className="pr-report-form"><fieldset className="pl-editor" disabled={busy}>

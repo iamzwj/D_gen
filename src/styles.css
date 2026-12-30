@@ -522,13 +522,48 @@ img.image-unavailable, img:not([src]), img[src=""] { visibility: hidden; }
 .workspace-title-slot {
   flex: 0 0 auto;
   margin: 18px var(--workspace-title-inset, 32px) 16px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
 }
 .workspace-title-slot > .tool-page-header {
+  flex: 1 1 auto;
+  min-width: 0;
   height: auto;
   margin: 0;
   padding: 0;
   grid-template-rows: 16px auto;
   row-gap: 6px;
+}
+.workspace-title-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.workspace-title-actions:empty { display: none; }
+.workspace-title-actions .pr-history-trigger {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--dp-rule);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dp-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.workspace-title-actions .pr-history-trigger:hover {
+  background: var(--dp-muted-surface, rgba(255, 255, 255, 0.06));
+  border-color: rgba(255, 255, 255, 0.2);
 }
 .workspace-title-slot > .tool-page-header:has(> p:not(.is-placeholder)) {
   grid-template-rows: 16px auto auto;
