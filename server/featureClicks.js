@@ -34,8 +34,8 @@ const FEATURE_ENTRIES = [
   ['实用工具', 'annualMemory', '朴邻年终回顾'],
   ['实用工具', 'recruit', '朴邻招聘海报'],
   ['实用工具', 'xhs', '研选小红书图文'],
-  ['实用工具', 'avatarFrame', '头像框制作'],
   ['实用工具', 'wechatHongbao', '微信异形红包'],
+  ['实用工具', 'avatarFrame', '头像框制作'],
   ['实用工具', 'qr', '二维码批量制作'],
 ]
 
