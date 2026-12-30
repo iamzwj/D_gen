@@ -41,3 +41,11 @@ export function chatImagePrompt(input, messages) {
   ).join('\n\n')
   return `当前制作要求：${input}\n请依据以下对话制作，保留相关主题、品牌、文案、数字与视觉方向。用户最新明确指定的内容优先。\n\n${context}`
 }
+
+export function chatImageReferences(input, attachments, history) {
+  const images = attachments.filter(file => file.kind === 'image')
+  if (attachments.length || !/红包封面|异形红包/u.test(input) || /不(?:用|要|沿用|参考)|全新设计|重新设计|换个IP/iu.test(input)) return images
+  const prev = history.findLast(message => message.role === 'user')
+  if (!/红包封面|异形红包/u.test(prev?.content || '')) return images
+  return (prev.attachments || []).filter(file => file.kind === 'image' && file.src)
+}

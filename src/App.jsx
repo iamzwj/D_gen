@@ -11,7 +11,7 @@ import { CloudCardRedemption } from './CloudCards.jsx'
 import { installRecommendedSkill, marketSkillQuery, recommendMarketSkill } from './chatSkillMarket.js'
 import { automaticChatSkill } from './automaticChatSkill.js'
 import { MAX_CHAT_HTML_CHARACTERS } from '../shared/chatTextLimits.js'
-import { chatImagePrompt, isChatImageRequest } from './chatImageIntent.js'
+import { chatImageReferences, chatImagePrompt, isChatImageRequest } from './chatImageIntent.js'
 import AnswerDiagram from './AnswerDiagram.jsx'
 import WorkspaceLoading from './WorkspaceLoading.jsx'
 import useToolZoomLock from './useToolZoomLock.js'
@@ -251,7 +251,9 @@ function plainText(value) {
 
 function validTextMessages(value) {
   return Array.isArray(value)
-    ? value.filter((message) => ['user', 'assistant', 'error'].includes(message?.role) && typeof message.content === 'string')
+    ? value.map(message => message?.role === 'assistant' && Array.isArray(message.urls) && message.urls.length && message.content == null
+        ? { ...message, content: '' } : message)
+      .filter((message) => ['user', 'assistant', 'error'].includes(message?.role) && typeof message.content === 'string')
     : []
 }
 
@@ -1716,7 +1718,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
   async function imageReply(id) {
     const result = await waitForConversationImageTask(id)
     if (result.user) onUserUpdate(result.user)
-    return { urls: result.urls }
+    return { content: '', urls: result.urls }
   }
 
   function finishTask(id) {
@@ -2013,7 +2015,8 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       return
     }
     const imageSkill = generateImage && selectedChatSkill?.targets?.includes('image') ? selectedChatSkill : null
-    if (generateImage && submittedAttachments.filter(file => file.kind === 'image').length + (imageSkill?.referenceCount || 0) > 4) {
+    const imageReferences = generateImage ? chatImageReferences(content, submittedAttachments, redo ? redo.context.slice(0, redo.context.lastIndexOf(redo.original)) : messagesRef.current) : []
+    if (generateImage && imageReferences.length + (imageSkill?.referenceCount || 0) > 4) {
       setAttachmentError('生图最多使用 4 张参考图（含 Skill 自带参考图）')
       return
     }
@@ -2116,7 +2119,7 @@ function TextStudio({ type, conversation, onSave, user, onUserUpdate }) {
       if (generateImage) {
         const created = await createConversationImageTask({
           prompt: imagePrompt, clientRequestId: requestId,
-          images: uploadedAttachments.filter(file => file.kind === 'image').map(file => file.src),
+          images: (submittedAttachments.length ? uploadedAttachments.filter(file => file.kind === 'image') : imageReferences).map(file => file.src),
           aspectRatio: normalizedImageRatio(DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_RESOLUTION, content.match(/(?:^|[^\d])(\d{1,2}[:：]\d{1,2})(?!\d)/u)?.[1]?.replace('：', ':') || '1:1'),
           model: DEFAULT_IMAGE_MODEL, resolution: DEFAULT_IMAGE_RESOLUTION,
           quality: imageQualityForModel(DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_QUALITY),
