@@ -1,10 +1,14 @@
+:root .main.has-workspace-title:has(> .hb-studio) > .workspace-title-slot {
+  width: min(1320px, calc(100% - 56px));
+  margin: 18px auto 8px;
+}
+
 .hb-studio {
   display: grid;
   grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
   gap: 20px;
-  padding: 20px 24px 32px;
-  width: 100%;
-  max-width: 1380px;
+  padding: 12px 0 80px;
+  width: min(1320px, calc(100% - 56px));
   margin: 0 auto;
   box-sizing: border-box;
   align-items: start;

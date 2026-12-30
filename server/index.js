@@ -899,7 +899,7 @@ installWechatHongbaoTool(app, {
   spendCredits,
   refundCredits,
   generateImage: ({ prompt, images = [], aspectRatio = '9:16' }) => generateRecruitPosterBuffer({
-    model: DEFAULT_IMAGE_MODEL,
+    model: 'gpt-image-2.5',
     prompt,
     images,
     aspectRatio,
