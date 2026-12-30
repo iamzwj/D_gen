@@ -145,20 +145,15 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
   return (
     <section className="hb-studio">
       <form className="hb-panel" onSubmit={handleSubmit}>
-        <div className="hb-head">
-          <h2>微信异形红包制作</h2>
-          <p>接入原版 <code>Return7-T/wechat-hongbao</code> 切图与试装脚本：自动生成异形透明母图，按微信 2026-11-30 坐标拆出三件套、实时预览并打包 ZIP。</p>
-        </div>
-
         <div>
-          <label className="hb-label" htmlFor="hb-prompt">红包创意描述</label>
+          <label className="hb-label" htmlFor="hb-prompt">创意描述</label>
           <textarea
             id="hb-prompt"
             className="hb-textarea"
             maxLength={1000}
             value={prompt}
             onChange={(e) => { setPrompt(e.target.value); setError('') }}
-            placeholder="例如：我家布偶猫趴在棉花云朵上钓鱼，鱼线垂到红包下方，上部留干净夜空…"
+            placeholder="描述你想做的异形红包画面…"
             disabled={submitting}
           />
         </div>
@@ -172,7 +167,7 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
         </div>
 
         <div>
-          <span className="hb-label">参考图（可选，保持宠物/人物/IP 形象）</span>
+          <span className="hb-label">参考图（可选）</span>
           <div className="hb-upload-row">
             <button type="button" className="hb-upload-btn" onClick={() => fileRef.current?.click()}>
               {refDataUrl ? '更换参考图' : '+ 上传参考图'}
@@ -190,17 +185,15 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
         {error && <p className="hb-error" role="alert">{error}</p>}
 
         <button type="submit" className="hb-submit" disabled={submitting || !prompt.trim()}>
-          {submitting ? '正在提交…' : `生成异形红包三件套 · ${creditCost} 分`}
+          {submitting ? '提交中…' : `生成 · ${creditCost} 分`}
         </button>
-
-        <p className="hb-note">生成产物包含：<code>封面图.jpg</code>（957×1278）、<code>封面挂件.png</code>（1053×1746）、<code>气泡挂件.png</code>（480×384）、交互式试装预览与上传 ZIP。</p>
       </form>
 
       <div className="hb-results">
         {loading ? (
-          <div className="hb-empty">正在加载历史记录…</div>
+          <div className="hb-empty">加载中…</div>
         ) : tasks.length === 0 ? (
-          <div className="hb-empty">左侧输入创意并提交，这里会展示原版交互式微信红包试装预览（支持切换「隐藏挂件 / 长提示 / 隐藏界面」），并可一键下载完整上传包。</div>
+          <div className="hb-empty">输入创意后在此预览并下载</div>
         ) : (
           tasks.map((task) => (
             <article className="hb-card" key={task.id}>
