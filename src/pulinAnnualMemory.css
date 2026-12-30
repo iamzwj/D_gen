@@ -421,6 +421,7 @@
   aspect-ratio: 1 / 1;
   background: linear-gradient(180deg, #081832 0%, #1d3f6b 52%, #a8834d 78%, #102443 100%);
   background-size: cover;
+  background-repeat: no-repeat;
   background-position: center top;
   display: flex;
   flex-direction: column;
