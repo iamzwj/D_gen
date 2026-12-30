@@ -189,9 +189,11 @@
 
 .hb-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
   gap: 8px;
   align-items: center;
+  white-space: nowrap;
 }
 
 .hb-btn,
@@ -226,13 +228,13 @@
 .hb-iframe-wrap {
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #f5f0e8;
+  border: 1px solid var(--dp-rule, rgba(255, 255, 255, 0.08));
+  background: #101216;
 }
 
 .hb-iframe {
   width: 100%;
-  height: 760px;
+  height: 600px;
   border: 0;
   display: block;
 }

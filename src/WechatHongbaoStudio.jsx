@@ -208,10 +208,10 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
                 </div>
                 <div className="hb-actions">
                   {task.status === 'completed' && task.zipUrl && (
-                    <button type="button" className="hb-btn-primary" onClick={() => void handleDownloadZip(task)}>下载 ZIP 上传包</button>
+                    <button type="button" className="hb-btn-primary" onClick={() => void handleDownloadZip(task)}>下载 ZIP</button>
                   )}
                   {task.status === 'completed' && task.previewUrl && (
-                    <a className="hb-btn" href={assetUrl(task.previewUrl)} target="_blank" rel="noreferrer">独立打开预览</a>
+                    <a className="hb-btn" href={assetUrl(task.standalonePreviewUrl || task.previewUrl)} target="_blank" rel="noreferrer">新窗口预览</a>
                   )}
                   {task.status !== 'running' && (
                     <button type="button" className="hb-btn" onClick={() => void handleDelete(task.id)}>删除</button>

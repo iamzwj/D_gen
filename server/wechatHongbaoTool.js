@@ -5,7 +5,7 @@ import express from 'express'
 import sharp from 'sharp'
 import JSZip from 'jszip'
 import { splitObject } from './builtin-skills/wechat-hongbao/scripts/object.mjs'
-import { preview as renderHongbaoPreview } from './builtin-skills/wechat-hongbao/scripts/preview.mjs'
+import { css as previewCss, scenes as renderPreviewScenes, preview as renderHongbaoPreview } from './builtin-skills/wechat-hongbao/scripts/preview.mjs'
 import { WECHAT_HONGBAO_MASTER_SPEC, WECHAT_HONGBAO_CHAT_SPEC } from './wechatHongbaoSkill.js'
 
 export const WECHAT_HONGBAO_CREDIT_COST = 2
@@ -106,14 +106,36 @@ async function ensureTransparentMasterPng(rawBuffer) {
 async function sampleEdgeMatteColor(pngBuffer) {
   const { data, info } = await sharp(pngBuffer).resize(160, 260, { fit: 'inside' }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
   let r = 0, g = 0, b = 0, count = 0
+  // Prefer warmer/saturated pixels in the lower/middle scene so white heads or black clothes do not muddy the matte into grey-brown.
   for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] > 200) {
-      r += data[i]; g += data[i + 1]; b += data[i + 2]; count++
+    if (data[i + 3] <= 200) continue
+    const cr = data[i], cg = data[i + 1], cb = data[i + 2]
+    const sat = Math.max(cr, cg, cb) - Math.min(cr, cg, cb)
+    if (sat >= 65 && cr > cb) {
+      r += cr; g += cg; b += cb; count++
     }
   }
-  if (!count) return '#b31b12'
+  if (count < 40) return '#c93728'
   const hex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')
   return `#${hex(r / count)}${hex(g / count)}${hex(b / count)}`
+}
+
+function renderStudioPreviewHtml(img, vertical = 55) {
+  const { packet, chat } = renderPreviewScenes(img, vertical)
+  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+${previewCss}
+*{box-sizing:border-box}
+body{margin:0;padding:18px 20px;background:#101216;color:#f4f5f7;font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+nav{display:flex;gap:8px;margin-bottom:18px}
+button{font:inherit;font-size:12.5px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:rgba(244,245,247,.88);padding:5px 12px;border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:#3b82f6;border-color:#3b82f6;color:#fff}
+main{display:flex;justify-content:space-evenly;align-items:center;gap:28px;flex-wrap:wrap}
+section{width:min(300px,92vw);text-align:center}
+h2{margin:10px 0 0;font-size:12px;font-weight:500;color:rgba(235,238,245,.55)}
+</style><body>
+<nav><button data-switch="off">隐藏挂件</button><button data-switch="long">长提示</button><button data-switch="clean">隐藏界面</button></nav>
+<main><section>${packet}<h2>拆红包</h2></section><section>${chat}<h2>聊天气泡</h2></section></main>
+<script>document.querySelectorAll('button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',document.body.classList.toggle(b.dataset.switch)))</script></body></html>`
 }
 
 async function buildBubbleStripFromMaster(masterPngBuffer) {
@@ -158,9 +180,9 @@ export async function packageWechatHongbao(masterRawBuffer, { matteColor } = {})
   const plan = {
     box: [16, 6, 1021, 1734],
     matte,
-    textShade: 0.25,
+    textShade: 0.32,
     waistStart: 1180,
-    ...(ratio >= 0.48 && ratio <= 0.77 ? { subjectBand: [31, 69, 50] } : {}),
+    ...(ratio >= 0.48 && ratio <= 0.77 ? { subjectBand: [34, 72, 56] } : {}),
   }
 
   let coverBuf, pendantBuf
@@ -187,7 +209,8 @@ export async function packageWechatHongbao(masterRawBuffer, { matteColor } = {})
   }
 
   const bubbleBuf = await buildBubbleStripFromMaster(masterPng)
-  const previewHtml = renderHongbaoPreview({ cover: coverBuf, pendant: pendantBuf, bubble: bubbleBuf }, 45)
+  const previewHtml = renderHongbaoPreview({ cover: coverBuf, pendant: pendantBuf, bubble: bubbleBuf }, 55)
+  const studioPreviewHtml = renderStudioPreviewHtml({ cover: coverBuf, pendant: pendantBuf, bubble: bubbleBuf }, 55)
   const report = {
     template: '2026-11-30',
     matte,
@@ -207,7 +230,7 @@ export async function packageWechatHongbao(masterRawBuffer, { matteColor } = {})
   zip.file('说明.txt', '打开 upload 文件夹，把 封面图.jpg、封面挂件.png、气泡挂件.png 分别上传到微信红包封面后台同名栏位。preview.html 仅供本地预览，请用手机端复核遮挡并确认素材授权。')
   const zipBuf = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } })
 
-  return { masterPng, coverBuf, pendantBuf, bubbleBuf, previewHtml, report, zipBuf }
+  return { masterPng, coverBuf, pendantBuf, bubbleBuf, previewHtml, studioPreviewHtml, report, zipBuf }
 }
 
 export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredits, refundCredits, generateImage }) {
@@ -266,7 +289,8 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
         `用户创意：${prompt}`,
         referenceImage ? '严格参考上传图片中的主体形象、五官、毛色、服装、数量、比例和左右关系。' : '',
         WECHAT_HONGBAO_MASTER_SPEC,
-        '重要：使用纯白或纯透明干净背景衬托独立异形主体轮廓，四周留足空白边距，方便程序精确抠出透明轮廓；严禁画矩形满框海报或圆角画框；严禁画任何文字、祝福语、灯笼元宝模板堆砌或假按钮。',
+        '排版关键：画面上方 20%–38% 高度中央必须留给微信昵称与祝福语，只放干净简洁的背景、天空或留白，不要把人物额头/眼睛放在这个区域！人物五官与主要动作放在画面 42%–72% 高度区间。',
+        '重要：使用纯白或纯透明干净背景衬托独立异形主体轮廓，四周留足空白边距，方便程序精确抠出透明轮廓；严禁画矩形满框海报或圆角画框。',
       ].filter(Boolean).join('\n\n')
 
       const rawBuffer = await generateImage({
@@ -285,6 +309,7 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
       const pendantName = `${prefix}-pendant.png`
       const bubbleName = `${prefix}-bubble.png`
       const previewName = `${prefix}-preview.html`
+      const studioPreviewName = `${prefix}-studio.html`
       const zipName = `${prefix}.zip`
 
       await Promise.all([
@@ -293,18 +318,20 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
         fs.promises.writeFile(path.join(assetsDir, pendantName), packaged.pendantBuf),
         fs.promises.writeFile(path.join(assetsDir, bubbleName), packaged.bubbleBuf),
         fs.promises.writeFile(path.join(assetsDir, previewName), packaged.previewHtml, 'utf8'),
+        fs.promises.writeFile(path.join(assetsDir, studioPreviewName), packaged.studioPreviewHtml, 'utf8'),
         fs.promises.writeFile(path.join(assetsDir, zipName), packaged.zipBuf),
       ])
 
       patchTask(task.id, (cur) => ({
         ...cur,
         status: 'completed',
-        statusMessage: '已生成三件套与本地试装预览',
+        statusMessage: '已生成',
         masterUrl: `/api/wechat-hongbao/assets/${masterName}`,
         coverUrl: `/api/wechat-hongbao/assets/${coverName}`,
         pendantUrl: `/api/wechat-hongbao/assets/${pendantName}`,
         bubbleUrl: `/api/wechat-hongbao/assets/${bubbleName}`,
-        previewUrl: `/api/wechat-hongbao/assets/${previewName}`,
+        previewUrl: `/api/wechat-hongbao/assets/${studioPreviewName}`,
+        standalonePreviewUrl: `/api/wechat-hongbao/assets/${previewName}`,
         zipUrl: `/api/wechat-hongbao/tasks/${task.id}/download`,
         report: packaged.report,
         error: null,
@@ -403,7 +430,7 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
     const [removed] = tasks.splice(idx, 1)
     saveTasks()
     const prefix = `hb-${removed.id}`
-    for (const suffix of ['-master.png', '-cover.jpg', '-pendant.png', '-bubble.png', '-preview.html', '.zip']) {
+    for (const suffix of ['-master.png', '-cover.jpg', '-pendant.png', '-bubble.png', '-preview.html', '-studio.html', '.zip']) {
       fs.promises.rm(path.join(assetsDir, `${prefix}${suffix}`), { force: true }).catch(() => {})
     }
     return res.json({ ok: true })
