@@ -27,7 +27,7 @@ function HeroLoopVisual() {
   const items = [
     {
       id: 'coding',
-      label: '电脑 Coding',
+      label: '本地 Coding',
       sub: '本地编写',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -69,7 +69,7 @@ function HeroLoopVisual() {
   }
 
   return (
-    <div className="mag-carousel" aria-label="电脑 Coding、GitHub、服务器 轮替闭环">
+    <div className="mag-carousel" aria-label="本地 Coding、GitHub、服务器 轮替闭环">
       <div className="mag-carousel-glow" aria-hidden="true" />
       <svg className="mag-carousel-track" viewBox="0 0 260 150" aria-hidden="true">
         <ellipse cx="130" cy="78" rx="108" ry="30" />
