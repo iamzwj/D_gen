@@ -552,50 +552,43 @@ export async function exportAnnualMemoryPng(data) {
   ctx.fillStyle = '#051833'
   ctx.fillRect(0, 0, W, TOPBAR_H)
 
-  // 1. Header background (AI generated landmark image OR crisp navy-gold gradient fallback)
+  // 1. Header background full-bleed from y=0 (zero solid bar, zero seam, zero dark fade over title)
   if (data.headerUrl) {
     try {
       const img = await loadImage(data.headerUrl)
-      const scale = Math.max(W / img.width, HEADER_H / img.height)
+      const scale = Math.max(W / img.width, HERO_BOTTOM / img.height)
       const dw = img.width * scale
       const dh = img.height * scale
       ctx.save()
       ctx.beginPath()
-      ctx.rect(0, TOPBAR_H, W, HEADER_H)
+      ctx.rect(0, 0, W, HERO_BOTTOM)
       ctx.clip()
-      ctx.drawImage(img, (W - dw) / 2, TOPBAR_H + (HEADER_H - dh) / 2, dw, dh)
+      ctx.drawImage(img, (W - dw) / 2, (HERO_BOTTOM - dh) / 2, dw, dh)
       ctx.restore()
     } catch {
-      const sky = ctx.createLinearGradient(0, TOPBAR_H, 0, HERO_BOTTOM)
+      const sky = ctx.createLinearGradient(0, 0, 0, HERO_BOTTOM)
       sky.addColorStop(0, '#051833')
       sky.addColorStop(0.58, '#17345c')
       sky.addColorStop(1, '#091529')
       ctx.fillStyle = sky
-      ctx.fillRect(0, TOPBAR_H, W, HEADER_H)
+      ctx.fillRect(0, 0, W, HERO_BOTTOM)
     }
   } else {
-    const sky = ctx.createLinearGradient(0, TOPBAR_H, 0, HERO_BOTTOM)
+    const sky = ctx.createLinearGradient(0, 0, 0, HERO_BOTTOM)
     sky.addColorStop(0, '#051833')
     sky.addColorStop(0.55, '#193760')
     sky.addColorStop(0.75, '#7e6540')
     sky.addColorStop(1, '#091529')
     ctx.fillStyle = sky
-    ctx.fillRect(0, TOPBAR_H, W, HEADER_H)
+    ctx.fillRect(0, 0, W, HERO_BOTTOM)
   }
 
-  // Subtle short seam between top brand bar and hero sky (never cover the title)
-  const topBarBlend = ctx.createLinearGradient(0, TOPBAR_H, 0, TOPBAR_H + 28)
-  topBarBlend.addColorStop(0, '#051833')
-  topBarBlend.addColorStop(1, 'rgba(5, 24, 51, 0)')
-  ctx.fillStyle = topBarBlend
-  ctx.fillRect(0, TOPBAR_H, W, 28)
-
-  // Draw official reversed white Pulin logo centered inside top brand bar
+  // Float official reversed white Pulin logo directly over the sky
   try {
     const logoImg = await loadImage('/pulin/pulin-white-logo.png')
     const logoH = 46
     const logoW = (logoImg.width / logoImg.height) * logoH
-    ctx.drawImage(logoImg, (W - logoW) / 2, (TOPBAR_H - logoH) / 2 + 8, logoW, logoH)
+    ctx.drawImage(logoImg, (W - logoW) / 2, 34, logoW, logoH)
   } catch { /* ignore if logo fails to load */ }
 
   // Seamless bottom fade so the hero river blends smoothly into the deep navy canvas with zero hard edge
