@@ -181,10 +181,10 @@ body,
   color: var(--ed-muted);
 }
 
-/* Cover Head: Title + Rotating 3-Node Loop Visual */
+/* Cover Head: Title + 3-Card Focus Carousel */
 .mag-cover-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 224px;
+  grid-template-columns: minmax(0, 1fr) 276px;
   gap: 24px;
   align-items: center;
 }
@@ -200,7 +200,7 @@ body,
 
 .mag-h1-main {
   display: block;
-  font-size: clamp(2.15rem, 3.85vw, 3.45rem);
+  font-size: clamp(2.1rem, 3.65vw, 3.25rem);
   line-height: 1.15;
   letter-spacing: -0.03em;
   color: #ffffff;
@@ -209,185 +209,144 @@ body,
 .mag-h1-sub {
   display: block;
   margin-top: 14px;
-  font-size: clamp(1.45rem, 2.4vw, 2.15rem);
+  font-size: clamp(1.38rem, 2.25vw, 2.02rem);
   font-weight: 650;
   line-height: 1.28;
   letter-spacing: -0.018em;
   color: var(--ed-blue-soft);
 }
 
-/* Rotating Orbital Trio: Coding -> GitHub -> Server */
-.mag-orbit {
+/* Depth Focus Carousel: Center Large, Left/Right Small */
+.mag-carousel {
   position: relative;
-  width: 220px;
-  height: 220px;
+  width: 276px;
+  height: 162px;
   margin: 0 auto;
   display: grid;
   place-items: center;
   user-select: none;
 }
 
-.mag-orbit-glow {
+.mag-carousel-glow {
   position: absolute;
-  inset: 22px;
+  inset: 10px 36px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(69, 137, 255, 0.22) 0%, rgba(69, 137, 255, 0.05) 52%, transparent 74%);
+  background: radial-gradient(circle, rgba(69, 137, 255, 0.24) 0%, rgba(69, 137, 255, 0.06) 52%, transparent 74%);
   pointer-events: none;
 }
 
-.mag-orbit-track {
+.mag-carousel-track {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  overflow: visible;
+  pointer-events: none;
 }
 
-.mag-orbit-ring {
+.mag-carousel-track ellipse {
   fill: none;
   stroke: rgba(124, 180, 255, 0.22);
-  stroke-width: 1.2;
+  stroke-width: 1.1;
   stroke-dasharray: 4 6;
 }
 
-.mag-orbit-ring-inner {
-  fill: none;
-  stroke: rgba(124, 180, 255, 0.14);
-  stroke-width: 1;
-}
-
-.mag-orbit-arc {
-  fill: none;
-  stroke: var(--ed-blue);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-dasharray: 72 406;
-  transform-origin: 110px 110px;
-  animation: mag-orbit-spin 18s linear infinite;
-}
-
-.mag-orbit-core {
+.mag-carousel-stage {
   position: relative;
-  z-index: 2;
-  width: 62px;
-  height: 62px;
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  background: rgba(10, 14, 22, 0.9);
-  border: 1px solid rgba(124, 180, 255, 0.32);
-  box-shadow: 0 0 24px rgba(69, 137, 255, 0.16);
-}
-
-.mag-orbit-core span {
-  font-family: var(--ed-mono);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--ed-blue-soft);
-}
-
-.mag-orbit-core strong {
-  font-family: var(--ed-sans);
-  font-size: 13px;
-  font-weight: 700;
-  color: #ffffff;
-  letter-spacing: 0.04em;
-}
-
-.mag-orbit-rotor {
-  position: absolute;
-  inset: 0;
-  animation: mag-orbit-spin 18s linear infinite;
-}
-
-.mag-orbit-arm {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  transform: rotate(var(--angle)) translateY(-76px) rotate(calc(-1 * var(--angle)));
-}
-
-.mag-orbit-counter {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -50%);
-  animation: mag-orbit-counter-spin 18s linear infinite;
-}
-
-.mag-orbit-node {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 7px 9px;
-  min-width: 68px;
-  border-radius: 12px;
-  background: rgba(13, 18, 28, 0.94);
-  border: 1px solid rgba(124, 180, 255, 0.28);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(8px);
-  animation: mag-orbit-focus 18s ease-in-out infinite;
-  animation-delay: var(--delay);
-}
-
-.mag-orbit-icon {
-  width: 19px;
-  height: 19px;
-  display: grid;
-  place-items: center;
-  color: #cfe2ff;
-}
-
-.mag-orbit-icon svg {
   width: 100%;
   height: 100%;
 }
 
-.mag-orbit-label {
+.mag-carousel-card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 112px;
+  padding: 16px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-radius: 16px;
+  background: rgba(12, 18, 28, 0.94);
+  border: 1px solid rgba(124, 180, 255, 0.24);
+  color: #eaf2ff;
   font-family: var(--ed-sans);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  transition:
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 680ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 480ms ease,
+    box-shadow 480ms ease,
+    filter 480ms ease;
+}
+
+.mag-carousel-card.is-center {
+  z-index: 3;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.12);
+  border-color: var(--ed-blue);
+  box-shadow:
+    0 0 0 1px rgba(69, 137, 255, 0.28),
+    0 0 32px rgba(69, 137, 255, 0.32),
+    0 18px 34px rgba(0, 0, 0, 0.62);
+}
+
+.mag-carousel-card.is-left {
+  z-index: 1;
+  opacity: 0.52;
+  transform: translate(calc(-50% - 88px), calc(-50% + 4px)) scale(0.72);
+  filter: brightness(0.9);
+}
+
+.mag-carousel-card.is-right {
+  z-index: 2;
+  opacity: 0.52;
+  transform: translate(calc(-50% + 88px), calc(-50% + 4px)) scale(0.72);
+  filter: brightness(0.9);
+}
+
+.mag-carousel-card.is-left:hover,
+.mag-carousel-card.is-right:hover {
+  opacity: 0.78;
+}
+
+.mag-carousel-icon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--ed-blue-soft);
+}
+
+.mag-carousel-card.is-center .mag-carousel-icon {
+  color: #ffffff;
+}
+
+.mag-carousel-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.mag-carousel-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.mag-carousel-sub {
   font-size: 10.5px;
-  font-weight: 600;
-  color: rgba(235, 242, 255, 0.92);
+  color: var(--ed-muted);
   white-space: nowrap;
   line-height: 1;
 }
 
-@keyframes mag-orbit-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-@keyframes mag-orbit-counter-spin {
-  from { transform: translate(-50%, -50%) rotate(0deg); }
-  to { transform: translate(-50%, -50%) rotate(-360deg); }
-}
-
-@keyframes mag-orbit-focus {
-  0%, 100% {
-    border-color: var(--ed-blue);
-    box-shadow: 0 0 0 1px rgba(69, 137, 255, 0.3), 0 0 20px rgba(69, 137, 255, 0.32);
-    transform: scale(1.06);
-  }
-  28%, 72% {
-    border-color: rgba(124, 180, 255, 0.24);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-    transform: scale(0.96);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .mag-orbit-arc,
-  .mag-orbit-rotor,
-  .mag-orbit-counter,
-  .mag-orbit-node {
-    animation: none;
+  .mag-carousel-card {
+    transition: none;
   }
 }
 
@@ -942,7 +901,7 @@ code {
     grid-template-columns: 1fr;
     gap: 24px;
   }
-  .mag-orbit {
-    transform: scale(0.92);
+  .mag-carousel {
+    transform: scale(0.94);
   }
 }
