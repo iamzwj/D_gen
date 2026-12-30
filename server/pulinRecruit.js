@@ -4,14 +4,14 @@ import { randomUUID } from 'node:crypto'
 import express from 'express'
 import sharp from 'sharp'
 import { fileURLToPath } from 'node:url'
-import { imageCreditCost } from '../shared/modelCredits.js'
-import { NANO_BANANA_3_MODEL } from '../shared/bananaImageModels.js'
+import { UNIFORM_IMAGE_MODEL, imageCreditCost } from '../shared/modelCredits.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const MATERIAL_DIR = path.join(__dirname, 'material-library')
 const RECRUIT_LONG_DIR = path.join(MATERIAL_DIR, 'pulin-recruit')
+const PUBLIC_DIR = path.join(__dirname, '..', 'public')
 
-export const PULIN_RECRUIT_MODEL = NANO_BANANA_3_MODEL
+export const PULIN_RECRUIT_MODEL = UNIFORM_IMAGE_MODEL
 export const PULIN_RECRUIT_POSTER_COUNT = 3
 export const PULIN_RECRUIT_RATIO = '1:1'
 export const PULIN_RECRUIT_SIZE = '1024x1024'
@@ -58,24 +58,24 @@ function wrapCjkLines(text, maxUnitsPerLine, maxLines = 2) {
 export function fallbackRecruitPlans(city) {
   const safeCity = String(city || '').trim() || '本城'
   const teamUniform =
-    '画面必须出现 3 到 4 名阳光青春的现代 3D 卡通年轻职场人（男青年与女青年自然搭配，风格统一、五官精致立体、明亮有神的卡通眼睛与自然眉眼、面带自信灿烂笑容、欢呼挥手或向前迈步，严禁豆豆眼/黑点眼/死板黏土盲盒脸，不使用任何固定 IP 形象）。【着装铁律】全员统一穿着合身黑色西装外套 + 干净白色衬衫 + 黑色西裤/黑色半身裙：男青年领口只佩戴一条浅橙色行政长领带（位于衬衫与西装之间，只露领结及 V 领口内上半段，禁止领花或蝴蝶结）；女青年领口必须佩戴朴邻标准「柔和浅蜜桃橙色（浅暖麦橙色）素面双尖短领花」（纯色细密织纹、两片宽短尖尾在衬衫领口上下交叠下垂，系带藏于衣领内，位于西装领口内侧并被翻领自然遮住一点边缘，严禁压在西装翻领外，严禁画成长领带、横向蝴蝶结双耳、丝巾、长飘带、颈带、白色卡扣或大圆徽）。严禁不穿西装外套，严禁穿马甲背心，严禁蓝/黑/灰/红领带，严禁老年人背影。'
+    '画面必须出现 3 到 4 名阳光青春的现代 3D 卡通年轻职场人（男青年与女青年自然搭配，风格完全统一、五官精致立体、明亮有神的卡通眼睛、面带自信灿烂笑容，严禁豆豆眼/黑点眼，严禁半写实半卡通混搭，不使用任何固定 IP 形象）。【动态构图铁律】严禁排排站傻笑或呆板合影！必须采用极富张力的广角仰拍或近景特写透视，人物具有明显前后景深与动态动作（如前排 C 位俯身凑近镜头自信招手/击掌/比赞，后排同事跃起欢呼、奔跑迈步、挥舞手臂、衣摆与发丝微微飞扬），整体像电影级青春招聘海报一样充满动感与冲击力。【着装铁律（严格复刻所附两张参考图）】全员统一穿着合身黑色西装外套 + 干净白色衬衫 + 黑色西裤/黑色半身裙：男青年领带严格复刻参考图 2（浅橙色行政长领带，收在西装 V 领口内，禁止领花或蝴蝶结）；女青年领花严格复刻参考图 1（朴邻标准柔和浅蜜桃橙色素面双尖短领花，两片宽短尖尾上下交叠下垂、位于西装翻领内侧，严禁画成横向蝴蝶结双耳、长领带或丝巾）；两张参考图仅用于领花与领带样式，不要复制参考图的人脸或背景。严禁不穿西装外套，严禁穿马甲背心，严禁蓝/黑/灰/红领带，严禁老年人背影。'
   const commonTail =
     `${teamUniform}画面严格使用简体中文，严禁出现任何英文单词或英文字母；画面内建筑、门头招牌、玻璃窗、胸牌、文件夹和衣物上严禁出现任何“朴邻”/“Pulin”相关 Logo、图标、门牌字样或品牌标志（官方 Logo 会由系统后期统一叠加在左上角）；左上角（宽约30%、高约10%）保持明亮干净；底部不要绘制任何二维码、电话号码、岗位卡片、标题文字或地址。正方形 1:1 构图，主体人物完整置于中上部，蓝天阳光通透、精致皮克斯/现代商业 3D 动画海报质感。`
   return [
     {
       title: '城市地标活力版',
       headline: `扎根${safeCity} 朴邻诚聘`,
-      prompt: `「朴邻」${safeCity}城市特色招聘团队主视觉（1:1）。阳光明媚的湛蓝天空下，3–4 名阳光青春的 3D 卡通男青年与女青年（欢呼挥手、朝气蓬勃），背景自然融入${safeCity}最具代表性的现代城市地标建筑天际线与绿植光影。${commonTail}`,
+      prompt: `「朴邻」${safeCity}城市特色招聘团队主视觉（1:1）。广角低机位仰拍视角！阳光明媚的湛蓝天空下，3–4 名阳光青春的 3D 卡通男青年与女青年朝镜头奔跑跃起（前排 C 位青年半身特写伸手挥舞、充满感染力，两侧同事斜身跳跃欢呼、前后层次分明），背景是极具纵深感的${safeCity}标志性现代城市地标天际线与阳光光晕。${commonTail}`,
     },
     {
       title: '品质社区暖心版',
       headline: `加入朴邻 职等你来`,
-      prompt: `「朴邻」${safeCity}品质社区招聘团队主视觉（1:1）。阳光洒满的${safeCity}现代高端住宅社区林荫大道与明亮整洁的暖橙色现代玻璃建筑外立面前（门头和玻璃保持纯色干净无任何文字、图标或 Logo），3–4 名阳光青春的 3D 卡通男青年与女青年（手持纯色文件夹微笑挥手、友好互动），背景清新通透绿意盎然。${commonTail}`,
+      prompt: `「朴邻」${safeCity}品质社区招聘团队主视觉（1:1）。近景斜侧动态跟拍视角！阳光洒满的${safeCity}现代高端社区林荫步道与暖橙色玻璃建筑前（门头和玻璃保持纯色干净无文字无 Logo），3–4 名阳光青春的 3D 卡通男青年与女青年迎面快步走来并热情挥手招呼（前排女生近景半身微笑招手、旁侧男生边走边击掌互动，带轻微浅景深动感）。${commonTail}`,
     },
     {
       title: '成长晋升精英版',
       headline: `高能舞台 薪火相传`,
-      prompt: `「朴邻」${safeCity}职场成长招聘团队主视觉（1:1）。明快现代的暖橙与米白立体几何空间（不要城市高楼天际线），3–4 名阳光青春的 3D 卡通男青年与女青年（自信微笑、点赞击掌庆贺），洋溢年轻团队凝聚力与晋升成就感。${commonTail}`,
+      prompt: `「朴邻」${safeCity}职场成长招聘团队主视觉（1:1）。强透视广角近景构图！明快现代的暖橙与米白立体阶梯空间（不要城市高楼天际线），3–4 名阳光青春的 3D 卡通男青年与女青年错落分布在前景与台阶上（前排 C 位特写自信竖大拇指、身旁同事跃起击掌欢呼、衣角微扬），洋溢青春冲击力与晋升成就感。${commonTail}`,
     },
   ]
 }
@@ -92,8 +92,8 @@ export async function planCityRecruitPosters({ city, complete }) {
           '请根据用户输入的中国城市名称，为「朴邻招聘海报」策划 3 套风格明显差异化、带有城市特色元素的 1:1 正方形团队招聘主视觉生图提示词。',
           '品牌规范：品牌名必须为「朴邻」，主色为暖橙色，不使用任何固定 IP 形象，直接描绘原创现代 3D 卡通男青年与女青年。',
           '每条 prompt 必须严格满足：',
-          '1）必须出现 3–4 名阳光青春的现代 3D 卡通男青年与女青年（男女搭配，五官精致立体、明亮有神的卡通眼睛，严禁豆豆眼/黑点眼/死板黏土盲盒脸），严禁只画 1 个人，严禁出现老年人；',
-          '2）所有人物必须统一着装：合身黑色西装外套 + 干净白色衬衫 + 黑色西裤/黑色半身裙；男青年只佩戴浅橙色行政长领带（收在西装 V 领口内）；女青年佩戴朴邻标准柔和浅蜜桃橙色素面双尖短领花（两片宽短尖尾上下交叠下垂、位于西装翻领内侧，严禁横向蝴蝶结、丝巾、长飘带、颈带或长领带）；严禁不穿西装外套，严禁穿马甲，严禁蓝/黑/红领带；',
+          '1）必须出现 3–4 名阳光青春的现代 3D 卡通男青年与女青年（男女搭配，风格完全统一，明亮有神的卡通眼睛，严禁豆豆眼，严禁半写实混搭）；采用广角仰拍/近景特写透视，必须有奔跑、跳跃、挥手、击掌、凑近镜头等动感动作与前后景深，严禁排排站傻笑！',
+          '2）所有人物必须统一着装并严格复刻所附参考图：合身黑色西装外套 + 干净白色衬衫 + 黑色西裤/黑色半身裙；男青年领带复刻参考图2（浅橙色行政长领带，收在西装 V 领口内）；女青年领花复刻参考图1（柔和浅蜜桃橙色素面双尖短领花，位于西装翻领内侧，严禁横向蝴蝶结）；严禁不穿西装外套，严禁穿马甲，严禁蓝/黑/红领带；',
           '3）全部使用简体中文，严禁在画面内建筑、门头招牌、玻璃、胸牌、文件夹或衣物上绘制任何「朴邻」/「Pulin」相关 Logo、品牌文字或图标（官方 Logo 会由系统后期统一叠加在左上角）；同时严禁出现英文、二维码、电话、地址、标题大字或岗位卡片；',
           '4）左上角保持干净便于叠加官方 Logo；',
           '5）3 套风格必须显著不同：城市地标活力版（含该城真实地标）、品质社区暖心版（现代社区/门店外观）、成长晋升精英版（明亮暖橙与米白几何/办公空间，不要城市天际线）。',
@@ -112,7 +112,7 @@ export async function planCityRecruitPosters({ city, complete }) {
     const valid = plans.slice(0, PULIN_RECRUIT_POSTER_COUNT).map((item, idx) => {
       const prompt = String(item?.prompt || '').trim()
       if (prompt.length < 30) return fallback[idx]
-      const guardrail = '【铁律】画面必须有3-4名阳光青春的现代3D卡通男青年与女青年（五官立体、明亮有神的卡通眼睛，严禁豆豆眼/黑点眼，不使用固定IP形象），全部统一穿合身黑色西装外套+白色衬衫+黑色下装；男青年只佩戴浅橙色行政长领带（位于西装V领口内）；女青年必须佩戴柔和浅蜜桃橙色素面双尖短领花（两片宽短尖尾上下交叠下垂、系带藏衣领内、位于西装翻领内侧，严禁横向蝴蝶结双耳、长领带、丝巾、长飘带或大圆徽）；严禁不穿西装外套、严禁马甲及蓝/黑/红领带，严禁老年人；严禁在门头招牌、建筑、胸牌、文件夹或衣物上画任何朴邻/Pulin相关Logo、文字或图标；左上角留空，不画任何标题、二维码、电话或地址。'
+      const guardrail = '【铁律】画面必须有3-4名阳光青春的现代3D卡通男青年与女青年（风格完全统一、明亮有神卡通眼、严禁豆豆眼与半写实混搭），广角仰拍/近景特写强透视+跃起/挥手/击掌/奔跑动态姿势，严禁排排站傻笑；全员穿合身黑色西装外套+白色衬衫+黑色下装；男青年领带严格复刻参考图2（浅橙色长领带，收在西装V领口内）；女青年领花严格复刻参考图1（柔和浅蜜桃橙色素面双尖短领花，位于西装翻领内侧，严禁横向蝴蝶结）；两张参考图仅参考领花与领带；严禁马甲及蓝/黑/红领带，严禁老年人；严禁在门头/建筑/胸牌/衣物上画任何朴邻/Pulin Logo或文字；左上角留空，不画标题/二维码/电话/地址。'
       return {
         title: String(item?.title || fallback[idx].title).trim().slice(0, 24),
         headline: String(item?.headline || fallback[idx].headline).trim().slice(0, 32),
@@ -398,7 +398,17 @@ export function installPulinRecruit(app, {
         })),
       }))
 
-      const refImages = []
+      const readPublicPngDataUrl = (fileName) => {
+        try {
+          const full = path.join(PUBLIC_DIR, fileName)
+          if (fs.existsSync(full)) return `data:image/png;base64,${fs.readFileSync(full).toString('base64')}`
+        } catch { /* ignore */ }
+        return null
+      }
+      const refImages = [
+        readPublicPngDataUrl('pulin-collar-reference.png'),
+        readPublicPngDataUrl('pulin-tie-reference.png'),
+      ].filter(Boolean)
 
       let finishedImages = 0
       const results = await Promise.allSettled(
