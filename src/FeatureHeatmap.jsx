@@ -133,7 +133,7 @@ export default function FeatureHeatmap() {
                           background: cellBackground(v, maxVal),
                         }}
                       >
-                        {missing ? '–' : v > 0 ? v : ''}
+                        {missing ? '–' : ''}
                       </td>
                     )
                   })}
