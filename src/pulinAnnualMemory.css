@@ -1,5 +1,9 @@
 .pam-workspace {
-  height: calc(100dvh - 58px);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 100%;
   max-height: calc(100dvh - 58px);
   display: flex;
   flex-direction: column;
@@ -8,6 +12,10 @@
   overflow: hidden;
   color: var(--dp-ink);
   box-sizing: border-box;
+}
+
+:root .main.has-workspace-title:has(> .pam-workspace) > .workspace-title-slot {
+  display: none;
 }
 
 .pam-header {
@@ -370,7 +378,7 @@
   width: min(500px, 100%);
   border-radius: 10px;
   overflow: hidden;
-  background: linear-gradient(180deg, #050e1f 0%, #07152b 50%, #040c1a 100%);
+  background: linear-gradient(180deg, #081832 0%, #07152b 50%, #040c1a 100%);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
   color: #f5f7fa;
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
@@ -378,13 +386,10 @@
 
 /* Top Brand Logo Bar (transparent overlay floating straight over the sky — zero seam, zero dark bar) */
 .pam-poster-topbar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
   z-index: 4;
-  background: transparent;
-  padding: 20px 0 0;
+  background: #081832;
+  padding: 16px 0 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -393,7 +398,7 @@
 
 .pam-poster-brand-logo {
   display: block;
-  height: 22px;
+  height: 20px;
   width: auto;
   opacity: 0.96;
 }
@@ -402,9 +407,11 @@
 .pam-poster-hero {
   position: relative;
   aspect-ratio: 1.08 / 1;
-  background: linear-gradient(180deg, #092042 0%, #1d3f6b 52%, #a8834d 78%, #102443 100%);
+  background: linear-gradient(180deg, #081832 0%, #1d3f6b 52%, #a8834d 78%, #102443 100%);
   background-size: cover;
   background-position: center bottom;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 100%);
   display: flex;
   flex-direction: column;
   align-items: center;

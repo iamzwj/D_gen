@@ -473,7 +473,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
           </button>
           <button type="button" className="pam-btn-primary" onClick={handleExport} disabled={exporting}>
             <Icon name="download" size={16} />
-            {exporting ? '正在合成长图…' : '导出完整长图 PNG'}
+            {exporting ? '导出中…' : '导出 PNG'}
           </button>
         </div>
       </header>
