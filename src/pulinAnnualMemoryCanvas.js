@@ -495,8 +495,8 @@ export async function exportAnnualMemoryPng(data) {
   const HEADER_H = 720
   const HERO_BOTTOM = TOPBAR_H + HEADER_H
   const DIVIDER_H = 200
-  const FOOTER_H = 380
-  const FOOTER_OVERLAP = 118
+  const FOOTER_H = 262
+  const FOOTER_OVERLAP = 56
   const FOOTER_GAP = -FOOTER_OVERLAP
   const CARD_X = 56
   const CARD_W = W - CARD_X * 2
@@ -717,12 +717,12 @@ export async function exportAnnualMemoryPng(data) {
   const footY = H - FOOTER_H
   if (footerRoadImg) {
     ctx.drawImage(footerRoadImg, 0, footY, W, FOOTER_H)
-    const footFade = ctx.createLinearGradient(0, footY, 0, footY + 110)
+    const footFade = ctx.createLinearGradient(0, footY, 0, footY + 64)
     footFade.addColorStop(0, '#040c1a')
     footFade.addColorStop(0.5, 'rgba(4, 12, 26, 0.35)')
     footFade.addColorStop(1, 'rgba(4, 12, 26, 0)')
     ctx.fillStyle = footFade
-    ctx.fillRect(0, footY, W, 110)
+    ctx.fillRect(0, footY, W, 64)
   } else {
     const footGrad = ctx.createLinearGradient(0, footY, 0, H)
     footGrad.addColorStop(0, '#09172e')
