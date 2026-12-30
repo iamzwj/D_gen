@@ -627,6 +627,14 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
         <div className="pam-preview-pane">
           <div className="pam-preview-hint">实时长图预览 · 左右两侧各自独立滚动 · 点击右上角导出高清 PNG</div>
           <article className="pam-poster" aria-label="朴邻年终回顾长图实时预览">
+            <div className="pam-poster-topbar">
+              <img
+                className="pam-poster-brand-logo"
+                src="/pulin/pulin-white-logo.png"
+                alt="朴邻"
+                draggable="false"
+              />
+            </div>
             <header
               className={`pam-poster-hero ${data.headerUrl && !data.customHeader ? 'has-ai-title' : ''}`}
               style={data.headerUrl ? { backgroundImage: `url(${data.headerUrl})` } : undefined}

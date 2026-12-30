@@ -375,6 +375,24 @@
   font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
 }
 
+/* Top Brand Logo Bar (official reversed white Pulin logo from material library) */
+.pam-poster-topbar {
+  position: relative;
+  z-index: 4;
+  background: #051833;
+  padding: 24px 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pam-poster-brand-logo {
+  display: block;
+  height: 22px;
+  width: auto;
+  opacity: 0.96;
+}
+
 /* Hero Banner with vibrant sunrise landmark + bold slanted brush title */
 .pam-poster-hero {
   position: relative;
@@ -397,8 +415,9 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(6, 20, 44, 0.46) 0%,
-    rgba(6, 20, 44, 0.06) 44%,
+    #051833 0%,
+    rgba(5, 24, 51, 0.58) 12%,
+    rgba(6, 20, 44, 0.14) 28%,
     rgba(11, 28, 55, 0) 64%,
     rgba(5, 14, 31, 0.58) 84%,
     rgba(5, 14, 31, 0.96) 96%,
@@ -410,7 +429,9 @@
 .pam-poster-hero.has-ai-title::before {
   background: linear-gradient(
     180deg,
-    rgba(6, 20, 44, 0) 0%,
+    #051833 0%,
+    rgba(5, 24, 51, 0.35) 10%,
+    rgba(6, 20, 44, 0) 20%,
     rgba(6, 20, 44, 0) 64%,
     rgba(5, 14, 31, 0.58) 84%,
     rgba(5, 14, 31, 0.96) 96%,

@@ -491,7 +491,9 @@ function loadImage(src) {
 
 export async function exportAnnualMemoryPng(data) {
   const W = 1080
+  const TOPBAR_H = 112
   const HEADER_H = 720
+  const HERO_BOTTOM = TOPBAR_H + HEADER_H
   const DIVIDER_H = 200
   const FOOTER_H = 262
   const FOOTER_GAP = 16
@@ -530,7 +532,7 @@ export async function exportAnnualMemoryPng(data) {
 
   const totalBodyH = measuredSections.reduce((sum, s) => sum + s.cardH, 0)
     + Math.max(0, measuredSections.length - 1) * DIVIDER_H
-  const H = HEADER_H - 72 + totalBodyH + FOOTER_GAP + FOOTER_H
+  const H = HERO_BOTTOM - 72 + totalBodyH + FOOTER_GAP + FOOTER_H
 
   const canvas = document.createElement('canvas')
   canvas.width = W
@@ -545,6 +547,10 @@ export async function exportAnnualMemoryPng(data) {
   ctx.fillStyle = baseGrad
   ctx.fillRect(0, 0, W, H)
 
+  // 0. Top brand bar for official reversed white Pulin logo
+  ctx.fillStyle = '#051833'
+  ctx.fillRect(0, 0, W, TOPBAR_H)
+
   // 1. Header background (AI generated landmark image OR crisp navy-gold gradient fallback)
   if (data.headerUrl) {
     try {
@@ -552,48 +558,69 @@ export async function exportAnnualMemoryPng(data) {
       const scale = Math.max(W / img.width, HEADER_H / img.height)
       const dw = img.width * scale
       const dh = img.height * scale
-      ctx.drawImage(img, (W - dw) / 2, (HEADER_H - dh) / 2, dw, dh)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, TOPBAR_H, W, HEADER_H)
+      ctx.clip()
+      ctx.drawImage(img, (W - dw) / 2, TOPBAR_H + (HEADER_H - dh) / 2, dw, dh)
+      ctx.restore()
     } catch {
-      const sky = ctx.createLinearGradient(0, 0, 0, HEADER_H)
-      sky.addColorStop(0, '#07152c')
+      const sky = ctx.createLinearGradient(0, TOPBAR_H, 0, HERO_BOTTOM)
+      sky.addColorStop(0, '#051833')
       sky.addColorStop(0.58, '#17345c')
       sky.addColorStop(1, '#091529')
       ctx.fillStyle = sky
-      ctx.fillRect(0, 0, W, HEADER_H)
+      ctx.fillRect(0, TOPBAR_H, W, HEADER_H)
     }
   } else {
-    const sky = ctx.createLinearGradient(0, 0, 0, HEADER_H)
-    sky.addColorStop(0, '#07152c')
+    const sky = ctx.createLinearGradient(0, TOPBAR_H, 0, HERO_BOTTOM)
+    sky.addColorStop(0, '#051833')
     sky.addColorStop(0.55, '#193760')
     sky.addColorStop(0.75, '#7e6540')
     sky.addColorStop(1, '#091529')
     ctx.fillStyle = sky
-    ctx.fillRect(0, 0, W, HEADER_H)
+    ctx.fillRect(0, TOPBAR_H, W, HEADER_H)
   }
 
+  // Seamless blend between top brand bar and hero sky
+  const topBarBlend = ctx.createLinearGradient(0, TOPBAR_H, 0, TOPBAR_H + 110)
+  topBarBlend.addColorStop(0, '#051833')
+  topBarBlend.addColorStop(0.55, 'rgba(5, 24, 51, 0.35)')
+  topBarBlend.addColorStop(1, 'rgba(5, 24, 51, 0)')
+  ctx.fillStyle = topBarBlend
+  ctx.fillRect(0, TOPBAR_H, W, 110)
+
+  // Draw official reversed white Pulin logo centered inside top brand bar
+  try {
+    const logoImg = await loadImage('/pulin/pulin-white-logo.png')
+    const logoH = 46
+    const logoW = (logoImg.width / logoImg.height) * logoH
+    ctx.drawImage(logoImg, (W - logoW) / 2, (TOPBAR_H - logoH) / 2 + 8, logoW, logoH)
+  } catch { /* ignore if logo fails to load */ }
+
   // Soft top vignette so overlaid title pops cleanly without muting the golden sunrise
-  const topFade = ctx.createLinearGradient(0, 0, 0, 320)
-  topFade.addColorStop(0, 'rgba(6, 20, 44, 0.48)')
-  topFade.addColorStop(0.65, 'rgba(6, 20, 44, 0.12)')
+  const topFade = ctx.createLinearGradient(0, TOPBAR_H, 0, TOPBAR_H + 320)
+  topFade.addColorStop(0, 'rgba(6, 20, 44, 0.36)')
+  topFade.addColorStop(0.65, 'rgba(6, 20, 44, 0.08)')
   topFade.addColorStop(1, 'rgba(6, 20, 44, 0)')
   ctx.fillStyle = topFade
-  ctx.fillRect(0, 0, W, 320)
+  ctx.fillRect(0, TOPBAR_H, W, 320)
 
   // Seamless bottom fade so the hero river blends smoothly into the deep navy canvas with zero hard edge
   const bottomFadeH = 240
-  const bottomFade = ctx.createLinearGradient(0, HEADER_H - bottomFadeH, 0, HEADER_H)
+  const bottomFade = ctx.createLinearGradient(0, HERO_BOTTOM - bottomFadeH, 0, HERO_BOTTOM)
   bottomFade.addColorStop(0, 'rgba(5, 14, 31, 0)')
   bottomFade.addColorStop(0.55, 'rgba(5, 14, 31, 0.58)')
   bottomFade.addColorStop(0.88, 'rgba(5, 14, 31, 0.96)')
   bottomFade.addColorStop(1, '#050e1f')
   ctx.fillStyle = bottomFade
-  ctx.fillRect(0, HEADER_H - bottomFadeH, W, bottomFadeH)
+  ctx.fillRect(0, HERO_BOTTOM - bottomFadeH, W, bottomFadeH)
 
   const hasAiTitleHeader = Boolean(data.headerUrl && !data.customHeader)
   if (!hasAiTitleHeader) {
     // Fallback title overlay when no AI-rendered brush-calligraphy header is present
     ctx.save()
-    ctx.translate(W / 2, 228)
+    ctx.translate(W / 2, TOPBAR_H + 228)
     ctx.transform(1, -0.02, -0.12, 1, 0, 0)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -695,7 +722,7 @@ export async function exportAnnualMemoryPng(data) {
   ])
 
   // 2. Render each section card overlapping UP onto the hero image
-  let cursorY = HEADER_H - 72
+  let cursorY = HERO_BOTTOM - 72
   measuredSections.forEach(({ section, measuredItems, cardH }, sIdx) => {
     if (sIdx > 0) {
       const divY = cursorY - DIVIDER_H
