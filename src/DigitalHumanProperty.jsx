@@ -157,12 +157,12 @@ export default function DigitalHumanProperty({ avatars, selectedAvatarId, onSele
       <div className="dh-card">
         <div className="dh-card-head">
           <div>
-            <h2>房源口播成片 <span className="dh-count-pill">内测</span></h2>
+            <h2>房源口播成片</h2>
             <p>数字人开场 + 实拍房源画外解说 + 数字人收尾，仅渲染片头片尾，大幅节省积分</p>
           </div>
         </div>
 
-        <div className="dh-field">
+        <div className="dh-field" style={{ marginTop: 14 }}>
           <span className="dh-field-label"><span>1. 选择数字人（全片统一声音）</span></span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {readyAvatars.map((a) => (
@@ -180,7 +180,7 @@ export default function DigitalHumanProperty({ avatars, selectedAvatarId, onSele
           </div>
         </div>
 
-        <div className="dh-field">
+        <div className="dh-field" style={{ marginTop: 14 }}>
           <label htmlFor="dh-prop-info">
             <span>2. 房源补充信息（选填）</span>
             <span className="dh-field-hint">帮助 AI 解说词更精准</span>
@@ -191,11 +191,11 @@ export default function DigitalHumanProperty({ avatars, selectedAvatarId, onSele
             maxLength={200}
             value={houseInfo}
             onChange={(e) => setHouseInfo(e.target.value)}
-            placeholder="例如：万科城市花园 120㎡ 精装三房 南北通透 480万"
+            placeholder="例如：万科城市花园 120㎡ 精装三房 480万"
           />
         </div>
 
-        <div className="dh-field">
+        <div className="dh-field" style={{ marginTop: 14 }}>
           <span className="dh-field-label">
             <span>3. 上传房源实拍视频</span>
             <span className="dh-field-hint">最大 200MB · 自动识别空间</span>

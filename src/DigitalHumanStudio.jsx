@@ -897,7 +897,6 @@ export default function DigitalHumanStudio({ user, onUserUpdate, onLogin }) {
               >
                 <Icon name="spark" size={15}/>
                 房源口播成片
-                <span className="dh-count-pill">内测</span>
               </button>
             )}
           </div>
