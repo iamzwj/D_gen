@@ -1,4 +1,5 @@
 import { communityProposalMarkdown } from './communityProposalSkill.js'
+import { wechatHongbaoMarkdown } from './wechatHongbaoSkill.js'
 
 // Keep the original title tool's visual rules and public reference as one built-in skill.
 export const PULIN_TITLE_RULES = '已提供朴里节标题的标准参考图，参考图是唯一权威的视觉、材质与排版来源。请从用户描述中准确识别主标题、副标题和标题行数；主标题与副标题必须逐字正确、完整清晰地呈现。严格沿用参考图的圆润厚实中文字体、象牙白与明黄分字配色、深钴蓝多层立体描边、不规则深蓝底座、金色丝带、黄色星星和蓝色几何碎片。用户未提供副标题时，不得自行添加副标题或额外文字。不要生成场景、人物、Logo、水印、英文、乱码或说明文字；只生成完整的朴里节风格标题视觉，边缘不得裁切。'
@@ -23,6 +24,12 @@ export const BUILTIN_SKILLS = [{
   category: '营销策划', author: 'D-Gen 内置', builtIn: true, canEdit: false, targets: ['chat'], referenceCount: 0,
   updatedAt: '2026-12-29T00:00:00.000Z', publishedAt: '2026-12-04T00:00:00.000Z',
   markdown: communityProposalMarkdown,
+}, {
+  id: 'wechat-hongbao', title: '微信异形红包',
+  summary: '创作微信异形红包封面与挂件创意，按微信安全区与版式构图，支持新聊天策划与批量生图。',
+  category: '设计创作', author: 'Return7-T / 内置', builtIn: true, canEdit: false, targets: ['chat', 'image'], referenceCount: 0,
+  updatedAt: '2026-12-30T00:00:00.000Z', publishedAt: '2026-12-30T00:00:00.000Z',
+  markdown: wechatHongbaoMarkdown,
 }]
 export const skillTargets = (skill) => Array.isArray(skill.targets) ? skill.targets : ['image', 'video']
 export function generationSkillPrompt(snapshot, prompt, target) {

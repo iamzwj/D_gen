@@ -1,0 +1,4 @@
+import { readFileSync } from 'node:fs'
+
+export const wechatHongbaoMarkdown = readFileSync(new URL('./builtin-skills/wechat-hongbao/SKILL.md', import.meta.url), 'utf8').trim()
+export const WECHAT_HONGBAO_RULES = wechatHongbaoMarkdown.split('\n---\n').slice(1).join('\n---\n').trim()
