@@ -1,3 +1,4 @@
+import { countGeneration } from './api.js'
 import {imageDropProps} from './imageDropUpload.js';
 import { userError } from './userErrors.js'
 import { useEffect, useRef, useState } from 'react'
@@ -140,6 +141,7 @@ export default function PleaseDayAvatarStudio() {
   function download() {
     const canvas = canvasRef.current
     if (!canvas || !avatar) return
+    countGeneration('avatarFrame')
     canvas.toBlob((blob) => {
       if (!blob) return setError('图片导出失败，请重试')
       const url = URL.createObjectURL(blob)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { imageCreditCost } from '../shared/modelCredits.js'
-import { createConversationImageTask, fileToDataUrl, waitForConversationImageTask } from './api.js'
+import { countGeneration, createConversationImageTask, fileToDataUrl, waitForConversationImageTask } from './api.js'
 import { DEFAULT_IMAGE_MODEL, DEFAULT_IMAGE_QUALITY, DEFAULT_IMAGE_RESOLUTION } from './imageModels.js'
 import { compressImageForUpload } from './imageUpload.js'
 import { Icon } from './icons.jsx'
@@ -298,6 +298,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
     setError('')
     setStatus(`正在生成「${city}」城市地标头图…`)
     setGenerating(true)
+    countGeneration('annualMemory')
     try {
       const prompt = buildMemoryHeaderPrompt(city)
       const created = await createConversationImageTask({

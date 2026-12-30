@@ -1,15 +1,45 @@
 import Database from 'better-sqlite3'
 import path from 'node:path'
 
-const labels = {
-  chat:'新聊天', strategy:'活动策划 · 方案', content:'活动策划 · 文案', poster:'活动策划 · 生图',
-  slides:'活动策划 · 演示稿', html:'生成 HTML', compliance:'合规审核', image:'对话生图', batch:'批量生图',
-  textVideo:'文生视频', reference:'参考生视频', imageVideo:'首帧生视频', frames:'首尾帧视频',
-  edit:'视频编辑', extend:'视频延长', film:'故事成片',
-  uniform:'工装照', single:'朴邻战报 · 单人', store:'朴邻战报 · 门店', area:'朴邻战报 · 片区',
-  recruit:'朴邻招聘海报', xhs:'研选小红书图文', qr:'二维码批量制作',
-  'digital-human-clone':'数字人 · 形象克隆', 'digital-human-video':'数字人 · 口播视频'
-}
+// Ordered strictly by sidebar entry hierarchy: [group, key, label]
+const FEATURE_ENTRIES = [
+  ['新聊天', 'chat', '聊天 / 问答'],
+  ['新聊天', 'html', '生成 HTML'],
+
+  ['活动策划', 'strategy', '方案'],
+  ['活动策划', 'content', '文案'],
+  ['活动策划', 'poster', '生图'],
+  ['活动策划', 'slides', '演示稿'],
+
+  ['图片创作', 'batch', '批量生图'],
+  ['图片创作', 'image', '对话生图'],
+
+  ['视频创作', 'textVideo', '文生视频'],
+  ['视频创作', 'reference', '参考生视频'],
+  ['视频创作', 'imageVideo', '首帧生视频'],
+  ['视频创作', 'frames', '首尾帧视频'],
+  ['视频创作', 'edit', '视频编辑'],
+  ['视频创作', 'extend', '视频延长'],
+  ['视频创作', 'montage', '图片混剪'],
+  ['视频创作', 'film', '故事成片'],
+  ['视频创作', 'digital-human-clone', '数字人 · 形象克隆'],
+  ['视频创作', 'digital-human-video', '数字人 · 口播视频'],
+
+  ['合规审核', 'compliance', '合规审核'],
+
+  ['实用工具', 'uniform', '商务/工装照制作'],
+  ['实用工具', 'single', '朴邻战报 · 单人'],
+  ['实用工具', 'store', '朴邻战报 · 门店'],
+  ['实用工具', 'area', '朴邻战报 · 片区'],
+  ['实用工具', 'annualMemory', '朴邻年终回顾'],
+  ['实用工具', 'recruit', '朴邻招聘海报'],
+  ['实用工具', 'xhs', '研选小红书图文'],
+  ['实用工具', 'avatarFrame', '头像框制作'],
+  ['实用工具', 'wechatHongbao', '微信异形红包'],
+  ['实用工具', 'qr', '二维码批量制作'],
+]
+
+const labels = Object.fromEntries(FEATURE_ENTRIES.map(([, key, label]) => [key, label]))
 const day = time => new Date(time + 8 * 3600000).toISOString().slice(0,10)
 
 export function installFeatureClicks(app, {dataDir, requireAuth, requireAdmin, now = Date.now}) {
@@ -34,11 +64,11 @@ export function installFeatureClicks(app, {dataDir, requireAuth, requireAdmin, n
     const end = now()
     const dates = Array.from({length:7},(_,i)=>day(end-(6-i)*86400000))
     const counts = new Map(read.all(dates[0],dates[6]).map(r=>[r.feature+r.date,r.n]))
-    const rows = Object.entries(labels).map(([key,label])=>{
+    const rows = FEATURE_ENTRIES.map(([group, key, label])=>{
       const values = dates.map(d=>d<since ? null : counts.get(key+d) ?? 0)
-      return {label,values,total:values.reduce((a,b)=>a+(b??0),0)}
+      return {key, group, label, values, total:values.reduce((a,b)=>a+(b??0),0)}
     })
-    res.set('Cache-Control','no-store').json({dates,rows:rows.sort((a,b)=>b.total-a.total)})
+    res.set('Cache-Control','no-store').json({dates,rows})
   })
   db.readUserActivity = () => readActivity.all()
   db.readFeatureTotals = () => {
@@ -48,13 +78,16 @@ export function installFeatureClicks(app, {dataDir, requireAuth, requireAdmin, n
       since,
       chat: sum('chat', 'strategy', 'content'),
       html: sum('html', 'slides'),
-      video: sum('textVideo', 'reference', 'imageVideo', 'frames', 'edit', 'extend', 'film', 'digital-human-clone', 'digital-human-video'),
+      video: sum('textVideo', 'reference', 'imageVideo', 'frames', 'edit', 'extend', 'montage', 'film', 'digital-human-clone', 'digital-human-video'),
       compliance: sum('compliance'),
       tools: [
-        { key: 'uniform', label: '工装照制作', count: sum('uniform') },
+        { key: 'uniform', label: '商务/工装照制作', count: sum('uniform') },
         { key: 'pulinReport', label: '朴邻战报制作', count: sum('single', 'store', 'area') },
+        { key: 'annualMemory', label: '朴邻年终回顾', count: sum('annualMemory') },
         { key: 'recruit', label: '朴邻招聘海报', count: sum('recruit') },
         { key: 'xhs', label: '研选小红书图文', count: sum('xhs') },
+        { key: 'avatarFrame', label: '头像框制作', count: sum('avatarFrame') },
+        { key: 'wechatHongbao', label: '微信异形红包', count: sum('wechatHongbao') },
         { key: 'qr', label: '二维码批量制作', count: sum('qr') },
       ],
       raw: totals,

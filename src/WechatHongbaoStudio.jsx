@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fileToDataUrl, getAuthToken } from './api.js'
+import { countGeneration, fileToDataUrl, getAuthToken } from './api.js'
 import { Icon } from './icons.jsx'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import { userError } from './userErrors.js'
@@ -92,6 +92,7 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    countGeneration('wechatHongbao')
     if (!user) {
       onLogin?.()
       return
