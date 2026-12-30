@@ -160,6 +160,31 @@
   color: rgba(235, 238, 245, 0.55);
 }
 
+.hb-steps {
+  margin: 2px 0 0;
+  padding: 12px 14px 12px 30px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--dp-rule, rgba(255, 255, 255, 0.08));
+  font-size: 12px;
+  line-height: 1.75;
+  color: rgba(235, 238, 245, 0.68);
+}
+
+.hb-steps a {
+  color: var(--dp-color-accent, #3b82f6);
+  text-decoration: none;
+}
+
+.hb-steps a:hover {
+  text-decoration: underline;
+}
+
+.hb-steps code {
+  color: rgba(244, 245, 247, 0.9);
+  font-size: 11.5px;
+}
+
 .hb-results {
   display: flex;
   flex-direction: column;

@@ -190,6 +190,13 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
         <button type="submit" className="hb-submit" disabled={submitting || !prompt.trim()}>
           {submitting ? '提交中…' : `生成 · ${creditCost} 分`}
         </button>
+
+        <ol className="hb-steps">
+          <li>下载 ZIP 并解压</li>
+          <li>登录 <a href="https://cover.weixin.qq.com/" target="_blank" rel="noreferrer">微信红包封面平台</a> 新建封面</li>
+          <li>上传 <code>封面图.jpg</code> 和 <code>封面挂件.png</code>（气泡挂件留空，拖动背景取景）</li>
+          <li>手机预览无遮挡后提交审核</li>
+        </ol>
       </form>
 
       <div className="hb-results">
