@@ -395,10 +395,13 @@
 
 /* Top Brand Logo Bar (transparent overlay floating straight over the sky — zero seam, zero dark bar) */
 .pam-poster-topbar {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 4;
-  background: #081832;
-  padding: 16px 0 8px;
+  background: transparent;
+  padding: 18px 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -419,8 +422,6 @@
   background: linear-gradient(180deg, #081832 0%, #1d3f6b 52%, #a8834d 78%, #102443 100%);
   background-size: cover;
   background-position: center bottom;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 7%, #000 100%);
   display: flex;
   flex-direction: column;
   align-items: center;

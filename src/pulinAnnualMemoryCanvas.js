@@ -34,7 +34,7 @@ export function buildMemoryHeaderPrompt(city = '武汉') {
   return [
     `Vertical-top panoramic annual recap poster hero header featuring ${cleanCity}, China.`,
     `Landmarks: ${landmarkHint}.`,
-    `Exact centered Chinese brush calligraphy title rendered in the 18%–48% deep midnight-blue sky (leaving the top 16% clean empty deep-navy sky #081832 for a brand logo overlay), comfortably sized to occupy about 68% to 72% of the frame width with generous empty side margins (at least 14% padding on BOTH left and right edges, NEVER touching or clipping the frame borders):`,
+    `Exact centered Chinese brush calligraphy title rendered in the 24%–52% vertical band of the deep midnight-blue sky (CRITICAL: the ENTIRE top 22% of the canvas MUST be pure, unobstructed empty night sky with generous breathing room above the text for a brand logo overlay), comfortably sized to occupy about 66% to 70% of the frame width with generous empty side margins (at least 15% padding on BOTH left and right edges, NEVER touching or clipping the frame borders):`,
     `Line 1: "${cleanCity}朴邻" in bold, energetic tilted white Chinese brush calligraphy (毛笔行草/尚巍手书风格) with crisp brush texture and subtle dark shadow.`,
     `Line 2: "2026年度记忆" (slightly smaller than Line 1 so it stays cleanly inside the margins) where "2026" is bold metallic champagne-gold brush calligraphy (#fff0c2 to #c88d32) and "年度记忆" is bold white brush calligraphy, followed underneath by one sweeping tapered golden brushstroke swoosh.`,
     `Middle: iconic skyline and bridge of ${cleanCity} backlit by a warm, uplifting golden sunrise glow.`,
@@ -552,45 +552,43 @@ export async function exportAnnualMemoryPng(data) {
   ctx.fillStyle = '#051833'
   ctx.fillRect(0, 0, W, TOPBAR_H)
 
-  // 1. Header background below top brand zone (solid #081832 matching AI sky + ultra-soft 36px feather)
-  ctx.fillStyle = '#081832'
-  ctx.fillRect(0, 0, W, TOPBAR_H)
+  // 1. Header background full-bleed from y=0 — zero fake solid bar, zero dark feather patch.
   if (data.headerUrl) {
     try {
       const img = await loadImage(data.headerUrl)
-      const scale = Math.max(W / img.width, HEADER_H / img.height)
+      const scale = Math.max(W / img.width, HERO_BOTTOM / img.height)
       const dw = img.width * scale
       const dh = img.height * scale
       ctx.save()
       ctx.beginPath()
-      ctx.rect(0, TOPBAR_H, W, HEADER_H)
+      ctx.rect(0, 0, W, HERO_BOTTOM)
       ctx.clip()
-      ctx.drawImage(img, (W - dw) / 2, TOPBAR_H + (HEADER_H - dh) / 2, dw, dh)
+      ctx.drawImage(img, (W - dw) / 2, (HERO_BOTTOM - dh) / 2, dw, dh)
       ctx.restore()
     } catch {
-      const sky = ctx.createLinearGradient(0, TOPBAR_H, 0, HERO_BOTTOM)
+      const sky = ctx.createLinearGradient(0, 0, 0, HERO_BOTTOM)
       sky.addColorStop(0, '#081832')
       sky.addColorStop(0.58, '#17345c')
       sky.addColorStop(1, '#091529')
       ctx.fillStyle = sky
-      ctx.fillRect(0, TOPBAR_H, W, HEADER_H)
+      ctx.fillRect(0, 0, W, HERO_BOTTOM)
     }
   } else {
-    const sky = ctx.createLinearGradient(0, TOPBAR_H, 0, HERO_BOTTOM)
+    const sky = ctx.createLinearGradient(0, 0, 0, HERO_BOTTOM)
     sky.addColorStop(0, '#081832')
     sky.addColorStop(0.55, '#193760')
     sky.addColorStop(0.75, '#7e6540')
     sky.addColorStop(1, '#091529')
     ctx.fillStyle = sky
-    ctx.fillRect(0, TOPBAR_H, W, HEADER_H)
+    ctx.fillRect(0, 0, W, HERO_BOTTOM)
   }
 
-  // Draw official reversed white Pulin logo in its own clean #081832 top area (never overlaps title)
+  // Float official reversed white Pulin logo directly over the real AI night sky.
   try {
     const logoImg = await loadImage('/pulin/pulin-white-logo.png')
     const logoH = 44
     const logoW = (logoImg.width / logoImg.height) * logoH
-    ctx.drawImage(logoImg, (W - logoW) / 2, (TOPBAR_H - logoH) / 2 + 4, logoW, logoH)
+    ctx.drawImage(logoImg, (W - logoW) / 2, 34, logoW, logoH)
   } catch { /* ignore if logo fails to load */ }
 
   // Seamless bottom fade so the hero river blends smoothly into the deep navy canvas with zero hard edge
