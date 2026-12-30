@@ -298,7 +298,7 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
 
   async function runTask(task, { prompt, referenceImage, matteColor }) {
     try {
-      patchTask(task.id, (cur) => ({ ...cur, statusMessage: '正在生成异形红包透明母图…' }))
+      patchTask(task.id, (cur) => ({ ...cur, statusMessage: '正在生成…' }))
       const fullPrompt = [
         `用户创意：${prompt}`,
         referenceImage ? '严格参考上传图片中的主体形象、五官、毛色、服装、数量、比例和左右关系。' : '',
@@ -314,7 +314,7 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
         removeBackground: true,
       })
 
-      patchTask(task.id, (cur) => ({ ...cur, statusMessage: '正在按微信 2026-11-30 模板裁切三件套与生成试装预览…' }))
+      patchTask(task.id, (cur) => ({ ...cur, statusMessage: '正在裁切并生成预览…' }))
       const packaged = await packageWechatHongbao(rawBuffer, { matteColor })
 
       const prefix = `hb-${task.id}`
@@ -402,7 +402,7 @@ export function installWechatHongbaoTool(app, { dataDir, requireAuth, spendCredi
         prompt: cleanPrompt,
         hasReference: Boolean(cleanRef),
         status: 'running',
-        statusMessage: '已入队，准备生成…',
+        statusMessage: '准备中…',
         chargedCredits,
         creditReceipt,
         refunded: false,

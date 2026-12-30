@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fileToDataUrl, getAuthToken } from './api.js'
+import { Icon } from './icons.jsx'
 import { compressImageForUpload, isSupportedImageFile } from './imageUpload.js'
 import { userError } from './userErrors.js'
 import './wechatHongbaoStudio.css'
@@ -35,6 +36,7 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
   const [prompt, setPrompt] = useState('')
   const [refDataUrl, setRefDataUrl] = useState('')
   const [refName, setRefName] = useState('')
+  const [draggingRef, setDraggingRef] = useState(false)
   const [tasks, setTasks] = useState([])
   const [creditCost, setCreditCost] = useState(2)
   const [loading, setLoading] = useState(true)
@@ -171,15 +173,39 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
 
         <div>
           <span className="hb-label">参考图（可选）</span>
-          <div className="hb-upload-row">
-            <button type="button" className="hb-upload-btn" onClick={() => fileRef.current?.click()}>
-              {refDataUrl ? '更换参考图' : '+ 上传参考图'}
-            </button>
-            {refDataUrl && (
-              <>
-                <img className="hb-ref-thumb" src={refDataUrl} alt={refName || '参考图'} />
-                <button type="button" className="hb-btn" onClick={() => { setRefDataUrl(''); setRefName('') }}>移除</button>
-              </>
+          <div
+            className={`hb-ref-drop ${draggingRef ? 'is-dragging' : ''}`}
+            role="button"
+            tabIndex={0}
+            onClick={() => fileRef.current?.click()}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileRef.current?.click() } }}
+            onDragOver={(e) => { e.preventDefault(); setDraggingRef(true) }}
+            onDragLeave={() => setDraggingRef(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDraggingRef(false)
+              void handleFile(e.dataTransfer.files?.[0])
+            }}
+          >
+            {refDataUrl ? (
+              <div className="hb-ref-preview">
+                <img src={refDataUrl} alt={refName || '参考图'} />
+                <div>
+                  <b>{refName || '已上传参考图'}</b>
+                  <small>点击更换</small>
+                </div>
+                <button
+                  type="button"
+                  className="hb-btn"
+                  onClick={(e) => { e.stopPropagation(); setRefDataUrl(''); setRefName('') }}
+                >移除</button>
+              </div>
+            ) : (
+              <div className="hb-ref-empty">
+                <span className="hb-ref-plus"><Icon name="plus" size={18}/></span>
+                <b>点击上传或拖拽参考图</b>
+                <small>支持 PNG、JPG、WebP</small>
+              </div>
             )}
             <input ref={fileRef} hidden type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => { void handleFile(e.target.files?.[0]); e.target.value = '' }} />
           </div>
