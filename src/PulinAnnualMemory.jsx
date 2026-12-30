@@ -116,78 +116,26 @@ const ITEM_NAME_ALIASES = {
   业绩销冠: '先锋销冠',
 }
 
-function blankTemplateVars(text) {
-  return String(text || '')
-    .replace(/【[^】]*】/g, '【 】')
-    .replace(/\bX+(\.X+)?\b/g, '【 】')
-    .replace(/\d+(\.\d+)?%/g, '【 】%')
-    .replace(/\b\d+\b/g, (num) => (num === '2026' ? '2026' : '【 】'))
-}
-
 async function downloadMemoryExcelTemplate() {
-  const XLSX = await import('xlsx')
-  const templateRows = [
-    ['板块编号', '板块名称', '指标名称', '固定小标题', '数据内容（请填写）', '填写说明 / 变量模板（参考）'],
-    ['头图', '头图设置', '城市名称', '固定格式：{城市}朴邻 2026年度记忆', '', '仅填写城市名，如：武汉、上海、成都'],
-  ]
-  const exampleRows = [
-    ['板块编号', '板块名称', '指标名称', '固定小标题', '示例文案（仅供长度与语气参考）'],
-    ['头图', '头图设置', '城市名称', '固定格式：{城市}朴邻 2026年度记忆', DEFAULT_MEMORY_DATA.city],
-  ]
-  for (const section of DEFAULT_MEMORY_DATA.sections) {
-    for (const item of section.items) {
-      templateRows.push([
-        section.num,
-        section.title,
-        item.name,
-        item.headline || '（无小标题）',
-        '',
-        blankTemplateVars(item.detail),
-      ])
-      exampleRows.push([
-        section.num,
-        section.title,
-        item.name,
-        item.headline || '（无小标题）',
-        item.detail,
-      ])
-    }
-  }
-  templateRows.push([
-    '底部',
-    '底部信息',
-    '口径备注',
-    '固定金句：周期藏轮回，更迭见新生',
-    '',
-    '选填，显示在 04运营 卡片右下角，如：注：数据统计截至2026年12月',
+  const [{ default: JSZip }, { generateMemoryTemplateXlsxBuffer }] = await Promise.all([
+    import('jszip'),
+    import('./pulinMemoryExcel.js'),
   ])
-  exampleRows.push([
-    '底部',
-    '底部信息',
-    '口径备注',
-    '固定金句：周期藏轮回，更迭见新生',
-    DEFAULT_MEMORY_DATA.footnote,
-  ])
-
-  const wb = XLSX.utils.book_new()
-  const wsTemplate = XLSX.utils.aoa_to_sheet(templateRows)
-  wsTemplate['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 30 }, { wch: 46 }, { wch: 52 }]
-  wsTemplate['!rows'] = templateRows.map((_, i) => ({ hpt: i === 0 ? 28 : 42 }))
-  XLSX.utils.book_append_sheet(wb, wsTemplate, '数据填报模板')
-
-  const wsExample = XLSX.utils.aoa_to_sheet(exampleRows)
-  wsExample['!cols'] = [{ wch: 10 }, { wch: 12 }, { wch: 14 }, { wch: 30 }, { wch: 62 }]
-  wsExample['!rows'] = exampleRows.map((_, i) => ({ hpt: i === 0 ? 28 : 42 }))
-  XLSX.utils.book_append_sheet(wb, wsExample, '填写参考示例')
-
-  XLSX.writeFile(wb, '朴邻年终回顾数据填报模板.xlsx')
+  const bytes = await generateMemoryTemplateXlsxBuffer(DEFAULT_MEMORY_DATA, JSZip)
+  const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = '朴邻年终回顾数据填报模板.xlsx'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
 
 async function parseMemoryExcelFile(file) {
   const XLSX = await import('xlsx')
   const buffer = await file.arrayBuffer()
   const wb = XLSX.read(buffer, { type: 'array' })
-  const sheetName = wb.SheetNames.find((n) => n.includes('数据填报') || n.includes('模板')) || wb.SheetNames[0]
+  const sheetName = wb.SheetNames.find((n) => n.includes('填报') || n.includes('模板')) || wb.SheetNames[0]
   if (!sheetName) throw new Error('Excel 文件中没有可读取的工作表')
   const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' })
   if (!rows.length) throw new Error('Excel 工作表为空')
@@ -197,9 +145,10 @@ async function parseMemoryExcelFile(file) {
     const idx = headerRow.findIndex((h) => keywords.some((kw) => h.includes(kw)))
     return idx >= 0 ? idx : fallback
   }
+  const isCompactTemplate = headerRow.length <= 4
   const colSection = findCol(['板块编号', '板块'], 0)
-  const colName = findCol(['指标名称', '指标', '项目', '名称'], 2)
-  const colValue = findCol(['数据内容', '内容', '数据', '填写'], 4)
+  const colName = findCol(['指标名称', '指标', '项目', '名称'], isCompactTemplate ? 1 : 2)
+  const colValue = findCol(['请填写内容', '数据内容', '可编辑', '填写内容'], isCompactTemplate ? 2 : 4)
 
   const nameToId = new Map()
   for (const s of DEFAULT_MEMORY_DATA.sections) {
@@ -210,11 +159,14 @@ async function parseMemoryExcelFile(file) {
 
   let city = ''
   let footnote = ''
+  let lastSectionTag = ''
   const itemUpdates = new Map()
 
   for (let r = 1; r < rows.length; r += 1) {
     const row = rows[r] || []
-    const sectionTag = String(row[colSection] ?? '').trim()
+    const currentTag = String(row[colSection] ?? '').trim()
+    if (currentTag) lastSectionTag = currentTag
+    const sectionTag = currentTag || lastSectionTag
     const rawName = String(row[colName] ?? '').trim().replace(/\s+/g, '')
     const canonicalName = ITEM_NAME_ALIASES[rawName] || rawName
     const value = String(row[colValue] ?? '').trim()
