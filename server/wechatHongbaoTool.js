@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto'
 import express from 'express'
 import sharp from 'sharp'
 import JSZip from 'jszip'
-import { splitObject } from './builtin-skills/wechat-hongbao/scripts/object.mjs'
 import { css as previewCss, scenes as renderPreviewScenes, preview as renderHongbaoPreview } from './builtin-skills/wechat-hongbao/scripts/preview.mjs'
 import { WECHAT_HONGBAO_MASTER_SPEC, WECHAT_HONGBAO_CHAT_SPEC } from './wechatHongbaoSkill.js'
 
@@ -177,36 +176,51 @@ export async function packageWechatHongbao(masterRawBuffer, { matteColor } = {})
     }).composite([{ input: trimmed.data, gravity: 'center' }]).png().toBuffer()
   }
 
-  const plan = {
-    box: [16, 6, 1021, 1734],
-    matte,
-    textShade: 0.32,
-    waistStart: 1180,
-    ...(ratio >= 0.48 && ratio <= 0.77 ? { subjectBand: [34, 72, 56] } : {}),
-  }
+  // Build one registered master canvas so cover (957x1278) and pendant overflow (1053x1746)
+  // stay 100% pixel-aligned with zero blurry inward feather smearing over non-red art.
+  const fitBox = [16, 6, 1021, 1734]
+  const fitBuf = await sharp(preparedMaster)
+    .resize(fitBox[2], fitBox[3], { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .png()
+    .toBuffer()
+  const full = await sharp({
+    create: { width: 1053, height: 1746, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+  }).composite([{ input: fitBuf, left: fitBox[0], top: fitBox[1] }]).png().toBuffer()
 
-  let coverBuf, pendantBuf
-  try {
-    const split = await splitObject(preparedMaster, plan, encodeCoverJpeg, (buf) => encodePngUnderLimit(buf, LAYER_LIMIT))
-    coverBuf = split.cover
-    pendantBuf = split.pendant
-  } catch {
-    // Graceful fallback without subjectBand/waistStart when silhouette ratio is unusual.
-    const fallbackBox = [16, 6, 1021, 1734]
-    const fitBuf = await sharp(preparedMaster).resize(fallbackBox[2], fallbackBox[3], { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
-    const full = await sharp({ create: { width: 1053, height: 1746, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: fitBuf, left: fallbackBox[0], top: fallbackBox[1] }]).png().toBuffer()
-    const backing = await sharp(full).extract({ left: 48, top: 114, width: 957, height: 1278 }).flatten({ background: matte }).png().toBuffer()
-    coverBuf = await encodeCoverJpeg(backing)
-    const layer = await sharp(full).ensureAlpha().raw().toBuffer()
-    for (let y = 0; y < 1746; y++) {
-      for (let x = 0; x < 1053; x++) {
-        const side = Math.min(x, 1052 - x)
-        const keep = y < 158 || y >= 1626 || side < 80
-        if (!keep) layer.fill(0, (y * 1053 + x) * 4, (y * 1053 + x) * 4 + 4)
-      }
+  const base = await sharp(full)
+    .extract({ left: 48, top: 114, width: 957, height: 1278 })
+    .flatten({ background: matte })
+    .png()
+    .toBuffer()
+
+  const shade = 0.28
+  const support = Buffer.alloc(957 * 1278 * 4)
+  for (let y = 100; y < 653; y++) {
+    for (let x = 32; x < 925; x++) {
+      const q = Math.pow((x - 478) / 446, 4) + Math.pow((y - 375) / 263, 4)
+      const i = (957 * y + x) * 4
+      support[i] = 45; support[i + 1] = 8; support[i + 2] = 2
+      support[i + 3] = Math.round(255 * shade * Math.max(0, 1 - q) ** 2)
     }
-    pendantBuf = await encodePngUnderLimit(await sharp(layer, { raw: { width: 1053, height: 1746, channels: 4 } }).png().toBuffer(), LAYER_LIMIT)
   }
+  const backing = await sharp(base)
+    .composite([{ input: support, raw: { width: 957, height: 1278, channels: 4 } }])
+    .png()
+    .toBuffer()
+  const coverBuf = await encodeCoverJpeg(backing)
+
+  const layer = await sharp(full).ensureAlpha().raw().toBuffer()
+  for (let y = 0; y < 1746; y++) {
+    for (let x = 0; x < 1053; x++) {
+      // Strictly outer overflow around the red pocket (48..1005, 114..1698) plus a clean 8px seam.
+      const keep = y < 122 || y >= 1690 || x < 56 || x >= 997
+      if (!keep) layer.fill(0, (y * 1053 + x) * 4, (y * 1053 + x) * 4 + 4)
+    }
+  }
+  const pendantBuf = await encodePngUnderLimit(
+    await sharp(layer, { raw: { width: 1053, height: 1746, channels: 4 } }).png().toBuffer(),
+    LAYER_LIMIT,
+  )
 
   const bubbleBuf = await buildBubbleStripFromMaster(masterPng)
   const previewHtml = renderHongbaoPreview({ cover: coverBuf, pendant: pendantBuf, bubble: bubbleBuf }, 55)
