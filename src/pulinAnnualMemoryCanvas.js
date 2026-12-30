@@ -582,13 +582,12 @@ export async function exportAnnualMemoryPng(data) {
     ctx.fillRect(0, TOPBAR_H, W, HEADER_H)
   }
 
-  // Seamless blend between top brand bar and hero sky
-  const topBarBlend = ctx.createLinearGradient(0, TOPBAR_H, 0, TOPBAR_H + 110)
+  // Subtle short seam between top brand bar and hero sky (never cover the title)
+  const topBarBlend = ctx.createLinearGradient(0, TOPBAR_H, 0, TOPBAR_H + 28)
   topBarBlend.addColorStop(0, '#051833')
-  topBarBlend.addColorStop(0.55, 'rgba(5, 24, 51, 0.35)')
   topBarBlend.addColorStop(1, 'rgba(5, 24, 51, 0)')
   ctx.fillStyle = topBarBlend
-  ctx.fillRect(0, TOPBAR_H, W, 110)
+  ctx.fillRect(0, TOPBAR_H, W, 28)
 
   // Draw official reversed white Pulin logo centered inside top brand bar
   try {
@@ -597,14 +596,6 @@ export async function exportAnnualMemoryPng(data) {
     const logoW = (logoImg.width / logoImg.height) * logoH
     ctx.drawImage(logoImg, (W - logoW) / 2, (TOPBAR_H - logoH) / 2 + 8, logoW, logoH)
   } catch { /* ignore if logo fails to load */ }
-
-  // Soft top vignette so overlaid title pops cleanly without muting the golden sunrise
-  const topFade = ctx.createLinearGradient(0, TOPBAR_H, 0, TOPBAR_H + 320)
-  topFade.addColorStop(0, 'rgba(6, 20, 44, 0.36)')
-  topFade.addColorStop(0.65, 'rgba(6, 20, 44, 0.08)')
-  topFade.addColorStop(1, 'rgba(6, 20, 44, 0)')
-  ctx.fillStyle = topFade
-  ctx.fillRect(0, TOPBAR_H, W, 320)
 
   // Seamless bottom fade so the hero river blends smoothly into the deep navy canvas with zero hard edge
   const bottomFadeH = 240
