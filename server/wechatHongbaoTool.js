@@ -138,13 +138,16 @@ h2{margin:10px 0 0;font-size:12px;font-weight:500;color:rgba(235,238,245,.55)}
 }
 
 async function buildBubbleStripFromMaster(masterPngBuffer) {
-  // Crop the top silhouette strip cleanly into the 480x384 bubble canvas (middle y=96..311 must be transparent).
+  // Crop only the top overflow silhouette (ears / steam / tip, max ~18% height) so the chat bubble
+  // never shows a shrunken duplicate face sitting on top of the larger bubble background crop.
   const trimmed = await sharp(masterPngBuffer).trim({ threshold: 10 }).png().toBuffer()
-  const topSliceMeta = await sharp(trimmed).metadata()
-  const sliceH = Math.max(20, Math.round((topSliceMeta.height || 100) * 0.34))
+  const meta = await sharp(trimmed).metadata()
+  const w = meta.width || 100
+  const h = meta.height || 100
+  const sliceH = Math.max(16, Math.round(h * 0.18))
   const topSlice = await sharp(trimmed)
-    .extract({ left: 0, top: 0, width: topSliceMeta.width, height: sliceH })
-    .resize({ width: 420, height: 92, fit: 'inside', withoutEnlargement: false })
+    .extract({ left: 0, top: 0, width: w, height: sliceH })
+    .resize({ width: 380, height: 84, fit: 'inside', withoutEnlargement: false })
     .png()
     .toBuffer()
   const sliceInfo = await sharp(topSlice).metadata()
