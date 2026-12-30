@@ -1,14 +1,24 @@
-:root .main.has-workspace-title:has(> .hb-studio) > .workspace-title-slot {
+:root .main.has-workspace-title:has(> .hb-workspace) > .workspace-title-slot {
   width: min(1320px, calc(100% - 56px));
   margin: 18px auto 8px;
+}
+
+.hb-workspace {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 28px 80px;
+  box-sizing: border-box;
 }
 
 .hb-studio {
   display: grid;
   grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
   gap: 20px;
-  padding: 12px 0 80px;
-  width: min(1320px, calc(100% - 56px));
+  width: 100%;
+  max-width: 1320px;
   margin: 0 auto;
   box-sizing: border-box;
   align-items: start;

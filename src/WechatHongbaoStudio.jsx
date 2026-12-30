@@ -143,7 +143,8 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
   }
 
   return (
-    <section className="hb-studio">
+    <div className="hb-workspace">
+      <section className="hb-studio">
       <form className="hb-panel" onSubmit={handleSubmit}>
         <div>
           <label className="hb-label" htmlFor="hb-prompt">创意描述</label>
@@ -252,6 +253,7 @@ export default function WechatHongbaoStudio({ user, onLogin, onUserUpdate }) {
           ))
         )}
       </div>
-    </section>
+      </section>
+    </div>
   )
 }
