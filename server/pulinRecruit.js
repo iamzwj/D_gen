@@ -230,8 +230,8 @@ export async function composePulinRecruitPoster({
     .toBuffer()
 
   // Calculate seamless vertical layout coordinates (tight, punchy rhythm matching reference).
-  const heroFadeHeight = 100
-  const titleTop = heroHeight - 56
+  const heroFadeHeight = 160
+  const titleTop = heroHeight - 108
   const jobsTop = titleTop + titleHeight + 16
   const footerTop = jobsTop + jobsHeight + 24
   const totalHeight = footerTop + footerHeight
@@ -250,12 +250,15 @@ export async function composePulinRecruitPoster({
     </svg>
   `)
 
-  // Soft fade on the bottom edge of the hero into vibrant Pulin orange (#FA842B) — no grey haze.
+  // Smooth eased fade on the bottom edge of the hero into vibrant Pulin orange (#FA842B).
   const heroFadeSvg = Buffer.from(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${heroFadeHeight}">
       <defs>
         <linearGradient id="heroFade" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#FA842B" stop-opacity="0"/>
+          <stop offset="35%" stop-color="#FA842B" stop-opacity="0.14"/>
+          <stop offset="62%" stop-color="#FA842B" stop-opacity="0.45"/>
+          <stop offset="84%" stop-color="#FA842B" stop-opacity="0.82"/>
           <stop offset="100%" stop-color="#FA842B" stop-opacity="1"/>
         </linearGradient>
       </defs>
