@@ -598,13 +598,13 @@ export async function exportAnnualMemoryPng(data) {
     ctx.drawImage(logoImg, (W - logoW) / 2, 34, logoW, logoH)
   } catch { /* ignore if logo fails to load */ }
 
-  // Seamless bottom fade so the hero river blends smoothly into the deep navy canvas with zero hard edge
-  const bottomFadeH = 240
+  // Seamless bottom feather matching the exact baseGrad navy tone behind the hero
+  const bottomFadeH = 260
   const bottomFade = ctx.createLinearGradient(0, HERO_BOTTOM - bottomFadeH, 0, HERO_BOTTOM)
-  bottomFade.addColorStop(0, 'rgba(5, 14, 31, 0)')
-  bottomFade.addColorStop(0.55, 'rgba(5, 14, 31, 0.58)')
-  bottomFade.addColorStop(0.88, 'rgba(5, 14, 31, 0.96)')
-  bottomFade.addColorStop(1, '#050e1f')
+  bottomFade.addColorStop(0, 'rgba(6, 17, 36, 0)')
+  bottomFade.addColorStop(0.5, 'rgba(6, 17, 36, 0.5)')
+  bottomFade.addColorStop(0.86, 'rgba(6, 17, 36, 0.94)')
+  bottomFade.addColorStop(1, '#061124')
   ctx.fillStyle = bottomFade
   ctx.fillRect(0, HERO_BOTTOM - bottomFadeH, W, bottomFadeH)
 
