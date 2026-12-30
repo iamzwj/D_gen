@@ -418,10 +418,10 @@
 /* Hero Banner with vibrant sunrise landmark + bold slanted brush title */
 .pam-poster-hero {
   position: relative;
-  aspect-ratio: 1.08 / 1;
+  aspect-ratio: 1 / 1;
   background: linear-gradient(180deg, #081832 0%, #1d3f6b 52%, #a8834d 78%, #102443 100%);
   background-size: cover;
-  background-position: center bottom;
+  background-position: center top;
   display: flex;
   flex-direction: column;
   align-items: center;

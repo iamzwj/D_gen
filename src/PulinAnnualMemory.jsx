@@ -304,7 +304,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
         prompt,
         clientRequestId: crypto.randomUUID(),
         images: [],
-        aspectRatio: '3:2',
+        aspectRatio: '1:1',
         model: DEFAULT_IMAGE_MODEL,
         resolution: DEFAULT_IMAGE_RESOLUTION,
         quality: DEFAULT_IMAGE_QUALITY,

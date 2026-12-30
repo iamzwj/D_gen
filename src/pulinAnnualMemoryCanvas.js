@@ -491,8 +491,8 @@ function loadImage(src) {
 
 export async function exportAnnualMemoryPng(data) {
   const W = 1080
-  const TOPBAR_H = 112
-  const HEADER_H = 720
+  const TOPBAR_H = 0
+  const HEADER_H = 1080
   const HERO_BOTTOM = TOPBAR_H + HEADER_H
   const DIVIDER_H = 200
   const FOOTER_H = 262
@@ -563,7 +563,7 @@ export async function exportAnnualMemoryPng(data) {
       ctx.beginPath()
       ctx.rect(0, 0, W, HERO_BOTTOM)
       ctx.clip()
-      ctx.drawImage(img, (W - dw) / 2, (HERO_BOTTOM - dh) / 2, dw, dh)
+      ctx.drawImage(img, (W - dw) / 2, 0, dw, dh)
       ctx.restore()
     } catch {
       const sky = ctx.createLinearGradient(0, 0, 0, HERO_BOTTOM)
