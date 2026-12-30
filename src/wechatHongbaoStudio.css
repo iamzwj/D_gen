@@ -34,7 +34,7 @@
 
 .hb-panel {
   position: sticky;
-  top: 16px;
+  top: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;

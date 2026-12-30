@@ -915,7 +915,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
 /* Keep the workspace title and each tool's main content on the same grid. */
 :root .main.has-workspace-title > .workspace-title-slot {
   width: min(850px, calc(100% - 60px));
-  margin: 18px auto 14px;
+  margin: 18px auto 16px;
 }
 :root .main.has-workspace-title > :is(.material-library-workspace, .please-day-workspace, .batch-workspace, .admin-workspace, .archive-workspace) {
   padding-left: max(30px, calc((100% - 850px) / 2));
