@@ -510,7 +510,14 @@ export async function exportAnnualMemoryPng(data) {
   const measureCanvas = document.createElement('canvas')
   const mctx = measureCanvas.getContext('2d')
 
-  const measuredSections = data.sections.map((section) => {
+  const visibleSections = data.sections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => String(item.detail || '').trim().length > 0),
+    }))
+    .filter((section) => section.items.length > 0)
+
+  const measuredSections = visibleSections.map((section) => {
     let itemsHeight = 0
     const measuredItems = section.items.map((item) => {
       let h = 36

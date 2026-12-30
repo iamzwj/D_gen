@@ -361,21 +361,20 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
       setData((prev) => ({
         ...prev,
         city: city || prev.city,
-        footnote: footnote || prev.footnote,
+        footnote: footnote || '',
         sections: prev.sections.map((section) => ({
           ...section,
-          items: section.items.map((item) => (
-            itemUpdates.has(item.id)
-              ? { ...item, detail: itemUpdates.get(item.id) }
-              : item
-          )),
+          items: section.items.map((item) => ({
+            ...item,
+            detail: itemUpdates.has(item.id) ? itemUpdates.get(item.id) : '',
+          })),
         })),
       }))
       const parts = []
       if (city) parts.push(`城市「${city}」`)
-      if (itemUpdates.size) parts.push(`${itemUpdates.size} 项指标数据`)
+      parts.push(`${itemUpdates.size} 项有数据（空白项已自动隐藏）`)
       if (footnote) parts.push('底部备注')
-      setStatus(`已从 Excel 自动识别并回填：${parts.join('、')}。`)
+      setStatus(`已从 Excel 导入：${parts.join('、')}。`)
     } catch (err) {
       setError(userError(err.message) || 'Excel 解析失败，请检查文件格式')
     } finally {
@@ -411,6 +410,13 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
     setError('')
     setStatus('已恢复默认示例模板。')
   }
+
+  const visibleSections = data.sections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => String(item.detail || '').trim().length > 0),
+    }))
+    .filter((section) => section.items.length > 0)
 
   return (
     <section className="pam-workspace">
@@ -613,7 +619,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
             </header>
 
             <div className="pam-poster-body">
-              {data.sections.map((section, idx) => (
+              {visibleSections.map((section, idx) => (
                 <div key={section.id}>
                   {idx > 0 && <WaveDivider variant={idx === 2 ? 'wave' : 'runner'} />}
                   <section className="pam-poster-section">
@@ -655,7 +661,7 @@ export default function PulinAnnualMemory({ user, onLogin, onUserUpdate }) {
                         </div>
                       </div>
                     ))}
-                    {idx === data.sections.length - 1 && data.footnote?.trim() && (
+                    {idx === visibleSections.length - 1 && data.footnote?.trim() && (
                       <p className="pam-poster-footnote">{data.footnote}</p>
                     )}
                   </section>
