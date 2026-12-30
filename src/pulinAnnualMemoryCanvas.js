@@ -495,8 +495,9 @@ export async function exportAnnualMemoryPng(data) {
   const HEADER_H = 720
   const HERO_BOTTOM = TOPBAR_H + HEADER_H
   const DIVIDER_H = 200
-  const FOOTER_H = 262
-  const FOOTER_GAP = 16
+  const FOOTER_H = 380
+  const FOOTER_OVERLAP = 118
+  const FOOTER_GAP = -FOOTER_OVERLAP
   const CARD_X = 56
   const CARD_W = W - CARD_X * 2
   const LEFT_COL_W = 248
@@ -712,6 +713,29 @@ export async function exportAnnualMemoryPng(data) {
     loadImage('/pulin/memory-footer-road.jpg').then((img) => { footerRoadImg = img }).catch(() => {}),
   ])
 
+  // 1b. Draw golden road footer BEFORE section cards so the road seamlessly extends behind the bottom card corners
+  const footY = H - FOOTER_H
+  if (footerRoadImg) {
+    ctx.drawImage(footerRoadImg, 0, footY, W, FOOTER_H)
+    const footFade = ctx.createLinearGradient(0, footY, 0, footY + 110)
+    footFade.addColorStop(0, '#040c1a')
+    footFade.addColorStop(0.5, 'rgba(4, 12, 26, 0.35)')
+    footFade.addColorStop(1, 'rgba(4, 12, 26, 0)')
+    ctx.fillStyle = footFade
+    ctx.fillRect(0, footY, W, 110)
+  } else {
+    const footGrad = ctx.createLinearGradient(0, footY, 0, H)
+    footGrad.addColorStop(0, '#09172e')
+    footGrad.addColorStop(1, '#071326')
+    ctx.fillStyle = footGrad
+    ctx.fillRect(0, footY, W, FOOTER_H)
+    ctx.fillStyle = '#f4d28b'
+    ctx.font = `800 50px ${SERIF_FONT}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(data.tagline || '周期藏轮回，更迭见新生', W / 2, footY + FOOTER_H * 0.62)
+  }
+
   // 2. Render each section card overlapping UP onto the hero image
   let cursorY = HERO_BOTTOM - 72
   measuredSections.forEach(({ section, measuredItems, cardH }, sIdx) => {
@@ -860,28 +884,6 @@ export async function exportAnnualMemoryPng(data) {
 
     cursorY += cardH + DIVIDER_H
   })
-
-  // 3. Original golden road footer banner with seamless top feather
-  const footY = H - FOOTER_H
-  if (footerRoadImg) {
-    ctx.drawImage(footerRoadImg, 0, footY, W, FOOTER_H)
-    const footFade = ctx.createLinearGradient(0, footY, 0, footY + 46)
-    footFade.addColorStop(0, '#040c1a')
-    footFade.addColorStop(1, 'rgba(4, 12, 26, 0)')
-    ctx.fillStyle = footFade
-    ctx.fillRect(0, footY, W, 46)
-  } else {
-    const footGrad = ctx.createLinearGradient(0, footY, 0, H)
-    footGrad.addColorStop(0, '#09172e')
-    footGrad.addColorStop(1, '#071326')
-    ctx.fillStyle = footGrad
-    ctx.fillRect(0, footY, W, FOOTER_H)
-    ctx.fillStyle = '#f4d28b'
-    ctx.font = `800 50px ${SERIF_FONT}`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(data.tagline || '周期藏轮回，更迭见新生', W / 2, footY + FOOTER_H * 0.56)
-  }
 
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('长图导出失败，请重试')

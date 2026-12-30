@@ -690,9 +690,9 @@
 }
 
 .pam-poster-footer {
-  margin-top: 8px;
+  margin-top: -118px;
   padding: 0;
-  background: #040c1a;
+  background: transparent;
   position: relative;
   z-index: 1;
   line-height: 0;
@@ -702,8 +702,8 @@
   display: block;
   width: 100%;
   height: auto;
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.5) 14%, #000 30%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.5) 14%, #000 30%, #000 100%);
 }
 
 @media (max-width: 980px) {
