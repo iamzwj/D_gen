@@ -84,7 +84,6 @@ export default function FeatureHeatmap() {
                     {d.slice(5).replace('-', '/')}
                   </th>
                 ))}
-                <th style={{ textAlign: 'right', padding: '6px 10px', width: 64, color: 'var(--dp-secondary, #9ea3b0)', fontWeight: 600 }}>合计</th>
               </tr>
             </thead>
             <tbody>
@@ -137,17 +136,6 @@ export default function FeatureHeatmap() {
                       </td>
                     )
                   })}
-                  <td
-                    style={{
-                      padding: '5px 10px',
-                      textAlign: 'right',
-                      fontVariantNumeric: 'tabular-nums',
-                      fontWeight: row.total > 0 ? 600 : 400,
-                      color: row.total > 0 ? '#fff' : 'rgba(255,255,255,0.45)',
-                    }}
-                  >
-                    {row.total}
-                  </td>
                 </tr>
               ))}
             </tbody>
