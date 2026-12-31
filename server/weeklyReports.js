@@ -1,5 +1,6 @@
 import { reviseDecember18 } from './weeklyReport20261218.js'
 import { reviseDecember25 } from './weeklyReport20261225.js'
+import { december31Report, reviseDecember31 } from './weeklyReport20261231.js'
 import { weeklyReportArchive } from './weeklyReportArchive.js'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -247,7 +248,7 @@ export function renderWeeklyReport({ from, to, summary, sections, sourceFrom, so
 export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
   const folder = path.join(dataDir, 'weekly-reports')
   const read = async id => {
-    try { return reviseDecember25(reviseDecember18(correctWeeklyReportNames(JSON.parse(await fs.readFile(path.join(folder, id + '.json'), 'utf8'))))) }
+    try { return reviseDecember31(reviseDecember25(reviseDecember18(correctWeeklyReportNames(JSON.parse(await fs.readFile(path.join(folder, id + '.json'), 'utf8')))))) }
     catch (error) {
       if (error.code === 'ENOENT') return null
       console.error('weekly-report-read-failed', { id, error: error.message })
@@ -264,7 +265,10 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
     await fs.mkdir(folder, { recursive: true, mode: 0o700 })
     const files = await fs.readdir(folder)
     const published = await Promise.all(files.filter(file => /^\d{4}-\d{2}-\d{2}\.json$/.test(file)).map(file => read(file.slice(0, -5))))
-    const byWeek = new Map(weeklyReportArchive.map(report => [report.id, report]))
+    const byWeek = new Map([
+      ...weeklyReportArchive.map(report => [report.id, report]),
+      [december31Report.id, december31Report],
+    ])
     for (const report of published) {
       if (!report) continue
       const archived = byWeek.get(report.id)
@@ -283,6 +287,7 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
     generating = (async () => {
       await fs.mkdir(folder, { recursive: true, mode: 0o700 })
       const week = reportWeek()
+      if (week.id === december31Report.id) return december31Report
       const existing = await read(week.id)
       const correction = weeklyCorrections[week.id]
       if (existing?.layout === 'reference-grouped' && (!correction || existing.correctionRevision === correction.revision)) return existing
