@@ -117,18 +117,73 @@ export async function reviewWeeklyDraft(complete, draft, evidence) {
     result.passed === (result.issues.length === 0))
 }
 
+// China statutory holidays & makeup workdays (for automatic report-day adjustment).
+// When Friday falls on a statutory holiday, the weekly report shifts back to the last workday before the holiday.
+const CN_HOLIDAYS = new Set([
+  // 2027 元旦
+  '2027-01-01', '2027-01-02', '2027-01-03',
+  // 2027 春节（参考常规安排，可根据当年国务院通知微调）
+  '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11',
+  // 2027 清明
+  '2027-04-03', '2027-04-04', '2027-04-05',
+  // 2027 劳动节
+  '2027-05-01', '2027-05-02', '2027-05-03', '2027-05-04', '2027-05-05',
+  // 2027 端午
+  '2027-06-09', '2027-06-10', '2027-06-11',
+  // 2027 中秋
+  '2027-09-15',
+  // 2027 国庆
+  '2027-10-01', '2027-10-02', '2027-10-03', '2027-10-04', '2027-10-05', '2027-10-06', '2027-10-07',
+])
+const CN_MAKEUP_WORKDAYS = new Set([])
+
+function isStatutoryHoliday(dateStr) {
+  return CN_HOLIDAYS.has(dateStr)
+}
+
+function isNonWorkingDay(ms) {
+  const ds = date(ms)
+  if (CN_MAKEUP_WORKDAYS.has(ds)) return false
+  if (isStatutoryHoliday(ds)) return true
+  const dow = new Date(ms).getUTCDay()
+  return dow === 0 || dow === 6
+}
+
+function weekReportDay(fridayMs) {
+  let cursor = fridayMs
+  // Walk back from Friday if Friday (or preceding days) is a statutory holiday / non-working day
+  for (let i = 0; i < 4; i += 1) {
+    if (!isNonWorkingDay(cursor)) return cursor
+    cursor -= day
+  }
+  return fridayMs
+}
+
 export function reportWeek(now = Date.now()) {
   const shanghai = now + 8 * 3_600_000
   const current = new Date(shanghai)
   const midnight = Date.parse(date(shanghai))
-  let friday = midnight + (5 - current.getUTCDay()) * day
-  if (shanghai < friday + 9 * 3_600_000) friday -= 7 * day
-  return { id: date(friday), from: date(friday - 4 * day), to: date(friday) }
+  const thisFriday = midnight + (5 - current.getUTCDay()) * day
+  let reportMs = weekReportDay(thisFriday)
+  let mondayMs = thisFriday - 4 * day
+  if (shanghai < reportMs + 9 * 3_600_000) {
+    const prevFriday = thisFriday - 7 * day
+    reportMs = weekReportDay(prevFriday)
+    mondayMs = prevFriday - 4 * day
+  }
+  return { id: date(reportMs), from: date(mondayMs), to: date(reportMs) }
 }
 
 export function nextWeeklyReportAt(now = Date.now()) {
-  const { to } = reportWeek(now)
-  return Date.parse(to + 'T09:00:00+08:00') + 7 * day
+  const shanghai = now + 8 * 3_600_000
+  const current = new Date(shanghai)
+  const midnight = Date.parse(date(shanghai))
+  const thisFriday = midnight + (5 - current.getUTCDay()) * day
+  const thisReportMs = weekReportDay(thisFriday)
+  const targetMs = shanghai < thisReportMs + 9 * 3_600_000
+    ? thisReportMs
+    : weekReportDay(thisFriday + 7 * day)
+  return Date.parse(date(targetMs) + 'T09:00:00+08:00')
 }
 
 export function renderWeeklyReport({ from, to, summary, sections, sourceFrom, sourceTo, verification = [] }) {
@@ -231,9 +286,10 @@ export function installWeeklyReports(app, { dataDir, requireAdmin, complete }) {
       const existing = await read(week.id)
       const correction = weeklyCorrections[week.id]
       if (existing?.layout === 'reference-grouped' && (!correction || existing.correctionRevision === correction.revision)) return existing
-      const friday = Date.parse(week.to)
-      const sourceFrom = date(friday - 7 * day)
-      const sourceTo = date(friday - day)
+      const reportEnd = Date.parse(week.to)
+      const prevReport = (await reports()).find(item => item.to < week.to)
+      const sourceFrom = prevReport?.to || date(reportEnd - 7 * day)
+      const sourceTo = date(reportEnd - day)
       const { stdout: revision } = await exec('git', ['rev-parse', 'HEAD'], { cwd: root, timeout: 15000 })
       const { stdout } = await exec('git', ['log', '--first-parent', '--since-as-filter=' + sourceFrom + 'T00:00:00+08:00', '--until=' + sourceTo + 'T23:59:59+08:00', '--format=%h %ad %s', '--date=short', '--shortstat', revision.trim()], { cwd: root, timeout: 15000, maxBuffer: 4e6 })
       const commits = stdout.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[账号]').trim()
