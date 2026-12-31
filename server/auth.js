@@ -239,6 +239,17 @@ export function installAuth(app, { dataDir }) {
       storeChanged = true
     }
   }
+  // One-time permanent credit adjustment. Persist the receipt and balance atomically.
+  if (process.env.NODE_ENV === 'production' && !store.permanentGrant20261231Zhangwj159) {
+    const matches = store.users.filter(u => normalizeEmail(u.email) === 'zhangwj159@onewo.com')
+    const recipient = matches[0]
+    const before = recipient?.permanentCredits ?? 0
+    if (matches.length === 1 && Number.isSafeInteger(before) && before >= 0 && Number.isSafeInteger(before + 3000)) {
+      recipient.permanentCredits = before + 3000
+      store.permanentGrant20261231Zhangwj159 = { userId: recipient.id, amount: 3000, before, after: before + 3000, at: new Date().toISOString() }
+      storeChanged = true
+    }
+  }
   if (storeChanged) save()
   function cleanup() {
     const now = Date.now()
