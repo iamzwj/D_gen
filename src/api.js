@@ -390,6 +390,14 @@ export async function listWaterfallTasks(offset = 0, limit = 8) {
   return { ...data, tasks: (data.tasks || []).map(hydrateWaterfallTask) }
 }
 
+export async function deleteBatchTask(id) {
+  const response = await fetch(apiUrl(`/api/waterfall/tasks/${encodeURIComponent(id)}/permanent`), {
+    method: 'DELETE', headers: { Authorization: `Bearer ${getAuthToken()}` },
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || !data.deleted) throw new Error(data.error || '任务删除失败，请刷新后重试')
+}
+
 export async function cancelWaterfallTask(id) {
   let response
   try {

@@ -1,3 +1,4 @@
+import { installBatchDeletion } from './deleteBatch.js'
 import { isSuperAdmin } from '../shared/adminAccount.js'
 import { montageDimensions, planImageMontage, buildAiMontagePrompt, renderImageMontage } from './videoMontage.js'
 import {reportCandidates} from './pulinRecovery.js'
@@ -2391,6 +2392,8 @@ app.post('/api/waterfall/tasks/:id/resume-skill', requireAuth, (req, res, next) 
     res.json({ task })
   } catch (error) { next(error) }
 })
+
+installBatchDeletion(app, { requireAdmin, getTasks: () => waterfallTasks, assetsDir: waterfallAssetsDir, save: saveWaterfallTasks })
 
 app.delete('/api/waterfall/tasks/:id', requireAuth, async (req, res) => {
   const task = waterfallTasks.find((item) => item.id === req.params.id)

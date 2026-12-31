@@ -36,7 +36,7 @@ import ComplianceReport from './ComplianceReport.jsx'
 import { runComplianceConversation, shouldContinueComplianceConversation } from './complianceConversation.js'
 import { generatePersistentText, textTaskRuntime, waitForTextTask } from './textTasks.js'
 import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { cancelWaterfallTask, clearAuthToken, createConversationImageTask, createWaterfallTask, fileToDataUrl, getAuthToken, getCurrentAccount, listWaterfallTasks, loginAccount, logoutAccount, reconnectGoogleDrive, requestLoginCode, saveAuthToken, uploadComplianceImage, uploadChatImage, uploadGoogleDriveImage, waitForConversationImageTask, waterfallReferenceForRequest } from './api.js'
+import { deleteBatchTask, cancelWaterfallTask, clearAuthToken, createConversationImageTask, createWaterfallTask, fileToDataUrl, getAuthToken, getCurrentAccount, listWaterfallTasks, loginAccount, logoutAccount, reconnectGoogleDrive, requestLoginCode, saveAuthToken, uploadComplianceImage, uploadChatImage, uploadGoogleDriveImage, waitForConversationImageTask, waterfallReferenceForRequest } from './api.js'
 import { buildComplianceSystemPrompt, COMPLIANCE_BRANDS } from './complianceRules.js'
 import UploadPlusMenu from './UploadPlusMenu.jsx'
 import { Icon } from './icons.jsx'
@@ -862,7 +862,7 @@ function Topbar({ onMenu }) {
 
 const imageConversationRuns = new Map()
 
-function ImageStudio({ conversation, onSave, imageMode, waterfallStorageKey, onUserUpdate, onRequireLogin }) {
+function ImageStudio({ canDeleteBatch, conversation, onSave, imageMode, waterfallStorageKey, onUserUpdate, onRequireLogin }) {
   const skillState = useGenerationSkill('image')
   const conversationId = useRef(conversation?.id || crypto.randomUUID())
   const lastGeneratedImage = [...(conversation?.messages || [])].reverse().find((message) => message.role === 'assistant' && message.urls?.length)?.urls?.[0] || null
@@ -1066,7 +1066,7 @@ function ImageStudio({ conversation, onSave, imageMode, waterfallStorageKey, onU
 
   const empty = messages.length === 0
   return <>
-    {imageMode === 'waterfall' ? <WaterfallStudio skillState={skillState} storageKey={waterfallStorageKey} onUserUpdate={onUserUpdate} onRequireLogin={onRequireLogin}/> : <section className={`workspace with-image-mode ${empty ? 'empty' : ''}`}>
+    {imageMode === 'waterfall' ? <WaterfallStudio canDeleteBatch={canDeleteBatch} skillState={skillState} storageKey={waterfallStorageKey} onUserUpdate={onUserUpdate} onRequireLogin={onRequireLogin}/> : <section className={`workspace with-image-mode ${empty ? 'empty' : ''}`}>
     <div className="conversation" ref={conversationScrollRef}>
       {empty ? <GenerationWelcome/> : <div className="message-list">
         {messages.map((message, index) => <ImageMessage key={index} message={message} focusRef={!loading && index === messages.length - 1 ? focusRef : null} onPreview={setPreviewImage}/>) }
@@ -1080,7 +1080,7 @@ function ImageStudio({ conversation, onSave, imageMode, waterfallStorageKey, onU
   </>
 }
 
-function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin }) {
+function WaterfallStudio({ canDeleteBatch, skillState, storageKey, onUserUpdate, onRequireLogin }) {
   const localSkillResumeAttempts = useRef(new Set())
   const dismissedFailureTaskIds = useRef(new Set())
   const sessionTaskIds = useRef(new Set())
@@ -1320,6 +1320,28 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
     finally { setSubmitting(false) }
   }
 
+  const [deletingId, setDeletingId] = useState(null)
+  async function removeBatch(task) {
+    if (!canDeleteBatch || deletingId || task.status === 'running') return
+    const local = task.id.startsWith('local-')
+    if (!window.confirm(local ? '删除这条本地失败记录？' : '永久删除这条任务和服务器上的生成图、缩略图及参考图副本？删除后无法恢复。')) return
+    setDeletingId(task.id)
+    try {
+      if (!local) await deleteBatchTask(task.id)
+      for (const key of [task.id, task.clientRequestId].filter(Boolean)) {
+        sessionTaskIds.current.delete(key)
+        sessionReferenceImages.current.delete(key)
+      }
+      setTasks(items => items.filter(item => item.id !== task.id))
+      if (!local) {
+        setReferences(items => items.filter(item => !item.src?.includes('/waterfall/assets/' + task.id + '-')))
+        setRefreshToken(value => value + 1)
+      }
+    } catch (err) {
+      window.alert(userError(err.message) || '删除失败，请稍后重试')
+    } finally { setDeletingId(null) }
+  }
+
   async function stopTask(id) {
     try {
       const result = await cancelWaterfallTask(id)
@@ -1427,9 +1449,12 @@ function WaterfallStudio({ skillState, storageKey, onUserUpdate, onRequireLogin 
           const referenceImages = task.referenceImages || []
           const referencesExpanded = expandedReferenceTaskIds.has(task.id)
           const visibleSlots = (task.slots || []).filter((slot) => slot.status === 'running' || slot.status === 'succeeded')
+          const deleteButton = canDeleteBatch && !task.optimistic && task.status !== 'running' && (
+            <button type="button" className="batch-delete" disabled={!!deletingId || task.slots?.some(slot => ['queued','running'].includes(slot.logoRepairStatus))} onClick={() => removeBatch(task)}>{deletingId === task.id ? '删除中' : '删除'}</button>
+          )
           const referenceThumbnails = referenceImages.map(waterfallThumbnailUrl)
           return <article className="waterfall-task" key={task.id}>
-          <header><div className="waterfall-task-leading">{referenceImages.length > 0 && <div className="waterfall-reference-summary"><button type="button" onClick={() => toggleTaskReferences(task.id)} aria-expanded={referencesExpanded} aria-label={`${referencesExpanded ? '收起' : '展开'}参考图`} title={`${referencesExpanded ? '收起' : '展开'}参考图`}><span className="waterfall-reference-stack" aria-hidden="true">{referenceThumbnails.slice(0, 3).map((url, index) => <QuietReferenceImage src={url} key={`${url}-${index}`}/>)}</span></button>{referencesExpanded && <div className="waterfall-reference-list">{referenceImages.map((url, index) => <button type="button" key={`${url}-${index}`} onClick={() => setPreviewImage({ url: referenceThumbnails[index], prompt: task.prompt })} aria-label={`预览参考图 ${index + 1}`}><QuietReferenceImage src={referenceThumbnails[index]}/></button>)}</div>}</div>}<div className="waterfall-task-info"><div className="waterfall-prompt-line"><b>{task.restoredHistory ? "已恢复的生图记录" : task.prompt}</b>{!task.restoredHistory && <MessageCopyButton content={task.prompt} copyLabel="复制提示词" promptButton/>}</div><small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{new Date(task.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.restoredHistory ? "原提示词和生成参数缺失" : `${imageModelLabel(task.model)} · ${task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO} · ${waterfallPixelSize(task)}`}</small></div></div>{task.restoredHistory ? null : task.status === 'running' ? !task.optimistic && <div className="waterfall-task-actions"><button type="button" onClick={() => editTask(task)}>编辑</button><button className="stop" type="button" onClick={() => stopTask(task.id)}>停止</button></div> : <div className="waterfall-task-actions">{isFailedWaterfallTask(task) && <span className="waterfall-task-status failed" title={task.error || task.slots?.find((slot) => slot.error)?.error || '生成失败'}>生图失败</span>}{task.status === 'cancelled' && <span className="waterfall-task-status cancelled">已取消任务</span>}<button type="button" onClick={() => editTask(task)}>重新编辑</button><button type="button" onClickCapture={() => countGeneration('batch')} onClick={() => generateAgain(task)}>再次生成{IMAGE_MODEL_OPTIONS.some(({ value }) => value === canonicalImageModel(task.model || DEFAULT_IMAGE_MODEL)) ? ` · ${imageCreditCost(task.model || DEFAULT_IMAGE_MODEL, task.count || 2)} 分` : ''}</button></div>}</header>
+          <header><div className="waterfall-task-leading">{referenceImages.length > 0 && <div className="waterfall-reference-summary"><button type="button" onClick={() => toggleTaskReferences(task.id)} aria-expanded={referencesExpanded} aria-label={`${referencesExpanded ? '收起' : '展开'}参考图`} title={`${referencesExpanded ? '收起' : '展开'}参考图`}><span className="waterfall-reference-stack" aria-hidden="true">{referenceThumbnails.slice(0, 3).map((url, index) => <QuietReferenceImage src={url} key={`${url}-${index}`}/>)}</span></button>{referencesExpanded && <div className="waterfall-reference-list">{referenceImages.map((url, index) => <button type="button" key={`${url}-${index}`} onClick={() => setPreviewImage({ url: referenceThumbnails[index], prompt: task.prompt })} aria-label={`预览参考图 ${index + 1}`}><QuietReferenceImage src={referenceThumbnails[index]}/></button>)}</div>}</div>}<div className="waterfall-task-info"><div className="waterfall-prompt-line"><b>{task.restoredHistory ? "已恢复的生图记录" : task.prompt}</b>{!task.restoredHistory && <MessageCopyButton content={task.prompt} copyLabel="复制提示词" promptButton/>}</div><small>{task.skillSnapshot?.title && `${task.skillSnapshot.title} · `}{new Date(task.createdAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · {task.restoredHistory ? "原提示词和生成参数缺失" : `${imageModelLabel(task.model)} · ${task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO} · ${waterfallPixelSize(task)}`}</small></div></div>{task.restoredHistory ? deleteButton && <div className="waterfall-task-actions">{deleteButton}</div> : task.status === 'running' ? !task.optimistic && <div className="waterfall-task-actions"><button type="button" onClick={() => editTask(task)}>编辑</button><button className="stop" type="button" onClick={() => stopTask(task.id)}>停止</button></div> : <div className="waterfall-task-actions">{isFailedWaterfallTask(task) && <span className="waterfall-task-status failed" title={task.error || task.slots?.find((slot) => slot.error)?.error || '生成失败'}>生图失败</span>}{task.status === 'cancelled' && <span className="waterfall-task-status cancelled">已取消任务</span>}<button type="button" onClick={() => editTask(task)}>重新编辑</button><button type="button" onClickCapture={() => countGeneration('batch')} onClick={() => generateAgain(task)}>再次生成{IMAGE_MODEL_OPTIONS.some(({ value }) => value === canonicalImageModel(task.model || DEFAULT_IMAGE_MODEL)) ? ` · ${imageCreditCost(task.model || DEFAULT_IMAGE_MODEL, task.count || 2)} 分` : ''}</button>{deleteButton}</div>}</header>
           {visibleSlots.length > 0 && <div className={`waterfall-grid count-${visibleSlots.length}`}>{visibleSlots.map((slot) => <div className={`waterfall-slot ${slot.status}`} style={{ aspectRatio: (task.resolvedAspectRatio || task.aspectRatio || DEFAULT_IMAGE_ASPECT_RATIO).replace(/[:x]/, ' / ') }} key={slot.index}>
             {slot.status === 'running' && slot.phase === 'needs-local-skill' && <div className="waterfall-brand-progress" role="status">等待本机 Skill 文件，请在发现 Skill → 已安装中重新下载</div>}{slot.status === 'running' && slot.phase === 'brand-logo' && <div className="waterfall-brand-progress" role="status">检查Logo并合成原图…</div>}{slot.status === 'succeeded' && slot.url ? <WaterfallResultImage slot={slot} prompt={task.prompt} urls={visibleSlots.filter((item) => item.status === 'succeeded' && item.url).map((item) => waterfallThumbnailUrl(item.url))} thumbnails={Object.fromEntries(visibleSlots.filter(item => item.status === 'succeeded' && item.url).map(item => [waterfallThumbnailUrl(item.url), waterfallDisplayUrl(item)]))} onPreview={setPreviewImage} onRetryLogo={async () => { try { await retryWaterfallLogo(task.id, slot.index); setRefreshToken((v) => v + 1) } catch (err) { setError(userError(err.message)) } }}/> : <div className="bubble-loader" aria-label="生成中"><i/><i/><i/></div>}
           </div>)}</div>}
@@ -2817,7 +2842,7 @@ export default function App() {
     : active === 'more'
       ? <MoreTools reportThreads={moreTool === 'pulin-report' ? visibleConversations.filter(c => c.type === 'pulin-report').map(({id,updatedAt})=>({id,updatedAt})) : []} key={workspaceToken} tool={moreTool} user={user} onUserUpdate={setUser} conversation={activeConversation} onSave={saveConversation} onLogin={() => openLogin('more')}/>
     : active === 'image'
-      ? <ImageStudio key={workspaceToken} conversation={activeConversation} onSave={saveConversation} imageMode={imageMode} waterfallStorageKey={`${WATERFALL_CACHE_PREFIX}${user?.email || 'guest'}`} onUserUpdate={setUser} onRequireLogin={() => openLogin('image')}/>
+      ? <ImageStudio canDeleteBatch={isSuperAdmin(user)} key={workspaceToken} conversation={activeConversation} onSave={saveConversation} imageMode={imageMode} waterfallStorageKey={`${WATERFALL_CACHE_PREFIX}${user?.email || 'guest'}`} onUserUpdate={setUser} onRequireLogin={() => openLogin('image')}/>
       : active === 'skills'
         ? <SkillLibrary key={user?.id || 'guest'} user={user} onLogin={() => openLogin('skills')} onUse={(skill, target) => { selectGenerationSkill(target, skill.id); if (target === 'image') { setImageMode('waterfall'); writeWorkspaceStorage(IMAGE_MODE_KEY, 'waterfall') }; startNew(target, { keepSkill: true }) }}/>
       : active === 'discover-skills'

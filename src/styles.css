@@ -1113,3 +1113,11 @@ button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-
   color: var(--ink);
   white-space: nowrap;
 }
+
+.waterfall-task-actions button.batch-delete:is(:hover,:focus-visible) { color: #de5049; }
+:root[data-theme='dark'] .waterfall-task-actions button.batch-delete:is(:hover,:focus-visible) { color: #ff918b; }
+@media (max-width: 700px) {
+  .waterfall-task > header:has(.batch-delete) { flex-direction: column; gap: 8px; }
+  .waterfall-task > header:has(.batch-delete) > .waterfall-task-leading { width: 100%; flex: none; }
+  .waterfall-task > header > .waterfall-task-actions:has(.batch-delete) { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+}
